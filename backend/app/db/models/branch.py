@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import enum
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -32,7 +30,7 @@ class Region(Base):
 
     __table_args__ = (UniqueConstraint("region_desc", name="uq_region"),)
 
-    areas: Mapped[list[Area]] = relationship(back_populates="region")
+    areas: Mapped[list["Area"]] = relationship(back_populates="region")
 
 
 class Area(Base):
@@ -45,7 +43,7 @@ class Area(Base):
     __table_args__ = (UniqueConstraint("region_id", "area_name", name="uq_area"),)
 
     region: Mapped[Region] = relationship(back_populates="areas")
-    branches: Mapped[list[Branch]] = relationship(back_populates="area")
+    branches: Mapped[list["Branch"]] = relationship(back_populates="area")
 
 
 class Branch(Base):
@@ -80,6 +78,9 @@ class Branch(Base):
     )
 
     area: Mapped[Area] = relationship(back_populates="branches")
-    city: Mapped[City] = relationship(back_populates="branches")
-    utility_accounts: Mapped[list[UtilityAccount]] = relationship(back_populates="branch")
-    alerts: Mapped[list[Alert]] = relationship(back_populates="branch")
+    # cross-file relationships: City, UtilityAccount, Alert are in other modules.
+    # Use registry string form (no Mapped[]) so SQLAlchemy resolves via registry,
+    # not via typing.get_type_hints() against this module's globals.
+    city = relationship("City", back_populates="branches")
+    utility_accounts = relationship("UtilityAccount", back_populates="branch")
+    alerts = relationship("Alert", back_populates="branch")

@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -37,4 +35,5 @@ class AuditLog(Base):
         Index("ix_audit_created", "created_at"),
     )
 
-    actor: Mapped[AdminUser | None] = relationship()
+    # cross-file: AdminUser is in system.py
+    actor = relationship("AdminUser")

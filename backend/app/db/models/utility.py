@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import enum
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -35,7 +33,7 @@ class UtilityType(Base):
 
     __table_args__ = (UniqueConstraint("type_name", name="uq_utility_type"),)
 
-    providers: Mapped[list[UtilityProvider]] = relationship(back_populates="utility_type")
+    providers: Mapped[list["UtilityProvider"]] = relationship(back_populates="utility_type")
 
 
 class UtilityProvider(Base):
@@ -55,8 +53,8 @@ class UtilityProvider(Base):
     __table_args__ = (UniqueConstraint("ntn", name="uq_provider_ntn"),)
 
     utility_type: Mapped[UtilityType] = relationship(back_populates="providers")
-    accounts: Mapped[list[UtilityAccount]] = relationship(back_populates="provider")
-    scrape_jobs: Mapped[list[ScrapeJob]] = relationship(back_populates="provider")
+    accounts: Mapped[list["UtilityAccount"]] = relationship(back_populates="provider")
+    scrape_jobs = relationship("ScrapeJob", back_populates="provider")
 
 
 class UtilityAccount(Base):
@@ -89,12 +87,13 @@ class UtilityAccount(Base):
         Index("ix_acct_provider", "provider_id"),
     )
 
-    branch: Mapped[Branch] = relationship(back_populates="utility_accounts")
     provider: Mapped[UtilityProvider] = relationship(back_populates="accounts")
-    changes: Mapped[list[UtilityAccountChange]] = relationship(back_populates="account")
-    bills: Mapped[list[Bill]] = relationship(back_populates="account")
-    scrape_jobs: Mapped[list[ScrapeJob]] = relationship(back_populates="account")
-    alerts: Mapped[list[Alert]] = relationship(back_populates="account")
+    changes: Mapped[list["UtilityAccountChange"]] = relationship(back_populates="account")
+    # cross-file: Branch, Bill, ScrapeJob, Alert are in other modules
+    branch = relationship("Branch", back_populates="utility_accounts")
+    bills = relationship("Bill", back_populates="account")
+    scrape_jobs = relationship("ScrapeJob", back_populates="account")
+    alerts = relationship("Alert", back_populates="account")
 
 
 class UtilityAccountChange(Base):
@@ -113,4 +112,4 @@ class UtilityAccountChange(Base):
     __table_args__ = (Index("ix_acct_change_acct", "account_id"),)
 
     account: Mapped[UtilityAccount] = relationship(back_populates="changes")
-    admin_user: Mapped[AdminUser] = relationship()
+    admin_user = relationship("AdminUser")

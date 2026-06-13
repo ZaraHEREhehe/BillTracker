@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import enum
 from datetime import date, datetime
 from decimal import Decimal
@@ -55,9 +53,10 @@ class Bill(Base):
         Index("ix_bill_due", "due_date"),
     )
 
-    account: Mapped[UtilityAccount] = relationship(back_populates="bills")
-    source_attempt: Mapped[ScrapeAttempt | None] = relationship(back_populates="bills")
-    status_history: Mapped[list[BillStatusHistory]] = relationship(back_populates="bill")
+    # cross-file: UtilityAccount and ScrapeAttempt are in other modules
+    account = relationship("UtilityAccount", back_populates="bills")
+    source_attempt = relationship("ScrapeAttempt", back_populates="bills")
+    status_history: Mapped[list["BillStatusHistory"]] = relationship(back_populates="bill")
 
 
 class BillStatusHistory(Base):
@@ -76,4 +75,5 @@ class BillStatusHistory(Base):
     __table_args__ = (Index("ix_status_bill", "bill_id"),)
 
     bill: Mapped[Bill] = relationship(back_populates="status_history")
-    admin_user: Mapped[AdminUser | None] = relationship()
+    # cross-file: AdminUser is in system.py
+    admin_user = relationship("AdminUser")

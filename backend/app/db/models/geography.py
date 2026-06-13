@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
@@ -19,7 +17,7 @@ class Province(Base):
 
     __table_args__ = (UniqueConstraint("province_name", name="uq_province"),)
 
-    divisions: Mapped[list[Division]] = relationship(back_populates="province")
+    divisions: Mapped[list["Division"]] = relationship(back_populates="province")
 
 
 class Division(Base):
@@ -32,7 +30,7 @@ class Division(Base):
     __table_args__ = (UniqueConstraint("province_id", "division_name", name="uq_division"),)
 
     province: Mapped[Province] = relationship(back_populates="divisions")
-    districts: Mapped[list[District]] = relationship(back_populates="division")
+    districts: Mapped[list["District"]] = relationship(back_populates="division")
 
 
 class District(Base):
@@ -45,7 +43,7 @@ class District(Base):
     __table_args__ = (UniqueConstraint("division_id", "district_name", name="uq_district"),)
 
     division: Mapped[Division] = relationship(back_populates="districts")
-    tehsils: Mapped[list[Tehsil]] = relationship(back_populates="district")
+    tehsils: Mapped[list["Tehsil"]] = relationship(back_populates="district")
 
 
 class Tehsil(Base):
@@ -58,7 +56,7 @@ class Tehsil(Base):
     __table_args__ = (UniqueConstraint("district_id", "tehsil_name", name="uq_tehsil"),)
 
     district: Mapped[District] = relationship(back_populates="tehsils")
-    cities: Mapped[list[City]] = relationship(back_populates="tehsil")
+    cities: Mapped[list["City"]] = relationship(back_populates="tehsil")
 
 
 class City(Base):
@@ -71,4 +69,5 @@ class City(Base):
     __table_args__ = (UniqueConstraint("tehsil_id", "city_name", name="uq_city"),)
 
     tehsil: Mapped[Tehsil] = relationship(back_populates="cities")
-    branches: Mapped[list[Branch]] = relationship(back_populates="city")
+    # cross-file: Branch is in branch.py — use registry string form, no Mapped[]
+    branches = relationship("Branch", back_populates="city")

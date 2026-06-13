@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import enum
 from datetime import datetime
 from decimal import Decimal
@@ -64,9 +62,10 @@ class ScrapeJob(Base):
         Index("ix_job_account", "account_id"),
     )
 
-    account: Mapped[UtilityAccount] = relationship(back_populates="scrape_jobs")
-    provider: Mapped[UtilityProvider] = relationship(back_populates="scrape_jobs")
-    attempts: Mapped[list[ScrapeAttempt]] = relationship(back_populates="job")
+    # cross-file: UtilityAccount and UtilityProvider are in utility.py
+    account = relationship("UtilityAccount", back_populates="scrape_jobs")
+    provider = relationship("UtilityProvider", back_populates="scrape_jobs")
+    attempts: Mapped[list["ScrapeAttempt"]] = relationship(back_populates="job")
 
 
 class ScrapeAttempt(Base):
@@ -88,4 +87,5 @@ class ScrapeAttempt(Base):
     __table_args__ = (Index("ix_attempt_job", "job_id"),)
 
     job: Mapped[ScrapeJob] = relationship(back_populates="attempts")
-    bills: Mapped[list[Bill]] = relationship(back_populates="source_attempt")
+    # cross-file: Bill is in bill.py
+    bills = relationship("Bill", back_populates="source_attempt")

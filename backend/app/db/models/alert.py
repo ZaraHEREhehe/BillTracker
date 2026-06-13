@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import enum
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -70,6 +68,7 @@ class Alert(Base):
         Index("ix_alert_branch", "branch_id"),
     )
 
-    branch: Mapped[Branch | None] = relationship(back_populates="alerts")
-    account: Mapped[UtilityAccount | None] = relationship(back_populates="alerts")
-    resolver: Mapped[AdminUser | None] = relationship()
+    # cross-file: Branch, UtilityAccount, AdminUser are all in other modules
+    branch = relationship("Branch", back_populates="alerts")
+    account = relationship("UtilityAccount", back_populates="alerts")
+    resolver = relationship("AdminUser")
