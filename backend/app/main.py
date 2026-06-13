@@ -1,0 +1,26 @@
+"""
+FastAPI application factory.
+Run locally with:  uvicorn app.main:app --reload
+"""
+from fastapi import FastAPI
+
+from app.config import settings
+from app.api.routers import health
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title=settings.APP_NAME,
+        debug=settings.DEBUG,
+    )
+
+    # Register routers here as you build features.
+    app.include_router(health.router, tags=["health"])
+    # app.include_router(branches.router, prefix="/branches", tags=["branches"])
+    # app.include_router(accounts.router, prefix="/accounts", tags=["accounts"])
+    # app.include_router(bills.router,    prefix="/bills",    tags=["bills"])
+
+    return app
+
+
+app = create_app()

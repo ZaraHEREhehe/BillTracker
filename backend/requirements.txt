@@ -1,0 +1,25 @@
+# --- Web API ---
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+pydantic-settings==2.5.2
+
+# --- Database ---
+sqlalchemy==2.0.35
+pymysql==1.1.1
+alembic==1.13.3
+cryptography==43.0.1            # required by pymysql for some auth methods
+
+# --- Background jobs ---
+celery==5.4.0
+redis==5.0.8
+
+# --- Scraping & OCR (used in later phases) ---
+playwright==1.47.0
+
+# --- Auth ---
+passlib[argon2]==1.7.4
+python-jose[cryptography]==3.3.0
+
+# --- Logging ---
+structlog==24.4.0
