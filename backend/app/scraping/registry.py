@@ -1,16 +1,28 @@
 """
-Maps a provider (by NTN or short code) to its scraper class, so the worker can
-pick the right scraper for an account at runtime.
+Maps each utility provider (by NTN) to its scraper instance.
 
-Example (fill in as you build each provider):
-    from app.scraping.providers.iesco import IescoScraper
-    REGISTRY = {"2748840-3": IescoScraper}
+The Celery worker calls get_scraper(provider_ntn) to retrieve the right
+pre-configured scraper at runtime — no branching in the worker code.
 """
-REGISTRY: dict[str, type] = {}
+from app.scraping.providers.pitc import PitcScraper
+
+# Keys are the NTN values stored in the utility_provider table.
+# PitcScraper accepts its portal URL at construction time; all four PITC
+# DISCOs share the same class — only the URL differs.
+REGISTRY: dict[str, PitcScraper] = {
+    "2748840-3": PitcScraper("https://bill.pitc.com.pk/iescobill"),  # IESCO
+    "2972920-3": PitcScraper("https://bill.pitc.com.pk/gepcobill"),  # GEPCO
+    "2228080-4": PitcScraper("https://bill.pitc.com.pk/pescobill"),  # PESCO
+    "3011207-9": PitcScraper("https://bill.pitc.com.pk/mepcobill"),  # MEPCO
+}
 
 
-def get_scraper(provider_ntn: str):
-    scraper_cls = REGISTRY.get(provider_ntn)
-    if scraper_cls is None:
-        raise ValueError(f"No scraper registered for provider {provider_ntn}")
-    return scraper_cls()
+def get_scraper(provider_ntn: str) -> PitcScraper:
+    """
+    Return the scraper instance for the given provider NTN.
+    Raises ValueError if no scraper is registered for that provider.
+    """
+    scraper = REGISTRY.get(provider_ntn)
+    if scraper is None:
+        raise ValueError(f"No scraper registered for provider NTN: {provider_ntn!r}")
+    return scraper

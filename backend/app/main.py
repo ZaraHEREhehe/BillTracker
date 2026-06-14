@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from app.config import settings
 import app.db.base  # noqa: F401 — registers all ORM models before any query
-from app.api.routers import accounts, auth, bills, branches, health
+from app.api.routers import accounts, auth, bills, branches, health, scraping
 
 
 def create_app() -> FastAPI:
@@ -21,6 +21,7 @@ def create_app() -> FastAPI:
     app.include_router(branches.router, prefix="/branches")
     app.include_router(accounts.router, prefix="/accounts")
     app.include_router(bills.router,     prefix="/bills")
+    app.include_router(scraping.router,  prefix="/scraping")
 
     return app
 
