@@ -3,20 +3,19 @@ Scraper for the K-Electric (KE) duplicate bill portal.
 
 URL: https://staging.ke.com.pk:24555/ReBrand/DuplicateBill.aspx
 
-Key finding: the CAPTCHA is rendered as plain DOM text (not an image),
-so it can be read directly — no OCR or CAPTCHA-solving service needed.
-
-Form fields:
-  - Account Number  (13-digit, placeholder "Account Number")
-  - Consumer Number (8-digit,  placeholder "Consumer Number")
-  - CAPTCHA input   (placeholder "Enter (Letters are case sensitive)")
-  - Submit button   ("View Bill")
+The CAPTCHA is rendered as plain DOM text — no OCR or external service needed.
+Units are extracted from the downloaded PDF bill (text is selectable/copyable).
 """
+import logging
+import os
 import re
+import tempfile
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from app.scraping.base_scraper import BaseScraper
+
+logger = logging.getLogger(__name__)
 
 
 _PORTAL_URL = "https://staging.ke.com.pk:24555/ReBrand/DuplicateBill.aspx"
@@ -27,29 +26,37 @@ _MONTH_MAP: dict[str, int] = {
     "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
 }
 
+# "Units (KWh) 3090.606" — most precise form in the PDF
+_UNITS_KWH_RE = re.compile(r"Units\s*\(KWh\)\s*([\d,]+(?:\.\d+)?)", re.IGNORECASE)
+# "3,091 units" — fallback summary line
+_UNITS_SUMMARY_RE = re.compile(r"([\d,]+(?:\.\d+)?)\s+units", re.IGNORECASE)
+# Matches ": Jun-26 : 10-Jun-2026" — pdfplumber strips label names, leaving just colons + values
+_ISSUE_DATE_RE = re.compile(
+    r"[A-Za-z]{3}-\d{2}\s*:\s*(\d{1,2}-[A-Za-z]{3}-\d{4})",
+    re.IGNORECASE,
+)
+
 
 # ---------------------------------------------------------------------------
 # Parsing helpers
 # ---------------------------------------------------------------------------
 
-def _parse_ke_month(s: str) -> tuple[int, int] | None:
+def _parse_month(s: str) -> tuple[int, int] | None:
     m = re.match(r"^([A-Za-z]{3})-(\d{2})$", s.strip())
     if not m:
         return None
     mon, yr = m.groups()
     month = _MONTH_MAP.get(mon.lower())
-    if month is None:
-        return None
-    return month, 2000 + int(yr)
+    return (month, 2000 + int(yr)) if month else None
 
 
-def _parse_ke_date(s: str) -> date | None:
+def _parse_date(s: str) -> date | None:
     m = re.match(r"^(\d{1,2})-([A-Za-z]{3})-(\d{4})$", s.strip())
     if not m:
         return None
     day, mon, yr = m.groups()
     month = _MONTH_MAP.get(mon.lower())
-    if month is None:
+    if not month:
         return None
     try:
         return date(int(yr), month, int(day))
@@ -65,9 +72,7 @@ def _parse_amount(s: str) -> Decimal | None:
 
 
 def parse_ke_row(cells: list[str]) -> dict:
-    """
-    Column order: Month | Bill Type | Payable Before Due | Due Date | Payable After Due
-    """
+    """Parse a bill table row. Column order: Month | Bill Type | Payable Before Due | Due Date | Payable After Due."""
     result: dict = {
         "billing_month":    None,
         "billing_year":     None,
@@ -79,25 +84,57 @@ def parse_ke_row(cells: list[str]) -> dict:
     }
     if len(cells) < 5:
         return result
-    month_year = _parse_ke_month(cells[0])
+    month_year = _parse_month(cells[0])
     if month_year:
         result["billing_month"], result["billing_year"] = month_year
-    result["due_date"]         = _parse_ke_date(cells[3])
+    result["due_date"]         = _parse_date(cells[3])
     result["amount_payable"]   = _parse_amount(cells[2])
     result["amount_after_due"] = _parse_amount(cells[4])
     return result
 
 
 # ---------------------------------------------------------------------------
-# Scraper class
+# PDF units extraction
+# ---------------------------------------------------------------------------
+
+def _extract_from_pdf(pdf_path: str) -> tuple[Decimal | None, date | None]:
+    """Extract units_consumed and issue_date from a KE bill PDF, then delete the file."""
+    try:
+        import pdfplumber
+        with pdfplumber.open(pdf_path) as pdf:
+            text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+
+        units: Decimal | None = None
+        for pattern in (_UNITS_KWH_RE, _UNITS_SUMMARY_RE):
+            m = pattern.search(text)
+            if m:
+                try:
+                    units = Decimal(m.group(1).replace(",", ""))
+                    break
+                except InvalidOperation:
+                    continue
+
+        issue_date: date | None = None
+        m = _ISSUE_DATE_RE.search(text)
+        if m:
+            issue_date = _parse_date(m.group(1).replace("/", "-").replace(" ", "-"))
+
+        return units, issue_date
+    except Exception:
+        return None, None
+    finally:
+        try:
+            os.remove(pdf_path)
+        except OSError:
+            pass
+
+
+# ---------------------------------------------------------------------------
+# Scraper
 # ---------------------------------------------------------------------------
 
 class KeScraper(BaseScraper):
-    """
-    Scraper for K-Electric's duplicate bill portal.
-    Uses Playwright headless Chrome. The CAPTCHA is plain DOM text, so it is
-    read directly — no OCR or external service required.
-    """
+    """Scraper for K-Electric's duplicate bill portal using Playwright headless Chrome."""
 
     def fetch_bill(self, consumer_no: str, reference_no: str | None) -> dict:
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -114,47 +151,59 @@ class KeScraper(BaseScraper):
                 page = browser.new_page()
                 page.goto(_PORTAL_URL, timeout=30_000, wait_until="networkidle")
 
-                # Fill account + consumer number once (they persist across CAPTCHA retries)
                 page.get_by_placeholder("Account Number").fill(account_no)
                 page.get_by_placeholder("Consumer Number").fill(consumer_no)
 
                 for attempt in range(1, _MAX_CAPTCHA_RETRIES + 1):
-                    # Read CAPTCHA directly from its known element id
                     captcha_text = page.locator("#lblCaptcha").inner_text().strip()
-
                     if not captcha_text:
                         raise RuntimeError("Could not read CAPTCHA text from #lblCaptcha")
 
-                    print(f"[KE] Attempt {attempt}: CAPTCHA = '{captcha_text}'")
-
-                    # Fill CAPTCHA answer
+                    logger.info("KE attempt %d: CAPTCHA = '%s'", attempt, captcha_text)
                     page.get_by_placeholder("Enter (Letters are case sensitive)").fill(captcha_text)
-
-                    # Click the submit link by its known id (it's an <a> tag, not a <button>)
                     page.locator("#btnViewBill").click()
 
-                    # Wait for results to load on the same page
-                    page.wait_for_timeout(4000)
+                    # Wait for table rows to appear instead of sleeping
+                    try:
+                        page.wait_for_selector("table tr:has(td)", timeout=8_000)
+                    except PlaywrightTimeoutError:
+                        pass
 
                     rows = page.locator("table tr").all()
                     for row in rows:
                         tds = row.locator("td").all()
-                        if len(tds) >= 5:
-                            cells = [td.inner_text().strip() for td in tds[:5]]
-                            return parse_ke_row(cells)
+                        if len(tds) < 5:
+                            continue
+                        cells = [td.inner_text().strip() for td in tds[:5]]
+                        bill = parse_ke_row(cells)
+                        if not bill["billing_month"]:
+                            continue
 
-                    print(f"[KE] Attempt {attempt} failed — refreshing CAPTCHA...")
+                        # Download PDF and extract units, then discard the file
+                        try:
+                            download_btn = row.locator(
+                                "input[value*='Download' i], button:has-text('Download'), "
+                                "input[type='button'][value*='Download' i]"
+                            ).first
+                            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+                                tmp_path = tmp.name
+                            with page.expect_download(timeout=30_000) as dl_info:
+                                download_btn.click()
+                            dl_info.value.save_as(tmp_path)
+                            bill["units_consumed"], bill["issue_date"] = _extract_from_pdf(tmp_path)
+                        except Exception:
+                            bill["units_consumed"] = None
 
-                    # Refresh CAPTCHA by calling the JS function directly
+                        return bill
+
+                    logger.warning("KE attempt %d failed — refreshing CAPTCHA", attempt)
                     page.evaluate("GenerateCaptcha()")
-                    page.wait_for_timeout(1000)
+                    page.wait_for_timeout(500)
 
-                raise RuntimeError(
-                    f"K-Electric CAPTCHA could not be solved after {_MAX_CAPTCHA_RETRIES} attempts"
-                )
+                raise RuntimeError(f"KE CAPTCHA unsolved after {_MAX_CAPTCHA_RETRIES} attempts")
 
             except PlaywrightTimeoutError as exc:
-                raise RuntimeError(f"Timed out loading KE portal") from exc
+                raise RuntimeError("Timed out loading KE portal") from exc
             finally:
                 browser.close()
 
@@ -166,6 +215,5 @@ class KeScraper(BaseScraper):
 if __name__ == "__main__":
     sample = ["Jun-26", "Star Bill", "204,932", "24-Jun-2026", "217,821"]
     parsed = parse_ke_row(sample)
-    print("Sample parse result:")
     for k, v in parsed.items():
         print(f"  {k}: {v!r}")
