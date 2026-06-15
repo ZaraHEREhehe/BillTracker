@@ -16,6 +16,7 @@ redis==5.0.8
 
 # --- Scraping & OCR (used in later phases) ---
 playwright==1.47.0
+botasaurus           # anti-detect browser wrapper (Selenium/undetected-chromedriver) for KE reCAPTCHA bypass
 
 # --- Auth ---
 passlib[argon2]==1.7.4

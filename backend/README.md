@@ -1,84 +1,189 @@
 # Utility Bill Tracking & Monitoring System — Backend
 
-This is the project skeleton (scaffold). It runs, but features are added phase by phase.
+A FastAPI backend that automatically scrapes electricity bills from Pakistani utility provider portals, stores them in a MySQL database, and exposes a clean REST API for managing branches, accounts, bills, and payments.
 
-## What's here
+---
+
+## What Has Been Built
+
+### Authentication
+- JWT-based login for admin users
+- Protected routes using Bearer token middleware
+
+### Branches API
+- Create, list, and manage company branches
+- Each branch holds multiple utility accounts
+
+### Accounts API
+- Manage utility accounts per branch (consumer number, reference number, billing cycle)
+- Linked to a specific utility provider
+
+### Bills API
+- List bills with filters (account, branch, month, year, status)
+- View individual bill details
+- Mark a bill as PAID (immutable audit trail — original bill record never changes)
+- Full bill status history per bill (UNPAID → OVERDUE → PAID)
+
+### Scraping Engine
+Automatic bill fetching from live utility provider portals. Bills are inserted into the database and immediately marked as UNPAID.
+
+**Supported Providers:**
+
+| Provider | Type | Method |
+|---|---|---|
+| IESCO | Electricity | Playwright (headless) |
+| GEPCO | Electricity | Playwright (headless) |
+| FESCO | Electricity | Playwright (headless) |
+| MEPCO | Electricity | Playwright (headless) |
+| PESCO | Electricity | Playwright (headless) |
+| HEPCO (Hazara) | Electricity | Playwright (headless) |
+| HESCO (Hyderabad) | Electricity | Playwright (headless) |
+| SEPCO | Electricity | Playwright (headless) |
+| QESCO | Electricity | Playwright (headless) |
+| LESCO | Electricity | Playwright (headless) |
+| **K-Electric (KE)** | Electricity | Playwright (headless) + DOM CAPTCHA reading |
+
+**How scraping works:**
+- `POST /scraping/trigger/{account_id}` queues a background job
+- Celery worker picks it up, calls the right scraper based on the provider NTN
+- Bill fields are parsed (billing month, due date, amount payable, amount after due date)
+- A SHA-256 fingerprint prevents duplicate bills from being saved
+- Job status can be polled via `GET /scraping/jobs/{job_id}`
+
+**K-Electric CAPTCHA handling:**
+The KE portal shows a plain-text CAPTCHA (`#lblCaptcha` DOM element). The scraper reads it directly from the page HTML — no OCR or third-party CAPTCHA service needed. The answer is submitted automatically.
+
+---
+
+## Project Structure
 
 ```
 backend/
 ├── app/
-│   ├── main.py            FastAPI app (has a /health endpoint)
-│   ├── config.py          Settings from environment / .env
-│   ├── api/               API layer  (routers + request/response schemas)
-│   ├── services/          Business logic (added per feature)
-│   ├── domain/            Pure rules (fingerprinting, status transitions)
-│   ├── db/                SQLAlchemy engine, models, repositories
-│   ├── workers/           Celery app, beat schedule, background tasks
-│   ├── scraping/          Playwright provider scrapers
-│   ├── ocr/               OCR engine wrapper
-│   └── core/              Auth, logging, audit, exceptions
-├── alembic/               Database migrations (run `alembic init` once)
-├── tests/
+│   ├── main.py                     FastAPI app entry point
+│   ├── config.py                   Settings loaded from .env
+│   ├── api/
+│   │   └── routers/
+│   │       ├── auth.py             POST /auth/login
+│   │       ├── branches.py         CRUD for branches
+│   │       ├── accounts.py         CRUD for utility accounts
+│   │       ├── bills.py            Bill listing, status updates, history
+│   │       ├── scraping.py         Trigger and monitor scrape jobs
+│   │       └── health.py           GET /health
+│   ├── db/
+│   │   └── models/                 SQLAlchemy ORM models (Bill, Account, Branch, etc.)
+│   ├── scraping/
+│   │   ├── base_scraper.py         Abstract scraper interface
+│   │   ├── registry.py             Maps provider NTN → scraper instance
+│   │   └── providers/
+│   │       ├── pitc.py             Handles all 10 PITC-portal DISCOs
+│   │       └── ke.py               K-Electric scraper (CAPTCHA-aware)
+│   ├── workers/
+│   │   ├── celery_app.py           Celery configuration
+│   │   ├── beat_schedule.py        Scheduled scraping jobs
+│   │   └── tasks/
+│   │       └── scraping.py         Core Celery task: scrape → parse → DB insert
+│   └── core/                       Auth, logging, exceptions
 ├── requirements.txt
 ├── Dockerfile
 ├── docker-compose.yml
 └── .env.example
 ```
 
-## Run it locally (without Docker)
+---
 
-1. Create a virtual environment and install deps:
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate        # Windows: .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
-2. Copy the env file and fill in your MySQL password:
-   ```bash
-   cp .env.example .env
-   ```
-3. Start Redis (needed by Celery). Easiest: `docker run -p 6379:6379 redis:7-alpine`
-4. Start the API:
-   ```bash
-   uvicorn app.main:app --reload
-   ```
-5. Open http://localhost:8000/health — you should see
-   `{"status":"ok","database":"connected"}`.
-6. Open http://localhost:8000/docs — FastAPI's auto-generated API docs.
+## Running Locally
 
-### Start the background workers (separate terminals)
+### 1. Set up the virtual environment
 
-```bash
-# the workers that do the jobs
+```cmd
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### 2. Configure environment
+
+```cmd
+copy .env.example .env
+```
+
+Edit `.env` and set your MySQL password and other values.
+
+### 3. Start Redis (required by Celery)
+
+```cmd
+docker run -p 6379:6379 redis:7-alpine
+```
+
+### 4. Start the API server
+
+```cmd
+uvicorn app.main:app --reload
+```
+
+Visit:
+- `http://localhost:8000/health` — health check
+- `http://localhost:8000/docs` — interactive API docs
+
+### 5. Start the background worker (separate terminal)
+
+```cmd
 celery -A app.workers.celery_app worker -l info -Q scraping,ocr,alerts,reports,maintenance
+```
 
-# the scheduler (alarm clock) that triggers jobs on time
+### 6. Start the beat scheduler (separate terminal)
+
+```cmd
 celery -A app.workers.celery_app beat -l info
 ```
 
-## Run it with Docker (everything at once)
+---
 
-```bash
-cp .env.example .env      # set your DB password
+## Running with Docker
+
+```cmd
+copy .env.example .env
 docker compose up --build
 ```
-This starts the API, a worker, beat, and Redis. It connects to the MySQL
-already running on your machine (see the note in docker-compose.yml).
 
-## Database migrations
+Starts the API, Celery worker, beat scheduler, and Redis together.
 
-The schema already exists in your `billtracker` database. To manage future
-changes with Alembic:
-```bash
-alembic init alembic       # one time
-# then configure alembic to use app.db.base and settings.database_url
+---
+
+## Triggering a Bill Scrape
+
+```http
+POST /scraping/trigger/{account_id}
+Authorization: Bearer <token>
 ```
 
-## Build order (what to implement next)
+Returns a `job_id`. Poll the status:
 
-1. ORM models under `app/db/models/` mirroring the existing schema
-2. Auth (login + JWT) in `app/api/routers/auth.py` + `app/core/security.py`
-3. Branches & accounts read endpoints
-4. Bills endpoints + status change (with audit)
-5. Scraping (one provider end-to-end) + OCR
-6. Alerts, reports, dashboard, monitoring
+```http
+GET /scraping/jobs/{job_id}
+Authorization: Bearer <token>
+```
+
+---
+
+## Bill Deduplication
+
+Every bill is fingerprinted using SHA-256 of `(account_id, billing_month, billing_year, due_date, amount_payable)`. If the same bill is scraped twice, the second attempt is marked `SKIPPED` — no duplicate is inserted.
+
+---
+
+## Database
+
+MySQL database named `billtracker`. Key tables:
+
+| Table | Purpose |
+|---|---|
+| `branch` | Company branches |
+| `utility_account` | Consumer accounts per branch |
+| `utility_provider` | Provider registry with NTN keys |
+| `bill` | Immutable bill records |
+| `bill_status_history` | Status changes (UNPAID / OVERDUE / PAID) |
+| `scrape_job` | Job queue records |
+| `scrape_attempt` | Per-attempt logs with success/failure detail |
