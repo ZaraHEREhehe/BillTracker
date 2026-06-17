@@ -41,23 +41,24 @@ _M = r"(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)"
 # The PITC date header spans two lines:
 #
 #   ... BILL MONTH  READING DATE  ISSUE DATE  DUE DATE
-#   ... NA%         MAY 26        25 MAY 26   26 MAY 26   05 JUN 26
+#   ... (ED@)       MAY 26        19 MAY 26   20 MAY 26   25 MAY 26
 #
-# The data row always has a "connected load" token ending in '%' (e.g. "NA%",
-# "10%") just before the billing month.  We use that '%' as an anchor to
-# locate the four date values that follow on the same line.
+# Anchor: either a token ending in % (when ED@ has a value e.g. "1.50 %")
+# OR a bare tab (when ED@ is empty).  Using a tab instead of % prevents a
+# false match on CONN.DATE (e.g. "15 APR 14") which is separated from the
+# preceding cell by a space, not a tab — so \t never fires there.
 #
 # Captured groups:
-#   1 → billing month  "MMM YY"   (no day, e.g. "MAY 26")
+#   1 → billing month  "MMM YY"
 #   2 → issue date     "DD MMM YY"
 #   3 → due date       "DD MMM YY"
 # Reading date (between billing month and issue date) is consumed but not kept.
 _DATE_LINE_RE = re.compile(
-    r"\S*%\s+"                                        # connected-load token ending in %
-    r"(" + _M + r"\s+\d{2})\s+"                      # group 1: billing month (MMM YY)
-    r"\d{1,2}\s+" + _M + r"\s+\d{2}\s+"              # reading date — skip
-    r"(\d{1,2}\s+" + _M + r"\s+\d{2})\s+"            # group 2: issue date (DD MMM YY)
-    r"(\d{1,2}\s+" + _M + r"\s+\d{2})"               # group 3: due date (DD MMM YY)
+    r"(?:\S*%[\t ]+|\t)"                              # anchor: %+whitespace OR bare tab
+    r"(" + _M + r"[\t ]+\d{2})[\t ]+"                # group 1: billing month (MMM YY)
+    r"\d{1,2}[\t ]+" + _M + r"[\t ]+\d{2}[\t ]+"    # reading date — skip
+    r"(\d{1,2}[\t ]+" + _M + r"[\t ]+\d{2})[\t ]+"  # group 2: issue date (DD MMM YY)
+    r"(\d{1,2}[\t ]+" + _M + r"[\t ]+\d{2})",        # group 3: due date (DD MMM YY)
 )
 
 # Amount payable within the due date.
@@ -139,6 +140,38 @@ _UNITS_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Anchor that locates the end of the "NAME & ADDRESS" label row (including
+# any blank lines Playwright inserts between table rows).  Name lines are
+# collected in parse_bill_text via a Python loop rather than a single regex,
+# because the number of name lines varies (1–2 in practice).
+_CONSUMER_NAME_RE = re.compile(
+    r"NAME\s*&\s*ADDRESS[^\n]*\n(?:[ \t\r]*\n)*",
+    re.IGNORECASE,
+)
+
+# GST amount from the GOVT CHARGES table column (e.g. "GST\t65814").
+# Negative lookahead (?!\s*#) excludes "IESCO GST # ..." and "GST # ..." lines
+# which contain a registration number, not an amount.
+# [\t ]+ restricts to the same line — avoids crossing newlines.
+_GST_AMOUNT_RE = re.compile(
+    r"\bGST\b(?!\s*#)[\t ]+([\d,]+(?:\.\d{1,2})?)",
+    re.IGNORECASE,
+)
+
+# Income tax — always on the same line as the label.
+_INCOME_TAX_RE = re.compile(
+    r"INCOME\s+TAX[\t ]+([\d,]+(?:\.\d{1,2})?)",
+    re.IGNORECASE,
+)
+
+# Arrears — value is on the SAME LINE (tab/space separated).
+# [\t ]* (no newlines) ensures a blank ARREAR line returns None instead of
+# accidentally capturing the CURRENT BILL amount from the following line.
+_ARREARS_RE = re.compile(
+    r"ARREAR[\t ]*([\d,]+(?:\.\d{1,2})?)",
+    re.IGNORECASE,
+)
+
 
 # ---------------------------------------------------------------------------
 # Parsing helpers
@@ -197,22 +230,32 @@ def parse_bill_text(text: str) -> dict:
     preserves newlines and collapses extra spaces within lines.
 
     Returns a dict with these keys (any field the parser cannot find is None):
-        billing_month   int   1–12
-        billing_year    int   e.g. 2026
-        issue_date      date  or None
-        due_date        date  or None
-        amount_payable  Decimal  or None   (payable within due date)
-        amount_after_due Decimal or None   (payable after due date)
-        units_consumed  Decimal  or None
+        billing_month      int      1–12
+        billing_year       int      e.g. 2026
+        issue_date         date     or None
+        due_date           date     or None
+        amount_payable     Decimal  or None   (payable within due date)
+        amount_after_due   Decimal  or None   (payable after due date)
+        units_consumed     Decimal  or None
+        consumer_name      str      or None
+        gst_amount         Decimal  or None
+        income_tax_amount  Decimal  or None
+        arrears            Decimal  or None
+        current_expense    Decimal  or None   (amount_payable - gst_amount - income_tax_amount)
     """
     result: dict = {
-        "billing_month":    None,
-        "billing_year":     None,
-        "issue_date":       None,
-        "due_date":         None,
-        "amount_payable":   None,
-        "amount_after_due": None,
-        "units_consumed":   None,
+        "billing_month":     None,
+        "billing_year":      None,
+        "issue_date":        None,
+        "due_date":          None,
+        "amount_payable":    None,
+        "amount_after_due":  None,
+        "units_consumed":    None,
+        "consumer_name":     None,
+        "gst_amount":        None,
+        "income_tax_amount": None,
+        "arrears":           None,
+        "current_expense":   None,
     }
 
     # Uppercase and normalise runs of spaces (not newlines) to a single space
@@ -244,6 +287,46 @@ def parse_bill_text(text: str) -> dict:
     m = _UNITS_RE.search(normalised)
     if m:
         result["units_consumed"] = _parse_decimal(m.group(1))
+
+    # ---- Consumer name ----
+    # Collect consecutive lines after "NAME & ADDRESS" that contain no digits.
+    # The first digit-containing line marks the start of the address, so we stop
+    # there.  This captures 1–N name lines (e.g. company name + account holder).
+    m = _CONSUMER_NAME_RE.search(normalised)
+    if m:
+        name_lines = []
+        for line in normalised[m.end():].splitlines():
+            stripped = line.strip()
+            if not stripped or re.search(r"\d", stripped):
+                break
+            name_lines.append(stripped)
+        if name_lines:
+            result["consumer_name"] = " ".join(name_lines)
+
+    # ---- GST amount ----
+    m = _GST_AMOUNT_RE.search(normalised)
+    if m:
+        result["gst_amount"] = _parse_decimal(m.group(1))
+
+    # ---- Income tax ----
+    m = _INCOME_TAX_RE.search(normalised)
+    if m:
+        result["income_tax_amount"] = _parse_decimal(m.group(1))
+
+    # ---- Arrears (blank line → None; no cross-newline matching) ----
+    m = _ARREARS_RE.search(normalised)
+    if m:
+        result["arrears"] = _parse_decimal(m.group(1))
+
+    # ---- Current expense (derived) ----
+    if (
+        result["amount_payable"] is not None
+        and result["gst_amount"] is not None
+        and result["income_tax_amount"] is not None
+    ):
+        result["current_expense"] = (
+            result["amount_payable"] - result["gst_amount"] - result["income_tax_amount"]
+        )
 
     return result
 
@@ -325,20 +408,53 @@ class PitcScraper(BaseScraper):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    # Layout A: each value on its own line (simpler portal rendering)
-    sample_multiline = """UNITS CONSUMED    1301
-BILL MONTH    DUE DATE    REFERENCE NO    PAYABLE WITHIN DUE DATE
-71394
-MAY 26    10 JUN 26    14 14124 2017500 U
-PAYABLE AFTER DUE DATE
-Till 15-JUN-26
-74113
-After 15-JUN-26
-76831"""
+    sample_iesco = (
+        "ISLAMABAD ELECTRIC SUPPLY COMPANY ELECTRICITY CONSUMER BILL - (MDI)\n"
+        "IESCO GST # 26-00-2716-001-91\n"
+        "CONN.DATE\tMNFG. CD\tNO OF AC\tED@\tBILL MONTH\tREADING DATE\tISSUE DATE\tDUE DATE\n"
+        "30 AUG 00\t56\t\t1.50 %\tMAY 26\t19 MAY 26\t20 MAY 26\t25 MAY 26\n"
+        "CONSUMER ID / UNIQUE KEY\tTARRIF\tSANC.LOAD\tOLD A/C NUMBER\n"
+        "2140036095 / 14012613399\tA-2c(06)T\t134\t27143531540800\n"
+        "REFERENCE NO\tDIVISION\tWESTRIDGE\n"
+        "27 14353 6484500 U\tSUB DIVISION\tWESTRIDGE\n"
+        "NAME & ADDRESS\n"
+        "MST SHAHMIM ZAHOOR\n"
+        "MR IQBAL HASSAN\n"
+        "PLAZA AT 301 PESHAWAR ROAD\n"
+        "RAWALPINDI\n"
+        "GST # 700981300191\n"
+        "IESCO CHARGES\tGOVT CHARGES\n"
+        "UNITS CONSUMED\t8059\tE.D.\t4427.63\n"
+        "ENERGY CHARGES\t292351.34\tTV FEE\t\n"
+        "FIX CHARGES\t40000\tGST\t65814\n"
+        "LPF PENALTY\t\tINCOME TAX\t51324\n"
+        "ARREAR\t\n"
+        "CURRENT BILL\t482770.04\n"
+        "PAYABLE WITHIN DUE DATE\n"
+        "482714\n"
+        "L.P.SURCHARGE\n"
+        "18061\n"
+        "Till 29-MAY-26\n"
+        "500775\n"
+        "After 29-MAY-26\n"
+        "518835\n"
+        "PAYABLE AFTER DUE DATE\n"
+    )
 
-    # Layout B: GEPCO — label and amount are tab-separated cells on the same row.
-    # L.P. surcharge (5312) appears between the payable amount and "Till" and must
-    # NOT be captured as amount_payable.
+    # Layout B: each value on its own line (IESCO/MEPCO/PESCO rendering)
+    sample_multiline = (
+        "UNITS CONSUMED    1301\n"
+        "BILL MONTH    DUE DATE    REFERENCE NO    PAYABLE WITHIN DUE DATE\n"
+        "71394\n"
+        "MAY 26    10 JUN 26    14 14124 2017500 U\n"
+        "PAYABLE AFTER DUE DATE\n"
+        "Till 15-JUN-26\n"
+        "74113\n"
+        "After 15-JUN-26\n"
+        "76831"
+    )
+
+    # Layout A: GEPCO — label and amount are tab-separated cells on the same row.
     sample_gepco = (
         "BILL MONTH\tDUE DATE\tREFERENCE NO\tPAYABLE WITHIN DUE DATE\t141673\n"
         "MAY 26\t22 JUN 26\t30 12142 0003700 U\tPAYABLE AFTER DUE DATE\t\n"
@@ -351,7 +467,11 @@ After 15-JUN-26
         "152297"
     )
 
-    for label, sample in [("IESCO multi-line", sample_multiline), ("GEPCO tab-separated", sample_gepco)]:
+    for label, sample in [
+        ("IESCO real bill", sample_iesco),
+        ("IESCO multi-line", sample_multiline),
+        ("GEPCO tab-separated", sample_gepco),
+    ]:
         print(f"\n--- {label} ---")
         result = parse_bill_text(sample)
         for k, v in result.items():

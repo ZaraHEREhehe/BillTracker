@@ -40,6 +40,11 @@ class Bill(Base):
         ForeignKey("scrape_attempt.attempt_id")
     )
     ocr_confidence: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    consumer_name: Mapped[str | None] = mapped_column(String(255))
+    gst_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    income_tax_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    arrears: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    current_expense: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     retrieved_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=text("CURRENT_TIMESTAMP")
     )
