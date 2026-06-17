@@ -336,3 +336,13 @@ INSERT INTO utility_provider (ntn, provider_name, utility_type_id) VALUES
   ('UNKNOWN-AJKESCO', 'Azad Kashmir Electric Supply Company', 1),
   ('UNKNOWN-GBESCO',  'Gilgit-Baltistan Electric Supply Company', 1);
   
+
+ALTER TABLE bill
+ADD COLUMN consumer_name VARCHAR(160) NULL,
+ADD COLUMN gst_amount DECIMAL(14,2) NULL,
+ADD COLUMN income_tax_amount DECIMAL(14,2) NULL,
+ADD COLUMN arrears DECIMAL(14,2) NULL,
+ADD COLUMN current_expense DECIMAL(14,2) NULL;
+
+ALTER TABLE utility_provider
+ADD COLUMN gst_no VARCHAR(30) NULL;
