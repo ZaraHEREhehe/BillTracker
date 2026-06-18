@@ -1,0 +1,30 @@
+/* Inter font weights used across the app */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Askari Bank brand color tokens as CSS custom properties.
+   Use these for one-off inline styles or anything outside Tailwind.
+   Tailwind classes (bg-brand-blue, text-brand-text, etc.) come from
+   tailwind.config.js, which holds the same values. */
+:root {
+  --color-blue:        #2E9FD6;
+  --color-blue-dark:   #1B6FA8;
+  --color-blue-deep:   #0E4A75;
+  --color-gray:        #8B9299;
+  --color-bg:          #EEF2F6;
+  --color-card:        #FFFFFF;
+  --color-shell:       #F4F7FA;
+  --color-border:      #E4EAEF;
+  --color-text:        #16242F;
+  --color-text-dim:    #5C6B78;
+  --color-text-faint:  #94A3AF;
+  --color-good:        #2FA86A;
+  --color-warn:        #D69A1F;
+  --color-bad:         #DE4B45;
+}
