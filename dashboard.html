@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>BillTracker — Askari Bank</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{
+  min-height:100vh;
+  background:#e8edf5;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Inter',sans-serif;
+  padding:20px;
+}
+
+/* ── DASHBOARD SHELL ──────────────────────────── */
+.dashboard{
+  width:100%;max-width:1340px;height:91vh;min-height:640px;
+  background:#f0f4fa;
+  border-radius:28px;
+  border:1px solid rgba(0,63,138,.1);
+  box-shadow:0 8px 40px rgba(0,31,80,.12), 0 2px 8px rgba(0,31,80,.06);
+  display:grid;
+  grid-template-columns:72px 1fr 296px;
+  overflow:hidden;
+}
+
+/* ── ICON SIDEBAR ─────────────────────────────── */
+.sidebar{
+  background:#fff;
+  border-right:1px solid rgba(0,63,138,.08);
+  display:flex;flex-direction:column;align-items:center;
+  padding:22px 0;gap:4px;
+}
+.sb-logo{width:44px;height:44px;margin-bottom:26px;cursor:pointer;flex-shrink:0;}
+.sb-icon{
+  width:44px;height:44px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;
+  color:#8ba3b5;font-size:16px;cursor:pointer;
+  transition:background .15s,color .15s;margin:2px 0;
+}
+.sb-icon:hover{background:rgba(0,63,138,.07);color:#003f8a;}
+.sb-icon.active{
+  background:linear-gradient(135deg,#003f8a,#0066cc);
+  color:#fff;
+  box-shadow:0 4px 14px rgba(0,102,204,.3);
+}
+.sb-spacer{flex:1;}
+.sb-icon.logout{color:rgba(220,60,60,.45);}
+.sb-icon.logout:hover{background:rgba(220,60,60,.08);color:#dc3c3c;}
+
+/* ── MAIN ─────────────────────────────────────── */
+.main{
+  display:flex;flex-direction:column;
+  padding:26px 22px 18px;gap:16px;overflow:hidden;
+}
+
+/* Header */
+.hdr{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.hdr-left .pre{font-size:11px;color:#8ba3b5;letter-spacing:1px;text-transform:uppercase;}
+.hdr-left .title{font-size:21px;font-weight:800;color:#0d2a4a;letter-spacing:-.4px;margin-top:2px;}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+/* DISCO filter pills */
+.disco-filters{display:flex;gap:5px;align-items:center;}
+.disco-pill{
+  padding:6px 12px;border-radius:20px;font-size:10px;font-weight:600;
+  border:1.5px solid #d0daea;background:#fff;color:#5a7a96;cursor:pointer;
+  transition:all .15s;white-space:nowrap;
+}
+.disco-pill:hover{border-color:#0066cc;color:#0066cc;}
+.disco-pill.active{background:#003f8a;color:#fff;border-color:#003f8a;box-shadow:0 3px 10px rgba(0,63,138,.25);}
+
+.search-box{
+  display:flex;align-items:center;gap:7px;
+  background:#fff;border:1.5px solid #d0daea;
+  border-radius:12px;padding:8px 13px;width:175px;
+  transition:border-color .2s;
+}
+.search-box:focus-within{border-color:#0066cc;}
+.search-box input{background:none;border:none;outline:none;color:#0d2a4a;font-size:11px;font-family:'Inter',sans-serif;width:100%;}
+.search-box input::placeholder{color:#adbece;}
+.search-box i{color:#adbece;font-size:11px;flex-shrink:0;}
+.avatar{
+  width:38px;height:38px;border-radius:12px;
+  background:linear-gradient(135deg,#003f8a,#4da6e8);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;color:#fff;cursor:pointer;
+  box-shadow:0 4px 12px rgba(0,102,204,.3);flex-shrink:0;
+}
+
+/* ── TOP ROW ───────────────────────────────────── */
+.top-row{
+  display:grid;
+  grid-template-columns:1.55fr 1fr;
+  gap:14px;flex:1;min-height:0;
+}
+
+/* Overview card */
+.overview-card{
+  background:#fff;
+  border-radius:20px;
+  border:1px solid rgba(0,63,138,.07);
+  box-shadow:0 2px 12px rgba(0,31,80,.06);
+  padding:20px;display:flex;flex-direction:column;gap:12px;
+  position:relative;overflow:hidden;
+}
+.overview-card::before{
+  content:'';position:absolute;top:-50px;right:-30px;
+  width:180px;height:180px;
+  background:radial-gradient(circle,rgba(0,102,204,.05) 0%,transparent 70%);
+  pointer-events:none;
+}
+.ov-hdr{display:flex;align-items:center;justify-content:space-between;}
+.ov-title{font-size:13px;font-weight:700;color:#0d2a4a;}
+.ov-select{
+  background:#f0f4fa;border:1.5px solid #d0daea;
+  color:#0d2a4a;padding:5px 11px;border-radius:10px;
+  font-size:11px;font-family:'Inter',sans-serif;outline:none;cursor:pointer;
+}
+.ov-chart-wrap{flex:1;min-height:0;position:relative;}
+.ov-stats{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  border-top:1px solid #e8edf5;padding-top:12px;
+}
+.ov-stat{text-align:center;padding:0 6px;}
+.ov-stat+.ov-stat{border-left:1px solid #e8edf5;}
+.ov-stat-label{font-size:9px;color:#8ba3b5;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
+.ov-stat-val{font-size:16px;font-weight:800;color:#0d2a4a;letter-spacing:-.4px;}
+.ov-stat-sub{font-size:9px;color:#adbece;margin-top:1px;}
+
+/* Feature cards */
+.feature-cards{display:flex;flex-direction:column;gap:12px;}
+.fc{
+  flex:1;border-radius:20px;padding:18px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  position:relative;overflow:hidden;cursor:default;
+  transition:transform .18s,box-shadow .18s;
+}
+.fc:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.14);}
+.fc.overdue{background:linear-gradient(145deg,#003f8a 0%,#0066cc 100%);}
+.fc.pending{background:linear-gradient(145deg,#00527a 0%,#007bb3 100%);}
+.fc::after{
+  content:'';position:absolute;bottom:-28px;right:-28px;
+  width:110px;height:110px;border-radius:50%;
+  background:rgba(255,255,255,.06);
+}
+.fc-top{display:flex;align-items:center;justify-content:space-between;}
+.fc-icon{
+  width:40px;height:40px;border-radius:13px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;background:rgba(255,255,255,.18);
+}
+.fc-badge{
+  font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  padding:4px 9px;border-radius:20px;background:rgba(255,255,255,.18);color:rgba(255,255,255,.9);
+}
+.fc-label{font-size:12px;color:rgba(255,255,255,.7);font-weight:500;margin-top:8px;}
+.fc-value{font-size:28px;font-weight:800;color:#fff;letter-spacing:-1px;line-height:1;}
+.fc-sub{font-size:10px;color:rgba(255,255,255,.55);margin-top:3px;}
+.fc-prog-wrap{height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin-top:10px;}
+.fc-prog{height:100%;border-radius:2px;background:rgba(255,255,255,.75);}
+
+/* ── BOTTOM ROW ──────────────────────────────── */
+.bottom-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.branch-card{
+  background:#fff;border-radius:18px;
+  border:1px solid rgba(0,63,138,.07);
+  box-shadow:0 2px 8px rgba(0,31,80,.05);
+  padding:16px;
+  transition:border-color .18s,transform .18s,box-shadow .18s;cursor:default;
+}
+.branch-card:hover{border-color:rgba(0,102,204,.22);transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,31,80,.09);}
+.bc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.bc-icon{
+  width:34px;height:34px;border-radius:10px;background:rgba(0,63,138,.07);
+  display:flex;align-items:center;justify-content:center;font-size:14px;color:#003f8a;
+}
+.bc-menu{color:#c0cdd8;font-size:13px;cursor:pointer;}
+.bc-name{font-size:12px;font-weight:700;color:#0d2a4a;margin-bottom:2px;}
+.bc-sub{font-size:10px;color:#adbece;}
+.bc-progress-label{display:flex;justify-content:space-between;align-items:center;margin-top:9px;margin-bottom:5px;}
+.bc-prog-text{font-size:10px;color:#8ba3b5;}
+.bc-prog-pct{font-size:10px;font-weight:700;color:#003f8a;}
+.bc-bar-wrap{height:5px;background:#e8edf5;border-radius:3px;}
+.bc-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,#003f8a,#4da6e8);}
+.bc-footer{display:flex;justify-content:space-between;margin-top:10px;}
+.bc-stat{font-size:10px;color:#8ba3b5;}
+.bc-stat b{color:#0d2a4a;font-size:11px;}
+
+/* ── RIGHT PANEL ──────────────────────────────── */
+.right-panel{
+  border-left:1px solid rgba(0,63,138,.07);
+  background:#fff;
+  padding:24px 18px;display:flex;flex-direction:column;gap:18px;
+  overflow-y:auto;
+}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-thumb{background:rgba(0,63,138,.12);border-radius:2px;}
+
+.rp-sec-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:11px;}
+.rp-sec-title span{font-size:12px;font-weight:700;color:#0d2a4a;letter-spacing:.2px;}
+.rp-sec-title a{font-size:10px;color:#0066cc;cursor:pointer;}
+.rp-sec-title a:hover{text-decoration:underline;}
+
+/* Financial summary */
+.fin-table{width:100%;border-collapse:collapse;}
+.fin-table tr{border-bottom:1px solid #f0f4fa;}
+.fin-table tr:last-child{border-bottom:none;}
+.fin-table td{padding:7px 4px;font-size:11px;vertical-align:middle;}
+.fin-td-label{color:#5a7a96;font-weight:500;display:flex;align-items:center;gap:6px;}
+.fin-td-label i{font-size:10px;width:13px;text-align:center;}
+.fin-td-val{text-align:right;font-weight:700;color:#0d2a4a;font-variant-numeric:tabular-nums;}
+.fin-td-val.highlight{color:#003f8a;}
+.fin-td-val.warn{color:#e07b00;}
+.fin-td-val.danger{color:#c42b2b;}
+.fin-divider{height:1px;background:#e8edf5;margin:3px 0;}
+.fin-total-row td{padding-top:9px;}
+.fin-total-row .fin-td-label{font-weight:700;color:#0d2a4a;font-size:12px;}
+.fin-total-row .fin-td-val{font-size:14px;color:#003f8a;}
+
+/* Activity */
+.act-item{
+  display:flex;align-items:center;gap:10px;
+  padding:7px 0;border-bottom:1px solid #f0f4fa;
+}
+.act-item:last-child{border-bottom:none;}
+.act-avatar{
+  width:32px;height:32px;border-radius:10px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:11px;
+}
+.act-avatar.success{background:rgba(0,180,130,.1);color:#00b482;}
+.act-avatar.warn{background:rgba(224,123,0,.1);color:#e07b00;}
+.act-avatar.fail{background:rgba(196,43,43,.1);color:#c42b2b;}
+.act-avatar.info{background:rgba(0,102,204,.1);color:#0066cc;}
+.act-info{flex:1;min-width:0;}
+.act-name{font-size:11px;font-weight:600;color:#0d2a4a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act-desc{font-size:10px;color:#adbece;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act-time{font-size:9px;color:#c0cdd8;flex-shrink:0;}
+
+/* Upcoming dues */
+.due-item{
+  background:#f7f9fc;border:1px solid #e8edf5;
+  border-radius:12px;padding:9px 11px;margin-bottom:7px;
+  display:flex;align-items:center;gap:10px;
+}
+.due-days{
+  min-width:40px;height:40px;border-radius:10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;
+}
+.due-days.urgent{background:rgba(196,43,43,.1);color:#c42b2b;}
+.due-days.warn{background:rgba(224,123,0,.1);color:#e07b00;}
+.due-days.safe{background:rgba(0,102,204,.08);color:#003f8a;}
+.due-num{font-size:14px;font-weight:800;line-height:1;}
+.due-lbl{font-size:8px;letter-spacing:1px;text-transform:uppercase;opacity:.7;}
+.due-info{flex:1;min-width:0;}
+.due-branch{font-size:11px;font-weight:600;color:#0d2a4a;}
+.due-prov{font-size:10px;color:#adbece;margin-top:1px;}
+.due-amt{font-size:11px;font-weight:700;color:#003f8a;flex-shrink:0;font-variant-numeric:tabular-nums;}
+.section-divider{height:1px;background:#f0f4fa;}
+</style>
+</head>
+<body>
+<div class="dashboard">
+
+  <!-- ── ICON SIDEBAR ──────────────────────────── -->
+  <nav class="sidebar">
+    <!-- Askari Bank logo mark -->
+    <svg class="sb-logo" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="30,3 57,30 30,30"  fill="#0077CC"/>
+      <polygon points="3,30 30,30 30,57"  fill="#8BA3B5"/>
+      <polygon points="30,3 3,30 30,30"   fill="#003B8E"/>
+      <polygon points="57,30 30,30 30,57" fill="#0055AA"/>
+    </svg>
+
+    <div class="sb-icon active" title="Dashboard"><i class="fa fa-th-large"></i></div>
+    <div class="sb-icon" title="Bills"><i class="fa fa-file-invoice-dollar"></i></div>
+    <div class="sb-icon" title="Accounts"><i class="fa fa-plug"></i></div>
+    <div class="sb-icon" title="Reports"><i class="fa fa-chart-line"></i></div>
+    <div class="sb-icon" title="Scraping Jobs"><i class="fa fa-spider"></i></div>
+    <div class="sb-icon" title="Alerts"><i class="fa fa-bell"></i></div>
+
+    <div class="sb-spacer"></div>
+    <div class="sb-icon logout" title="Logout"><i class="fa fa-sign-out-alt"></i></div>
+  </nav>
+
+  <!-- ── MAIN ─────────────────────────────────── -->
+  <main class="main">
+
+    <!-- Header -->
+    <div class="hdr">
+      <div class="hdr-left">
+        <div class="pre">Askari Bank · Utility Tracker</div>
+        <div class="title">Bill Overview</div>
+      </div>
+      <div class="hdr-right">
+        <div class="disco-filters">
+          <div class="disco-pill active" onclick="setDisco(this,'ALL')">All DISCOs</div>
+          <div class="disco-pill" onclick="setDisco(this,'KE')">K-Electric</div>
+          <div class="disco-pill" onclick="setDisco(this,'LESCO')">LESCO</div>
+          <div class="disco-pill" onclick="setDisco(this,'IESCO')">IESCO</div>
+          <div class="disco-pill" onclick="setDisco(this,'MEPCO')">MEPCO</div>
+        </div>
+        <div class="search-box">
+          <i class="fa fa-search"></i>
+          <input type="text" placeholder="Search account…"/>
+        </div>
+        <div class="avatar">AK</div>
+      </div>
+    </div>
+
+    <!-- Top row -->
+    <div class="top-row">
+
+      <!-- Overview Card -->
+      <div class="overview-card">
+        <div class="ov-hdr">
+          <span class="ov-title">Expenditure Trend</span>
+          <select class="ov-select" id="monthFilter">
+            <option value="6M">Last 6 Months</option>
+            <option value="3M">Last 3 Months</option>
+            <option value="1Y">Last 1 Year</option>
+          </select>
+        </div>
+        <div class="ov-chart-wrap">
+          <canvas id="overviewChart"></canvas>
+        </div>
+        <div class="ov-stats">
+          <div class="ov-stat">
+            <div class="ov-stat-label">Total Bills</div>
+            <div class="ov-stat-val" id="statTotal">72</div>
+            <div class="ov-stat-sub">All Accounts</div>
+          </div>
+          <div class="ov-stat">
+            <div class="ov-stat-label">Current Expense</div>
+            <div class="ov-stat-val" id="statCurrent">Rs.2.65M</div>
+            <div class="ov-stat-sub">This Month</div>
+          </div>
+          <div class="ov-stat">
+            <div class="ov-stat-label">Total Arrears</div>
+            <div class="ov-stat-val" id="statArrears" style="color:#c42b2b">Rs.0.84M</div>
+            <div class="ov-stat-sub">Outstanding</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature cards -->
+      <div class="feature-cards">
+        <div class="fc overdue">
+          <div class="fc-top">
+            <div class="fc-icon"><i class="fa fa-exclamation-triangle" style="color:#ffd166"></i></div>
+            <span class="fc-badge">Urgent</span>
+          </div>
+          <div class="fc-label">Overdue Bills</div>
+          <div class="fc-value" id="fcOverdue">14</div>
+          <div class="fc-sub">Units: <b id="fcOverdueUnits">284,610</b> kWh · Rs.6.2M</div>
+          <div class="fc-prog-wrap"><div class="fc-prog" style="width:35%"></div></div>
+        </div>
+
+        <div class="fc pending">
+          <div class="fc-top">
+            <div class="fc-icon"><i class="fa fa-clock" style="color:#a8d8ff"></i></div>
+            <span class="fc-badge">Pending</span>
+          </div>
+          <div class="fc-label">Unpaid Bills</div>
+          <div class="fc-value" id="fcUnpaid">27</div>
+          <div class="fc-sub">Units: <b id="fcUnpaidUnits">541,200</b> kWh · Rs.4.1M</div>
+          <div class="fc-prog-wrap"><div class="fc-prog" style="width:60%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom row: Branch cards -->
+    <div class="bottom-row">
+      <div class="branch-card">
+        <div class="bc-top">
+          <div class="bc-icon"><i class="fa fa-building"></i></div>
+          <div class="bc-menu"><i class="fa fa-ellipsis-h"></i></div>
+        </div>
+        <div class="bc-name">Karachi HQ</div>
+        <div class="bc-sub">18 accounts · K-Electric, SSGC</div>
+        <div class="bc-progress-label">
+          <span class="bc-prog-text">Bills Paid</span><span class="bc-prog-pct">65%</span>
+        </div>
+        <div class="bc-bar-wrap"><div class="bc-bar" style="width:65%"></div></div>
+        <div class="bc-footer">
+          <div class="bc-stat"><b>12</b> paid</div>
+          <div class="bc-stat"><b>4</b> unpaid</div>
+          <div class="bc-stat"><b>2</b> overdue</div>
+        </div>
+      </div>
+      <div class="branch-card">
+        <div class="bc-top">
+          <div class="bc-icon"><i class="fa fa-building"></i></div>
+          <div class="bc-menu"><i class="fa fa-ellipsis-h"></i></div>
+        </div>
+        <div class="bc-name">Lahore Branch</div>
+        <div class="bc-sub">15 accounts · LESCO, SNGPL</div>
+        <div class="bc-progress-label">
+          <span class="bc-prog-text">Bills Paid</span><span class="bc-prog-pct">47%</span>
+        </div>
+        <div class="bc-bar-wrap"><div class="bc-bar" style="width:47%"></div></div>
+        <div class="bc-footer">
+          <div class="bc-stat"><b>7</b> paid</div>
+          <div class="bc-stat"><b>5</b> unpaid</div>
+          <div class="bc-stat"><b>3</b> overdue</div>
+        </div>
+      </div>
+      <div class="branch-card">
+        <div class="bc-top">
+          <div class="bc-icon"><i class="fa fa-building"></i></div>
+          <div class="bc-menu"><i class="fa fa-ellipsis-h"></i></div>
+        </div>
+        <div class="bc-name">Islamabad Branch</div>
+        <div class="bc-sub">14 accounts · IESCO, SNGPL</div>
+        <div class="bc-progress-label">
+          <span class="bc-prog-text">Bills Paid</span><span class="bc-prog-pct">78%</span>
+        </div>
+        <div class="bc-bar-wrap"><div class="bc-bar" style="width:78%"></div></div>
+        <div class="bc-footer">
+          <div class="bc-stat"><b>11</b> paid</div>
+          <div class="bc-stat"><b>2</b> unpaid</div>
+          <div class="bc-stat"><b>1</b> overdue</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── RIGHT PANEL ──────────────────────────── -->
+  <aside class="right-panel">
+
+    <!-- Financial Summary -->
+    <div>
+      <div class="rp-sec-title">
+        <span><i class="fa fa-receipt" style="color:#003f8a;margin-right:5px;"></i>Financial Summary</span>
+        <select class="ov-select" id="finMonth" onchange="updateFinSummary()" style="font-size:10px;padding:3px 8px;">
+          <option value="Jun-26">Jun 2026</option>
+          <option value="May-26">May 2026</option>
+          <option value="Apr-26">Apr 2026</option>
+          <option value="Mar-26">Mar 2026</option>
+        </select>
+      </div>
+
+      <table class="fin-table" id="finTable">
+        <tbody>
+          <tr>
+            <td><div class="fin-td-label"><i class="fa fa-bolt" style="color:#e07b00"></i>Current Expense</div></td>
+            <td class="fin-td-val highlight">Rs.2,650,000</td>
+          </tr>
+          <tr>
+            <td><div class="fin-td-label"><i class="fa fa-percent" style="color:#0066cc"></i>GST (17%)</div></td>
+            <td class="fin-td-val">Rs.450,500</td>
+          </tr>
+          <tr>
+            <td><div class="fin-td-label"><i class="fa fa-landmark" style="color:#0066cc"></i>Income Tax</div></td>
+            <td class="fin-td-val">Rs.132,200</td>
+          </tr>
+          <tr>
+            <td><div class="fin-td-label"><i class="fa fa-exclamation-circle" style="color:#c42b2b"></i>Arrears</div></td>
+            <td class="fin-td-val danger">Rs.841,400</td>
+          </tr>
+          <tr>
+            <td><div class="fin-td-label"><i class="fa fa-tachometer-alt" style="color:#5a7a96"></i>Units Consumed</div></td>
+            <td class="fin-td-val">825,810 kWh</td>
+          </tr>
+          <tr><td colspan="2"><div class="fin-divider"></div></td></tr>
+          <tr class="fin-total-row">
+            <td><div class="fin-td-label"><i class="fa fa-file-invoice-dollar" style="color:#003f8a"></i>Total Bill</div></td>
+            <td class="fin-td-val highlight" style="font-size:14px;">Rs.3,491,400</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <!-- Recent Scraping Activity -->
+    <div>
+      <div class="rp-sec-title">
+        <span><i class="fa fa-bolt" style="color:#0066cc;margin-right:5px;"></i>Recent Scraping</span>
+        <a>View All</a>
+      </div>
+      <div class="act-item">
+        <div class="act-avatar success"><i class="fa fa-check"></i></div>
+        <div class="act-info">
+          <div class="act-name">K-Electric Scraped</div>
+          <div class="act-desc">AL544512 · Rs.204,932</div>
+        </div>
+        <div class="act-time">2m ago</div>
+      </div>
+      <div class="act-item">
+        <div class="act-avatar info"><i class="fa fa-sync fa-spin"></i></div>
+        <div class="act-info">
+          <div class="act-name">LESCO Running</div>
+          <div class="act-desc">LB051587 · in progress…</div>
+        </div>
+        <div class="act-time">4m ago</div>
+      </div>
+      <div class="act-item">
+        <div class="act-avatar success"><i class="fa fa-check"></i></div>
+        <div class="act-info">
+          <div class="act-name">MEPCO Scraped</div>
+          <div class="act-desc">MP009823 · Rs.98,120</div>
+        </div>
+        <div class="act-time">9m ago</div>
+      </div>
+      <div class="act-item">
+        <div class="act-avatar warn"><i class="fa fa-redo"></i></div>
+        <div class="act-info">
+          <div class="act-name">IESCO Retrying</div>
+          <div class="act-desc">14141002 · connection timeout</div>
+        </div>
+        <div class="act-time">14m ago</div>
+      </div>
+      <div class="act-item">
+        <div class="act-avatar fail"><i class="fa fa-times"></i></div>
+        <div class="act-info">
+          <div class="act-name">SNGPL Failed</div>
+          <div class="act-desc">GAS00441 · portal error</div>
+        </div>
+        <div class="act-time">23m ago</div>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <!-- Upcoming Dues -->
+    <div>
+      <div class="rp-sec-title">
+        <span><i class="fa fa-calendar-alt" style="color:#e07b00;margin-right:5px;"></i>Upcoming Dues</span>
+        <a>View All</a>
+      </div>
+
+      <div class="due-item">
+        <div class="due-days urgent"><div class="due-num">1</div><div class="due-lbl">day</div></div>
+        <div class="due-info">
+          <div class="due-branch">Islamabad · IESCO</div>
+          <div class="due-prov">14141002 · Jun 2026</div>
+        </div>
+        <div class="due-amt">Rs.55,210</div>
+      </div>
+      <div class="due-item">
+        <div class="due-days warn"><div class="due-num">2</div><div class="due-lbl">days</div></div>
+        <div class="due-info">
+          <div class="due-branch">Karachi · K-Electric</div>
+          <div class="due-prov">AL544512 · Jun 2026</div>
+        </div>
+        <div class="due-amt">Rs.204,932</div>
+      </div>
+      <div class="due-item">
+        <div class="due-days warn"><div class="due-num">3</div><div class="due-lbl">days</div></div>
+        <div class="due-info">
+          <div class="due-branch">Lahore · LESCO</div>
+          <div class="due-prov">LB051587 · Jun 2026</div>
+        </div>
+        <div class="due-amt">Rs.71,394</div>
+      </div>
+      <div class="due-item">
+        <div class="due-days safe"><div class="due-num">6</div><div class="due-lbl">days</div></div>
+        <div class="due-info">
+          <div class="due-branch">Faisalabad · FESCO</div>
+          <div class="due-prov">FSD00991 · Jun 2026</div>
+        </div>
+        <div class="due-amt">Rs.98,750</div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<script>
+/* ── DISCO DATA ────────────────────────────────────── */
+const DISCO_DATA = {
+  ALL:  { total:72, current:'Rs.2.65M', arrears:'Rs.0.84M', overdue:14, unpaid:27,
+          overdueUnits:'284,610', unpaidUnits:'541,200',
+          due:[1850,2100,1750,2400,2050,2650], paid:[1200,1800,1600,1900,1750,2100] },
+  KE:   { total:18, current:'Rs.0.98M', arrears:'Rs.0.21M', overdue:3,  unpaid:7,
+          overdueUnits:'92,400',  unpaidUnits:'184,600',
+          due:[620,710,580,840,720,980],   paid:[410,590,520,700,610,810] },
+  LESCO:{ total:15, current:'Rs.0.71M', arrears:'Rs.0.18M', overdue:4,  unpaid:6,
+          overdueUnits:'68,200',  unpaidUnits:'141,000',
+          due:[490,560,420,620,530,710],   paid:[320,480,390,560,470,620] },
+  IESCO:{ total:14, current:'Rs.0.55M', arrears:'Rs.0.14M', overdue:2,  unpaid:5,
+          overdueUnits:'42,100',  unpaidUnits:'98,200',
+          due:[310,390,280,440,370,550],   paid:[210,340,260,390,300,450] },
+  MEPCO:{ total:13, current:'Rs.0.41M', arrears:'Rs.0.09M', overdue:2,  unpaid:4,
+          overdueUnits:'41,900',  unpaidUnits:'87,400',
+          due:[250,310,210,370,300,410],   paid:[160,260,200,310,250,360] },
+};
+
+/* ── FINANCIAL SUMMARY DATA ─────────────────────────── */
+const FIN_DATA = {
+  'Jun-26':{ current:2650000, gst:450500,  tax:132200, arrears:841400,  units:'825,810' },
+  'May-26':{ current:2050000, gst:348500,  tax:102500, arrears:614200,  units:'641,220' },
+  'Apr-26':{ current:2400000, gst:408000,  tax:120000, arrears:720100,  units:'753,480' },
+  'Mar-26':{ current:1750000, gst:297500,  tax:87500,  arrears:525300,  units:'548,600' },
+};
+
+/* ── CHART ─────────────────────────────────────────── */
+const ctx = document.getElementById('overviewChart').getContext('2d');
+const gradBlue = ctx.createLinearGradient(0,0,0,150);
+gradBlue.addColorStop(0,'rgba(0,102,204,.15)');
+gradBlue.addColorStop(1,'rgba(0,102,204,0)');
+
+const overviewChart = new Chart(ctx,{
+  type:'line',
+  data:{
+    labels:['Jan','Feb','Mar','Apr','May','Jun'],
+    datasets:[
+      {
+        label:'Amount Due (000s)',
+        data: DISCO_DATA.ALL.due,
+        borderColor:'#003f8a',backgroundColor:gradBlue,
+        borderWidth:2.5,pointRadius:4,
+        pointBackgroundColor:'#003f8a',pointBorderColor:'#fff',pointBorderWidth:2,
+        fill:true,tension:.42
+      },
+      {
+        label:'Amount Paid (000s)',
+        data: DISCO_DATA.ALL.paid,
+        borderColor:'#00b482',backgroundColor:'transparent',
+        borderWidth:2,pointRadius:3,
+        pointBackgroundColor:'#00b482',pointBorderColor:'#fff',pointBorderWidth:2,
+        fill:false,tension:.42,borderDash:[5,4]
+      }
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    interaction:{mode:'index',intersect:false},
+    plugins:{
+      legend:{position:'top',
+        labels:{boxWidth:8,font:{size:10},color:'#8ba3b5',usePointStyle:true,pointStyle:'circle',padding:14}
+      },
+      tooltip:{
+        backgroundColor:'#fff',borderColor:'rgba(0,63,138,.15)',borderWidth:1,
+        padding:10,titleColor:'#0d2a4a',bodyColor:'#5a7a96',
+        callbacks:{label:c=>' '+c.dataset.label+': Rs.'+(c.parsed.y).toLocaleString()+'K'}
+      }
+    },
+    scales:{
+      x:{grid:{color:'#f0f4fa'},ticks:{color:'#adbece',font:{size:10}}},
+      y:{grid:{color:'#f0f4fa'},ticks:{color:'#adbece',font:{size:10},callback:v=>'Rs.'+v+'K'}}
+    }
+  }
+});
+
+/* ── DISCO FILTER ──────────────────────────────────── */
+function setDisco(el, disco){
+  document.querySelectorAll('.disco-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  const d = DISCO_DATA[disco];
+  document.getElementById('statTotal').textContent   = d.total;
+  document.getElementById('statCurrent').textContent = d.current;
+  document.getElementById('statArrears').textContent = d.arrears;
+  document.getElementById('fcOverdue').textContent   = d.overdue;
+  document.getElementById('fcUnpaid').textContent    = d.unpaid;
+  document.getElementById('fcOverdueUnits').textContent = d.overdueUnits;
+  document.getElementById('fcUnpaidUnits').textContent  = d.unpaidUnits;
+  overviewChart.data.datasets[0].data = d.due;
+  overviewChart.data.datasets[1].data = d.paid;
+  overviewChart.update('active');
+}
+
+/* ── FINANCIAL SUMMARY ─────────────────────────────── */
+function updateFinSummary(){
+  const key = document.getElementById('finMonth').value;
+  const f   = FIN_DATA[key];
+  const total = f.current + f.arrears;
+  const rows  = document.querySelectorAll('#finTable tbody tr');
+  rows[0].cells[1].textContent = 'Rs.'+f.current.toLocaleString();
+  rows[1].cells[1].textContent = 'Rs.'+f.gst.toLocaleString();
+  rows[2].cells[1].textContent = 'Rs.'+f.tax.toLocaleString();
+  rows[3].cells[1].textContent = 'Rs.'+f.arrears.toLocaleString();
+  rows[4].cells[1].textContent = f.units+' kWh';
+  rows[6].cells[1].textContent = 'Rs.'+total.toLocaleString();
+}
+</script>
+</body>
+</html>
