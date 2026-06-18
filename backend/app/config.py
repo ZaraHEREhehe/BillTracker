@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_MINUTES: int = 30
     REFRESH_TOKEN_DAYS: int = 7
 
+    # --- CORS ---
+    # Space-separated list of allowed origins, e.g. "http://localhost:5173 https://app.example.com"
+    # Must be set via .env before production deployment.
+    CORS_ORIGINS: str = "http://localhost:5173"
+
     # --- Scraping schedule ---
     SCRAPE_MAX_ATTEMPTS: int = 25   # hard stop: stop retrying after 25 days
 

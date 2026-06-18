@@ -3,6 +3,7 @@ FastAPI application factory.
 Run locally with:  uvicorn app.main:app --reload
 """
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 import app.db.base  # noqa: F401 — registers all ORM models before any query
@@ -13,6 +14,17 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.APP_NAME,
         debug=settings.DEBUG,
+    )
+
+    # CORS — allows the Vite dev server (and any other configured origins) to call
+    # the API from a browser. Origins are read from CORS_ORIGINS in .env so this
+    # never needs a code change for staging/production deployments.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS.split(),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
     # Register routers here as you build features.
