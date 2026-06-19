@@ -5,24 +5,24 @@ export default {
     extend: {
       colors: {
         brand: {
-          blue:       '#2E9FD6',
-          blueDark:   '#1B6FA8',
-          blueDeep:   '#0E4A75',
-          gray:       '#8B9299',
-          bg:         '#EEF2F6',
-          card:       '#FFFFFF',
-          shell:      '#F4F7FA',
-          border:     '#E4EAEF',
-          text:       '#16242F',
-          textDim:    '#5C6B78',
-          textFaint:  '#94A3AF',
-          good:       '#2FA86A',
+          blue:       '#764ba2',
+          blueDark:   '#7c3aed',
+          blueDeep:   '#667eea',
+          gray:       '#6b7280',
+          bg:         '#f8f9fa',
+          card:       '#ffffff',
+          shell:      '#f0f2f6',
+          border:     '#e0e0e0',
+          text:       '#1a1a2e',
+          textDim:    '#6b7280',
+          textFaint:  '#9ca3af',
+          good:       '#4caf50',
           warn:       '#D69A1F',
           bad:        '#DE4B45',
         },
       },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'Segoe UI', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       keyframes: {
         // Enter: element sweeps IN from an offset to centre, counter to the panel's direction.

@@ -13,18 +13,18 @@
    Tailwind classes (bg-brand-blue, text-brand-text, etc.) come from
    tailwind.config.js, which holds the same values. */
 :root {
-  --color-blue:        #2E9FD6;
-  --color-blue-dark:   #1B6FA8;
-  --color-blue-deep:   #0E4A75;
-  --color-gray:        #8B9299;
-  --color-bg:          #EEF2F6;
-  --color-card:        #FFFFFF;
-  --color-shell:       #F4F7FA;
-  --color-border:      #E4EAEF;
-  --color-text:        #16242F;
-  --color-text-dim:    #5C6B78;
-  --color-text-faint:  #94A3AF;
-  --color-good:        #2FA86A;
+  --color-blue:        #764ba2;
+  --color-blue-dark:   #7c3aed;
+  --color-blue-deep:   #667eea;
+  --color-gray:        #6b7280;
+  --color-bg:          #f8f9fa;
+  --color-card:        #ffffff;
+  --color-shell:       #f0f2f6;
+  --color-border:      #e0e0e0;
+  --color-text:        #1a1a2e;
+  --color-text-dim:    #6b7280;
+  --color-text-faint:  #9ca3af;
+  --color-good:        #4caf50;
   --color-warn:        #D69A1F;
   --color-bad:         #DE4B45;
 }

@@ -105,7 +105,7 @@ export default function SignInForm({ headingKey }) {
             type="checkbox"
             checked={rememberMe}
             onChange={e => setRememberMe(e.target.checked)}
-            className="w-[15px] h-[15px] rounded border-brand-border accent-[#1B6FA8] cursor-pointer"
+            className="w-[15px] h-[15px] rounded border-brand-border accent-[#667eea] cursor-pointer"
           />
           <span className="text-sm text-brand-textDim group-hover:text-brand-text transition-colors">
             Remember me
@@ -123,7 +123,7 @@ export default function SignInForm({ headingKey }) {
       <button
         type="submit"
         disabled={loading || !canSubmit}
-        className="w-full py-[11px] rounded-xl bg-gradient-to-r from-brand-blueDeep to-brand-blue text-white font-semibold text-sm tracking-wide shadow-[0_4px_14px_rgba(14,74,117,0.35)] hover:shadow-[0_6px_20px_rgba(14,74,117,0.45)] hover:opacity-90 disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 flex items-center justify-center gap-2"
+        className="w-full py-[11px] rounded-xl bg-gradient-to-r from-brand-blueDeep to-brand-blue text-white font-semibold text-sm tracking-wide shadow-[0_4px_14px_rgba(102,126,234,0.35)] hover:shadow-[0_6px_20px_rgba(102,126,234,0.45)] hover:opacity-90 disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 flex items-center justify-center gap-2"
       >
         {loading ? <><Spinner />Signing in…</> : 'Sign In'}
       </button>

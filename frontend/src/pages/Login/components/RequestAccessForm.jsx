@@ -25,7 +25,7 @@ export default function RequestAccessForm({ headingKey }) {
     return (
       <div className="w-full max-w-xs flex flex-col items-center gap-5 text-center py-4">
         <div className="w-[60px] h-[60px] rounded-full bg-brand-good/10 border border-brand-good/25 flex items-center justify-center">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2FA86A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4caf50" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </div>
@@ -119,7 +119,7 @@ export default function RequestAccessForm({ headingKey }) {
       <button
         type="submit"
         disabled={loading || !canSubmit}
-        className="w-full py-[11px] rounded-xl bg-gradient-to-r from-brand-blueDeep to-brand-blue text-white font-semibold text-sm tracking-wide shadow-[0_4px_14px_rgba(14,74,117,0.35)] hover:shadow-[0_6px_20px_rgba(14,74,117,0.45)] hover:opacity-90 disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 flex items-center justify-center gap-2"
+        className="w-full py-[11px] rounded-xl bg-gradient-to-r from-brand-blueDeep to-brand-blue text-white font-semibold text-sm tracking-wide shadow-[0_4px_14px_rgba(102,126,234,0.35)] hover:shadow-[0_6px_20px_rgba(102,126,234,0.45)] hover:opacity-90 disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 flex items-center justify-center gap-2"
       >
         {loading ? <><Spinner />Sending…</> : 'Send Request'}
       </button>

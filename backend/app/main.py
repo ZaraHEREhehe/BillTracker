@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 import app.db.base  # noqa: F401 — registers all ORM models before any query
-from app.api.routers import accounts, auth, bills, branches, health, scraping
+from app.api.routers import accounts, areas, auth, bills, branches, dashboard, health, scraping
 
 
 def create_app() -> FastAPI:
@@ -28,12 +28,14 @@ def create_app() -> FastAPI:
     )
 
     # Register routers here as you build features.
-    app.include_router(health.router, tags=["health"])
+    app.include_router(health.router,    tags=["health"])
     app.include_router(auth.router)
-    app.include_router(branches.router, prefix="/branches")
-    app.include_router(accounts.router, prefix="/accounts")
+    app.include_router(areas.router,     prefix="/areas")
+    app.include_router(branches.router,  prefix="/branches")
+    app.include_router(accounts.router,  prefix="/accounts")
     app.include_router(bills.router,     prefix="/bills")
     app.include_router(scraping.router,  prefix="/scraping")
+    app.include_router(dashboard.router, prefix="/dashboard")
 
     return app
 

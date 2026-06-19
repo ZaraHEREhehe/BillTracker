@@ -1,0 +1,173 @@
+import { useRef, useEffect, useState } from 'react';
+import { getExpenditure } from '../../../api/dashboard';
+import { fmtRs } from '../utils';
+
+const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+export default function ExpenditureChart({ areaId, summary, loadingSummary }) {
+  const canvasRef = useRef(null);
+  const chartRef  = useRef(null);
+  const [months,  setMonths]  = useState(6);
+  const [loading, setLoading] = useState(true);
+  const [error,   setError]   = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    getExpenditure(areaId, months)
+      .then(data => { if (!cancelled) { setLoading(false); buildChart(data); } })
+      .catch(e   => { if (!cancelled) { setLoading(false); setError(e.message); } });
+
+    return () => { cancelled = true; };
+  }, [areaId, months]);
+
+  // Destroy chart + remove mouseleave listener on unmount
+  useEffect(() => () => {
+    if (canvasRef.current?._clearTooltip) {
+      canvasRef.current.removeEventListener('mouseleave', canvasRef.current._clearTooltip);
+    }
+    chartRef.current?.destroy();
+  }, []);
+
+  function buildChart(data) {
+    if (!canvasRef.current || !window.Chart) return;
+    chartRef.current?.destroy();
+
+    const ctx      = canvasRef.current.getContext('2d');
+    const gradBlue = ctx.createLinearGradient(0, 0, 0, 150);
+    gradBlue.addColorStop(0, 'rgba(102,126,234,.15)');
+    gradBlue.addColorStop(1, 'rgba(102,126,234,0)');
+
+    chartRef.current = new window.Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: data.map(d => MONTH_NAMES[d.month - 1]),
+        datasets: [
+          {
+            label: 'Amount Due (000s)',
+            data:  data.map(d => (Number(d.amount_due) / 1000).toFixed(1)),
+            borderColor: '#667eea', backgroundColor: gradBlue,
+            borderWidth: 2.5, pointRadius: 4,
+            pointBackgroundColor: '#667eea', pointBorderColor: '#fff', pointBorderWidth: 2,
+            fill: true, tension: 0.42,
+          },
+          {
+            label: 'Amount Paid (000s)',
+            data:  data.map(d => (Number(d.amount_paid) / 1000).toFixed(1)),
+            borderColor: '#4caf50', backgroundColor: 'transparent',
+            borderWidth: 2, pointRadius: 3,
+            pointBackgroundColor: '#4caf50', pointBorderColor: '#fff', pointBorderWidth: 2,
+            fill: false, tension: 0.42, borderDash: [5, 4],
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        // Explicitly include mouseout so Chart.js dismisses the tooltip when the cursor leaves
+        events: ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: {
+              boxWidth: 8, font: { size: 10 }, color: '#6b7280',
+              usePointStyle: true, pointStyle: 'circle', padding: 14,
+            },
+          },
+          tooltip: {
+            backgroundColor: '#fff',
+            borderColor: 'rgba(102,126,234,.15)',
+            borderWidth: 1,
+            padding: 10,
+            titleColor: '#1a1a2e',
+            bodyColor: '#6b7280',
+            displayColors: true,
+            callbacks: { label: c => ` ${c.dataset.label}: Rs.${Number(c.parsed.y).toFixed(0)}K` },
+          },
+        },
+        scales: {
+          x: { grid: { color: '#f0f2f6' }, ticks: { color: '#9ca3af', font: { size: 10 } } },
+          y: { grid: { color: '#f0f2f6' }, ticks: { color: '#9ca3af', font: { size: 10 }, callback: v => `Rs.${v}K` } },
+        },
+      },
+    });
+
+    // Manually clear tooltip on mouseleave — guards against Chart.js leaving it open
+    // after a rebuild while the cursor is already over the canvas
+    const canvas = canvasRef.current;
+    if (canvas._clearTooltip) canvas.removeEventListener('mouseleave', canvas._clearTooltip);
+    canvas._clearTooltip = () => {
+      const chart = chartRef.current;
+      if (!chart) return;
+      chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+      chart.update('none');
+    };
+    canvas.addEventListener('mouseleave', canvas._clearTooltip);
+  }
+
+  const totalBills = loadingSummary ? '—' : (summary?.total_bills ?? 0);
+  const currentExp = loadingSummary ? '—' : fmtRs(summary?.total_current_expense ?? 0);
+  const arrears    = loadingSummary ? '—' : fmtRs(summary?.total_arrears ?? 0);
+
+  return (
+    <div className="bg-brand-card rounded-[20px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_12px_rgba(26,26,46,.06)] p-5 flex flex-col gap-3 relative overflow-hidden">
+      <div className="absolute -top-[50px] -right-[30px] w-[180px] h-[180px] rounded-full pointer-events-none"
+           style={{ background: 'radial-gradient(circle,rgba(102,126,234,.05) 0%,transparent 70%)' }}/>
+
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] font-bold text-brand-text">Expenditure Trend</span>
+        <select
+          value={months}
+          onChange={e => setMonths(Number(e.target.value))}
+          className="bg-brand-shell border-[1.5px] border-brand-border text-brand-text px-[11px] py-[5px] rounded-[10px] text-[11px] outline-none cursor-pointer font-sans"
+        >
+          <option value={6}>Last 6 Months</option>
+          <option value={3}>Last 3 Months</option>
+          <option value={12}>Last 1 Year</option>
+        </select>
+      </div>
+
+      <div className="flex-1 min-h-0 relative" style={{ height: 160 }}>
+        {loading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-white/60 z-10 rounded-lg">
+            <Spinner/>
+          </div>
+        )}
+        {error && !loading && (
+          <div className="absolute inset-0 flex items-center justify-center text-[11px] text-brand-bad">
+            {error}
+          </div>
+        )}
+        <canvas ref={canvasRef} style={{ width: '100%', height: '100%' }}/>
+      </div>
+
+      <div className="grid grid-cols-3 border-t border-brand-shell pt-3">
+        <StatBox label="Total Bills"     value={totalBills} sub="All Accounts"/>
+        <StatBox label="Current Expense" value={currentExp} sub="This Month" center/>
+        <StatBox label="Total Arrears"   value={arrears}    sub="Outstanding" danger/>
+      </div>
+    </div>
+  );
+}
+
+function StatBox({ label, value, sub, center, danger }) {
+  return (
+    <div className={`text-center px-[6px] ${center ? 'border-x border-brand-shell' : ''}`}>
+      <div className="text-[9px] text-brand-textDim uppercase tracking-[1px] mb-[3px]">{label}</div>
+      <div className={`text-[16px] font-extrabold tracking-[-0.4px] ${danger ? 'text-brand-bad' : 'text-brand-text'}`}>{value}</div>
+      <div className="text-[9px] text-brand-textFaint mt-[1px]">{sub}</div>
+    </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <svg className="animate-spin" width="20" height="20" viewBox="0 0 24 24" fill="none">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="#667eea" strokeWidth="4"/>
+      <path className="opacity-75" fill="#667eea" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+    </svg>
+  );
+}

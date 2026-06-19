@@ -12,19 +12,19 @@
 
 body{
   min-height:100vh;
-  background:#e8edf5;
+  background:#f8f9fa;
   display:flex;align-items:center;justify-content:center;
-  font-family:'Inter',sans-serif;
+  font-family:'Inter','Segoe UI',sans-serif;
   padding:20px;
 }
 
 /* ── DASHBOARD SHELL ──────────────────────────── */
 .dashboard{
   width:100%;max-width:1340px;height:91vh;min-height:640px;
-  background:#f0f4fa;
+  background:#f0f2f6;
   border-radius:28px;
-  border:1px solid rgba(0,63,138,.1);
-  box-shadow:0 8px 40px rgba(0,31,80,.12), 0 2px 8px rgba(0,31,80,.06);
+  border:1px solid rgba(102,126,234,.1);
+  box-shadow:0 8px 40px rgba(26,26,46,.12), 0 2px 8px rgba(26,26,46,.06);
   display:grid;
   grid-template-columns:72px 1fr 296px;
   overflow:hidden;
@@ -33,7 +33,7 @@ body{
 /* ── ICON SIDEBAR ─────────────────────────────── */
 .sidebar{
   background:#fff;
-  border-right:1px solid rgba(0,63,138,.08);
+  border-right:1px solid rgba(102,126,234,.08);
   display:flex;flex-direction:column;align-items:center;
   padding:22px 0;gap:4px;
 }
@@ -41,14 +41,14 @@ body{
 .sb-icon{
   width:44px;height:44px;border-radius:14px;
   display:flex;align-items:center;justify-content:center;
-  color:#8ba3b5;font-size:16px;cursor:pointer;
+  color:#6b7280;font-size:16px;cursor:pointer;
   transition:background .15s,color .15s;margin:2px 0;
 }
-.sb-icon:hover{background:rgba(0,63,138,.07);color:#003f8a;}
+.sb-icon:hover{background:rgba(102,126,234,.07);color:#667eea;}
 .sb-icon.active{
-  background:linear-gradient(135deg,#003f8a,#0066cc);
+  background:linear-gradient(135deg,#667eea,#764ba2);
   color:#fff;
-  box-shadow:0 4px 14px rgba(0,102,204,.3);
+  box-shadow:0 4px 14px rgba(102,126,234,.3);
 }
 .sb-spacer{flex:1;}
 .sb-icon.logout{color:rgba(220,60,60,.45);}
@@ -62,36 +62,36 @@ body{
 
 /* Header */
 .hdr{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;}
-.hdr-left .pre{font-size:11px;color:#8ba3b5;letter-spacing:1px;text-transform:uppercase;}
-.hdr-left .title{font-size:21px;font-weight:800;color:#0d2a4a;letter-spacing:-.4px;margin-top:2px;}
+.hdr-left .pre{font-size:11px;color:#6b7280;letter-spacing:1px;text-transform:uppercase;}
+.hdr-left .title{font-size:21px;font-weight:800;color:#1a1a2e;letter-spacing:-.4px;margin-top:2px;}
 .hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 
-/* DISCO filter pills */
+/* Area hierarchy filter pills */
 .disco-filters{display:flex;gap:5px;align-items:center;}
 .disco-pill{
   padding:6px 12px;border-radius:20px;font-size:10px;font-weight:600;
-  border:1.5px solid #d0daea;background:#fff;color:#5a7a96;cursor:pointer;
+  border:1.5px solid #e0e0e0;background:#fff;color:#6b7280;cursor:pointer;
   transition:all .15s;white-space:nowrap;
 }
-.disco-pill:hover{border-color:#0066cc;color:#0066cc;}
-.disco-pill.active{background:#003f8a;color:#fff;border-color:#003f8a;box-shadow:0 3px 10px rgba(0,63,138,.25);}
+.disco-pill:hover{border-color:#667eea;color:#667eea;}
+.disco-pill.active{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border-color:#667eea;box-shadow:0 3px 10px rgba(102,126,234,.25);}
 
 .search-box{
   display:flex;align-items:center;gap:7px;
-  background:#fff;border:1.5px solid #d0daea;
+  background:#fff;border:1.5px solid #e0e0e0;
   border-radius:12px;padding:8px 13px;width:175px;
   transition:border-color .2s;
 }
-.search-box:focus-within{border-color:#0066cc;}
-.search-box input{background:none;border:none;outline:none;color:#0d2a4a;font-size:11px;font-family:'Inter',sans-serif;width:100%;}
-.search-box input::placeholder{color:#adbece;}
-.search-box i{color:#adbece;font-size:11px;flex-shrink:0;}
+.search-box:focus-within{border-color:#667eea;}
+.search-box input{background:none;border:none;outline:none;color:#1a1a2e;font-size:11px;font-family:'Inter','Segoe UI',sans-serif;width:100%;}
+.search-box input::placeholder{color:#9ca3af;}
+.search-box i{color:#9ca3af;font-size:11px;flex-shrink:0;}
 .avatar{
   width:38px;height:38px;border-radius:12px;
-  background:linear-gradient(135deg,#003f8a,#4da6e8);
+  background:linear-gradient(135deg,#667eea,#764ba2);
   display:flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:700;color:#fff;cursor:pointer;
-  box-shadow:0 4px 12px rgba(0,102,204,.3);flex-shrink:0;
+  box-shadow:0 4px 12px rgba(102,126,234,.3);flex-shrink:0;
 }
 
 /* ── TOP ROW ───────────────────────────────────── */
@@ -105,34 +105,34 @@ body{
 .overview-card{
   background:#fff;
   border-radius:20px;
-  border:1px solid rgba(0,63,138,.07);
-  box-shadow:0 2px 12px rgba(0,31,80,.06);
+  border:1px solid rgba(102,126,234,.07);
+  box-shadow:0 2px 12px rgba(26,26,46,.06);
   padding:20px;display:flex;flex-direction:column;gap:12px;
   position:relative;overflow:hidden;
 }
 .overview-card::before{
   content:'';position:absolute;top:-50px;right:-30px;
   width:180px;height:180px;
-  background:radial-gradient(circle,rgba(0,102,204,.05) 0%,transparent 70%);
+  background:radial-gradient(circle,rgba(102,126,234,.05) 0%,transparent 70%);
   pointer-events:none;
 }
 .ov-hdr{display:flex;align-items:center;justify-content:space-between;}
-.ov-title{font-size:13px;font-weight:700;color:#0d2a4a;}
+.ov-title{font-size:13px;font-weight:700;color:#1a1a2e;}
 .ov-select{
-  background:#f0f4fa;border:1.5px solid #d0daea;
-  color:#0d2a4a;padding:5px 11px;border-radius:10px;
-  font-size:11px;font-family:'Inter',sans-serif;outline:none;cursor:pointer;
+  background:#f0f2f6;border:1.5px solid #e0e0e0;
+  color:#1a1a2e;padding:5px 11px;border-radius:10px;
+  font-size:11px;font-family:'Inter','Segoe UI',sans-serif;outline:none;cursor:pointer;
 }
 .ov-chart-wrap{flex:1;min-height:0;position:relative;}
 .ov-stats{
   display:grid;grid-template-columns:repeat(3,1fr);
-  border-top:1px solid #e8edf5;padding-top:12px;
+  border-top:1px solid #f0f2f6;padding-top:12px;
 }
 .ov-stat{text-align:center;padding:0 6px;}
-.ov-stat+.ov-stat{border-left:1px solid #e8edf5;}
-.ov-stat-label{font-size:9px;color:#8ba3b5;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
-.ov-stat-val{font-size:16px;font-weight:800;color:#0d2a4a;letter-spacing:-.4px;}
-.ov-stat-sub{font-size:9px;color:#adbece;margin-top:1px;}
+.ov-stat+.ov-stat{border-left:1px solid #f0f2f6;}
+.ov-stat-label{font-size:9px;color:#6b7280;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
+.ov-stat-val{font-size:16px;font-weight:800;color:#1a1a2e;letter-spacing:-.4px;}
+.ov-stat-sub{font-size:9px;color:#9ca3af;margin-top:1px;}
 
 /* Feature cards */
 .feature-cards{display:flex;flex-direction:column;gap:12px;}
@@ -143,8 +143,8 @@ body{
   transition:transform .18s,box-shadow .18s;
 }
 .fc:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.14);}
-.fc.overdue{background:linear-gradient(145deg,#003f8a 0%,#0066cc 100%);}
-.fc.pending{background:linear-gradient(145deg,#00527a 0%,#007bb3 100%);}
+.fc.overdue{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);}
+.fc.pending{background:linear-gradient(145deg,#7c3aed 0%,#764ba2 100%);}
 .fc::after{
   content:'';position:absolute;bottom:-28px;right:-28px;
   width:110px;height:110px;border-radius:50%;
@@ -170,64 +170,65 @@ body{
 .bottom-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
 .branch-card{
   background:#fff;border-radius:18px;
-  border:1px solid rgba(0,63,138,.07);
-  box-shadow:0 2px 8px rgba(0,31,80,.05);
+  border:1px solid rgba(102,126,234,.07);
+  box-shadow:0 2px 8px rgba(26,26,46,.05);
   padding:16px;
   transition:border-color .18s,transform .18s,box-shadow .18s;cursor:default;
 }
-.branch-card:hover{border-color:rgba(0,102,204,.22);transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,31,80,.09);}
+.branch-card:hover{border-color:rgba(102,126,234,.22);transform:translateY(-2px);box-shadow:0 6px 18px rgba(26,26,46,.09);}
 .bc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
 .bc-icon{
-  width:34px;height:34px;border-radius:10px;background:rgba(0,63,138,.07);
-  display:flex;align-items:center;justify-content:center;font-size:14px;color:#003f8a;
+  width:34px;height:34px;border-radius:10px;background:rgba(102,126,234,.07);
+  display:flex;align-items:center;justify-content:center;font-size:14px;color:#667eea;
 }
-.bc-menu{color:#c0cdd8;font-size:13px;cursor:pointer;}
-.bc-name{font-size:12px;font-weight:700;color:#0d2a4a;margin-bottom:2px;}
-.bc-sub{font-size:10px;color:#adbece;}
+.bc-menu{color:#d1d5db;font-size:13px;cursor:pointer;}
+.bc-name{font-size:12px;font-weight:700;color:#1a1a2e;margin-bottom:2px;}
+.bc-sub{font-size:10px;color:#9ca3af;}
 .bc-progress-label{display:flex;justify-content:space-between;align-items:center;margin-top:9px;margin-bottom:5px;}
-.bc-prog-text{font-size:10px;color:#8ba3b5;}
-.bc-prog-pct{font-size:10px;font-weight:700;color:#003f8a;}
-.bc-bar-wrap{height:5px;background:#e8edf5;border-radius:3px;}
-.bc-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,#003f8a,#4da6e8);}
+.bc-prog-text{font-size:10px;color:#6b7280;}
+.bc-prog-pct{font-size:10px;font-weight:700;color:#667eea;}
+.bc-bar-wrap{height:5px;background:#f0f2f6;border-radius:3px;}
+.bc-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,#667eea,#764ba2);}
 .bc-footer{display:flex;justify-content:space-between;margin-top:10px;}
-.bc-stat{font-size:10px;color:#8ba3b5;}
-.bc-stat b{color:#0d2a4a;font-size:11px;}
+.bc-stat{font-size:10px;color:#6b7280;}
+.bc-stat b{color:#1a1a2e;font-size:11px;}
 
 /* ── RIGHT PANEL ──────────────────────────────── */
 .right-panel{
-  border-left:1px solid rgba(0,63,138,.07);
+  border-left:1px solid rgba(102,126,234,.07);
   background:#fff;
   padding:24px 18px;display:flex;flex-direction:column;gap:18px;
   overflow-y:auto;
 }
 ::-webkit-scrollbar{width:4px;}
-::-webkit-scrollbar-thumb{background:rgba(0,63,138,.12);border-radius:2px;}
+::-webkit-scrollbar-track{background:#f0f2f6;}
+::-webkit-scrollbar-thumb{background:#c0c0c0;border-radius:2px;}
 
 .rp-sec-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:11px;}
-.rp-sec-title span{font-size:12px;font-weight:700;color:#0d2a4a;letter-spacing:.2px;}
-.rp-sec-title a{font-size:10px;color:#0066cc;cursor:pointer;}
+.rp-sec-title span{font-size:12px;font-weight:700;color:#1a1a2e;letter-spacing:.2px;}
+.rp-sec-title a{font-size:10px;color:#667eea;cursor:pointer;}
 .rp-sec-title a:hover{text-decoration:underline;}
 
 /* Financial summary */
 .fin-table{width:100%;border-collapse:collapse;}
-.fin-table tr{border-bottom:1px solid #f0f4fa;}
+.fin-table tr{border-bottom:1px solid #f0f2f6;}
 .fin-table tr:last-child{border-bottom:none;}
 .fin-table td{padding:7px 4px;font-size:11px;vertical-align:middle;}
-.fin-td-label{color:#5a7a96;font-weight:500;display:flex;align-items:center;gap:6px;}
+.fin-td-label{color:#6b7280;font-weight:500;display:flex;align-items:center;gap:6px;}
 .fin-td-label i{font-size:10px;width:13px;text-align:center;}
-.fin-td-val{text-align:right;font-weight:700;color:#0d2a4a;font-variant-numeric:tabular-nums;}
-.fin-td-val.highlight{color:#003f8a;}
+.fin-td-val{text-align:right;font-weight:700;color:#1a1a2e;font-variant-numeric:tabular-nums;}
+.fin-td-val.highlight{color:#667eea;}
 .fin-td-val.warn{color:#e07b00;}
 .fin-td-val.danger{color:#c42b2b;}
-.fin-divider{height:1px;background:#e8edf5;margin:3px 0;}
+.fin-divider{height:1px;background:#f0f2f6;margin:3px 0;}
 .fin-total-row td{padding-top:9px;}
-.fin-total-row .fin-td-label{font-weight:700;color:#0d2a4a;font-size:12px;}
-.fin-total-row .fin-td-val{font-size:14px;color:#003f8a;}
+.fin-total-row .fin-td-label{font-weight:700;color:#1a1a2e;font-size:12px;}
+.fin-total-row .fin-td-val{font-size:14px;color:#667eea;}
 
 /* Activity */
 .act-item{
   display:flex;align-items:center;gap:10px;
-  padding:7px 0;border-bottom:1px solid #f0f4fa;
+  padding:7px 0;border-bottom:1px solid #f0f2f6;
 }
 .act-item:last-child{border-bottom:none;}
 .act-avatar{
@@ -237,15 +238,15 @@ body{
 .act-avatar.success{background:rgba(0,180,130,.1);color:#00b482;}
 .act-avatar.warn{background:rgba(224,123,0,.1);color:#e07b00;}
 .act-avatar.fail{background:rgba(196,43,43,.1);color:#c42b2b;}
-.act-avatar.info{background:rgba(0,102,204,.1);color:#0066cc;}
+.act-avatar.info{background:rgba(102,126,234,.1);color:#667eea;}
 .act-info{flex:1;min-width:0;}
-.act-name{font-size:11px;font-weight:600;color:#0d2a4a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.act-desc{font-size:10px;color:#adbece;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.act-time{font-size:9px;color:#c0cdd8;flex-shrink:0;}
+.act-name{font-size:11px;font-weight:600;color:#1a1a2e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act-desc{font-size:10px;color:#9ca3af;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act-time{font-size:9px;color:#d1d5db;flex-shrink:0;}
 
 /* Upcoming dues */
 .due-item{
-  background:#f7f9fc;border:1px solid #e8edf5;
+  background:#f8f9fa;border:1px solid #e0e0e0;
   border-radius:12px;padding:9px 11px;margin-bottom:7px;
   display:flex;align-items:center;gap:10px;
 }
@@ -255,14 +256,14 @@ body{
 }
 .due-days.urgent{background:rgba(196,43,43,.1);color:#c42b2b;}
 .due-days.warn{background:rgba(224,123,0,.1);color:#e07b00;}
-.due-days.safe{background:rgba(0,102,204,.08);color:#003f8a;}
+.due-days.safe{background:rgba(102,126,234,.08);color:#667eea;}
 .due-num{font-size:14px;font-weight:800;line-height:1;}
 .due-lbl{font-size:8px;letter-spacing:1px;text-transform:uppercase;opacity:.7;}
 .due-info{flex:1;min-width:0;}
-.due-branch{font-size:11px;font-weight:600;color:#0d2a4a;}
-.due-prov{font-size:10px;color:#adbece;margin-top:1px;}
-.due-amt{font-size:11px;font-weight:700;color:#003f8a;flex-shrink:0;font-variant-numeric:tabular-nums;}
-.section-divider{height:1px;background:#f0f4fa;}
+.due-branch{font-size:11px;font-weight:600;color:#1a1a2e;}
+.due-prov{font-size:10px;color:#9ca3af;margin-top:1px;}
+.due-amt{font-size:11px;font-weight:700;color:#667eea;flex-shrink:0;font-variant-numeric:tabular-nums;}
+.section-divider{height:1px;background:#f0f2f6;}
 </style>
 </head>
 <body>
@@ -272,10 +273,10 @@ body{
   <nav class="sidebar">
     <!-- Askari Bank logo mark -->
     <svg class="sb-logo" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <polygon points="30,3 57,30 30,30"  fill="#0077CC"/>
-      <polygon points="3,30 30,30 30,57"  fill="#8BA3B5"/>
-      <polygon points="30,3 3,30 30,30"   fill="#003B8E"/>
-      <polygon points="57,30 30,30 30,57" fill="#0055AA"/>
+      <polygon points="30,3 57,30 30,30"  fill="#667eea"/>
+      <polygon points="3,30 30,30 30,57"  fill="#9ca3af"/>
+      <polygon points="30,3 3,30 30,30"   fill="#7c3aed"/>
+      <polygon points="57,30 30,30 30,57" fill="#764ba2"/>
     </svg>
 
     <div class="sb-icon active" title="Dashboard"><i class="fa fa-th-large"></i></div>
@@ -300,11 +301,11 @@ body{
       </div>
       <div class="hdr-right">
         <div class="disco-filters">
-          <div class="disco-pill active" onclick="setDisco(this,'ALL')">All DISCOs</div>
-          <div class="disco-pill" onclick="setDisco(this,'KE')">K-Electric</div>
-          <div class="disco-pill" onclick="setDisco(this,'LESCO')">LESCO</div>
-          <div class="disco-pill" onclick="setDisco(this,'IESCO')">IESCO</div>
-          <div class="disco-pill" onclick="setDisco(this,'MEPCO')">MEPCO</div>
+          <div class="disco-pill active" onclick="setDisco(this,'ALL')">All Areas</div>
+          <div class="disco-pill" onclick="setDisco(this,'KE')">South</div>
+          <div class="disco-pill" onclick="setDisco(this,'LESCO')">Central</div>
+          <div class="disco-pill" onclick="setDisco(this,'IESCO')">North</div>
+          <div class="disco-pill" onclick="setDisco(this,'MEPCO')">East</div>
         </div>
         <div class="search-box">
           <i class="fa fa-search"></i>
@@ -437,7 +438,7 @@ body{
     <!-- Financial Summary -->
     <div>
       <div class="rp-sec-title">
-        <span><i class="fa fa-receipt" style="color:#003f8a;margin-right:5px;"></i>Financial Summary</span>
+        <span><i class="fa fa-receipt" style="color:#667eea;margin-right:5px;"></i>Financial Summary</span>
         <select class="ov-select" id="finMonth" onchange="updateFinSummary()" style="font-size:10px;padding:3px 8px;">
           <option value="Jun-26">Jun 2026</option>
           <option value="May-26">May 2026</option>
@@ -453,11 +454,11 @@ body{
             <td class="fin-td-val highlight">Rs.2,650,000</td>
           </tr>
           <tr>
-            <td><div class="fin-td-label"><i class="fa fa-percent" style="color:#0066cc"></i>GST (17%)</div></td>
+            <td><div class="fin-td-label"><i class="fa fa-percent" style="color:#667eea"></i>GST (17%)</div></td>
             <td class="fin-td-val">Rs.450,500</td>
           </tr>
           <tr>
-            <td><div class="fin-td-label"><i class="fa fa-landmark" style="color:#0066cc"></i>Income Tax</div></td>
+            <td><div class="fin-td-label"><i class="fa fa-landmark" style="color:#667eea"></i>Income Tax</div></td>
             <td class="fin-td-val">Rs.132,200</td>
           </tr>
           <tr>
@@ -465,66 +466,16 @@ body{
             <td class="fin-td-val danger">Rs.841,400</td>
           </tr>
           <tr>
-            <td><div class="fin-td-label"><i class="fa fa-tachometer-alt" style="color:#5a7a96"></i>Units Consumed</div></td>
+            <td><div class="fin-td-label"><i class="fa fa-tachometer-alt" style="color:#6b7280"></i>Units Consumed</div></td>
             <td class="fin-td-val">825,810 kWh</td>
           </tr>
           <tr><td colspan="2"><div class="fin-divider"></div></td></tr>
           <tr class="fin-total-row">
-            <td><div class="fin-td-label"><i class="fa fa-file-invoice-dollar" style="color:#003f8a"></i>Total Bill</div></td>
+            <td><div class="fin-td-label"><i class="fa fa-file-invoice-dollar" style="color:#667eea"></i>Total Bill</div></td>
             <td class="fin-td-val highlight" style="font-size:14px;">Rs.3,491,400</td>
           </tr>
         </tbody>
       </table>
-    </div>
-
-    <div class="section-divider"></div>
-
-    <!-- Recent Scraping Activity -->
-    <div>
-      <div class="rp-sec-title">
-        <span><i class="fa fa-bolt" style="color:#0066cc;margin-right:5px;"></i>Recent Scraping</span>
-        <a>View All</a>
-      </div>
-      <div class="act-item">
-        <div class="act-avatar success"><i class="fa fa-check"></i></div>
-        <div class="act-info">
-          <div class="act-name">K-Electric Scraped</div>
-          <div class="act-desc">AL544512 · Rs.204,932</div>
-        </div>
-        <div class="act-time">2m ago</div>
-      </div>
-      <div class="act-item">
-        <div class="act-avatar info"><i class="fa fa-sync fa-spin"></i></div>
-        <div class="act-info">
-          <div class="act-name">LESCO Running</div>
-          <div class="act-desc">LB051587 · in progress…</div>
-        </div>
-        <div class="act-time">4m ago</div>
-      </div>
-      <div class="act-item">
-        <div class="act-avatar success"><i class="fa fa-check"></i></div>
-        <div class="act-info">
-          <div class="act-name">MEPCO Scraped</div>
-          <div class="act-desc">MP009823 · Rs.98,120</div>
-        </div>
-        <div class="act-time">9m ago</div>
-      </div>
-      <div class="act-item">
-        <div class="act-avatar warn"><i class="fa fa-redo"></i></div>
-        <div class="act-info">
-          <div class="act-name">IESCO Retrying</div>
-          <div class="act-desc">14141002 · connection timeout</div>
-        </div>
-        <div class="act-time">14m ago</div>
-      </div>
-      <div class="act-item">
-        <div class="act-avatar fail"><i class="fa fa-times"></i></div>
-        <div class="act-info">
-          <div class="act-name">SNGPL Failed</div>
-          <div class="act-desc">GAS00441 · portal error</div>
-        </div>
-        <div class="act-time">23m ago</div>
-      </div>
     </div>
 
     <div class="section-divider"></div>
@@ -604,8 +555,8 @@ const FIN_DATA = {
 /* ── CHART ─────────────────────────────────────────── */
 const ctx = document.getElementById('overviewChart').getContext('2d');
 const gradBlue = ctx.createLinearGradient(0,0,0,150);
-gradBlue.addColorStop(0,'rgba(0,102,204,.15)');
-gradBlue.addColorStop(1,'rgba(0,102,204,0)');
+gradBlue.addColorStop(0,'rgba(102,126,234,.15)');
+gradBlue.addColorStop(1,'rgba(102,126,234,0)');
 
 const overviewChart = new Chart(ctx,{
   type:'line',
@@ -615,9 +566,9 @@ const overviewChart = new Chart(ctx,{
       {
         label:'Amount Due (000s)',
         data: DISCO_DATA.ALL.due,
-        borderColor:'#003f8a',backgroundColor:gradBlue,
+        borderColor:'#667eea',backgroundColor:gradBlue,
         borderWidth:2.5,pointRadius:4,
-        pointBackgroundColor:'#003f8a',pointBorderColor:'#fff',pointBorderWidth:2,
+        pointBackgroundColor:'#667eea',pointBorderColor:'#fff',pointBorderWidth:2,
         fill:true,tension:.42
       },
       {
@@ -635,22 +586,22 @@ const overviewChart = new Chart(ctx,{
     interaction:{mode:'index',intersect:false},
     plugins:{
       legend:{position:'top',
-        labels:{boxWidth:8,font:{size:10},color:'#8ba3b5',usePointStyle:true,pointStyle:'circle',padding:14}
+        labels:{boxWidth:8,font:{size:10},color:'#6b7280',usePointStyle:true,pointStyle:'circle',padding:14}
       },
       tooltip:{
-        backgroundColor:'#fff',borderColor:'rgba(0,63,138,.15)',borderWidth:1,
-        padding:10,titleColor:'#0d2a4a',bodyColor:'#5a7a96',
+        backgroundColor:'#fff',borderColor:'rgba(102,126,234,.15)',borderWidth:1,
+        padding:10,titleColor:'#1a1a2e',bodyColor:'#6b7280',
         callbacks:{label:c=>' '+c.dataset.label+': Rs.'+(c.parsed.y).toLocaleString()+'K'}
       }
     },
     scales:{
-      x:{grid:{color:'#f0f4fa'},ticks:{color:'#adbece',font:{size:10}}},
-      y:{grid:{color:'#f0f4fa'},ticks:{color:'#adbece',font:{size:10},callback:v=>'Rs.'+v+'K'}}
+      x:{grid:{color:'#f0f2f6'},ticks:{color:'#9ca3af',font:{size:10}}},
+      y:{grid:{color:'#f0f2f6'},ticks:{color:'#9ca3af',font:{size:10},callback:v=>'Rs.'+v+'K'}}
     }
   }
 });
 
-/* ── DISCO FILTER ──────────────────────────────────── */
+/* ── AREA FILTER ──────────────────────────────────── */
 function setDisco(el, disco){
   document.querySelectorAll('.disco-pill').forEach(p=>p.classList.remove('active'));
   el.classList.add('active');

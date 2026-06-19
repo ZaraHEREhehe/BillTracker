@@ -7,7 +7,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_db
@@ -137,16 +137,18 @@ def list_branches(
     is_active: bool | None = Query(default=None, description="Filter by active status"),
     region_id: int | None = Query(default=None, description="Filter by region"),
     area_id:   int | None = Query(default=None, description="Filter by area"),
+    search:    str | None = Query(default=None, description="Case-insensitive search on branch_name or branch_code"),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
 ) -> list[BranchSummary]:
     """
     Return all branches with their area and region names.
 
-    Supports three optional filters:
+    Supports four optional filters:
     - is_active: true returns only active branches, false returns only inactive ones
     - region_id: only branches that belong to this region
     - area_id:   only branches that belong to this area
+    - search:    branch_name ILIKE '%X%' OR branch_code ILIKE '%X%'
     """
     # Join Branch → Area → Region so we can filter and return names in one query.
     query = (
@@ -162,6 +164,11 @@ def list_branches(
         query = query.where(Region.region_id == region_id)
     if area_id is not None:
         query = query.where(Area.area_id == area_id)
+    if search:
+        term = f"%{search}%"
+        query = query.where(
+            or_(Branch.branch_name.ilike(term), Branch.branch_code.ilike(term))
+        )
 
     rows = db.execute(query).all()
 
