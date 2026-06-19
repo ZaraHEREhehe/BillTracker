@@ -1,0 +1,59 @@
+import { request } from './client';
+
+/**
+ * Fetch a paginated, filtered list of bills.
+ * GET /bills/?status=X&region_id=X&...
+ * Returns { items: BillSummary[], total: number }
+ */
+export async function getBills(params = {}) {
+  const qs = new URLSearchParams();
+  const KEYS = [
+    'status', 'account_id', 'branch_id', 'region_id', 'area_id', 'provider_id',
+    'billing_month', 'billing_year', 'billing_year_from', 'billing_year_to',
+    'search', 'sort_by', 'sort_dir', 'limit', 'offset',
+  ];
+  KEYS.forEach(k => {
+    if (params[k] != null && params[k] !== '') qs.set(k, params[k]);
+  });
+  const res = await request(`/bills/?${qs.toString()}`);
+  if (!res.ok) throw new Error(`Failed to load bills (${res.status})`);
+  return res.json();
+}
+
+/**
+ * Mark a single bill as PAID.
+ * POST /bills/{billId}/status  { status: "PAID", note? }
+ * Returns the raw Response so the caller can inspect status codes (e.g. 409).
+ */
+export async function markBillPaid(billId, note = null) {
+  return request(`/bills/${billId}/status`, {
+    method: 'POST',
+    body: JSON.stringify({ status: 'PAID', note }),
+  });
+}
+
+/**
+ * Fetch full detail for one bill.
+ * GET /bills/{billId} → BillDetail
+ * Throws with .code === 404 on not-found so callers can show a distinct state.
+ */
+export async function getBillDetail(billId) {
+  const res = await request(`/bills/${billId}`);
+  if (res.status === 404) {
+    const err = new Error('Bill not found');
+    err.code = 404;
+    throw err;
+  }
+  if (!res.ok) throw new Error(`Failed to load bill (${res.status})`);
+  return res.json();
+}
+
+/**
+ * Fetch status history for one bill, oldest-first.
+ * GET /bills/{billId}/history → StatusHistoryEntry[]
+ */
+export async function getBillHistory(billId) {
+  const res = await request(`/bills/${billId}/history`);
+  if (!res.ok) throw new Error(`Failed to load history (${res.status})`);
+  return res.json();
+}

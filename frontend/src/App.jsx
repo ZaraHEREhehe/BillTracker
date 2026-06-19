@@ -1,10 +1,10 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import ProtectedRoute    from './routes/ProtectedRoute';
-import LoginPage         from './pages/Login';
-import DashboardPage     from './pages/Dashboard';
-import BillsPage         from './pages/Bills';
-import BranchDetailPage  from './pages/Branches/Detail';
-import AlertsPage        from './pages/Alerts';
+import ProtectedRoute from './routes/ProtectedRoute';
+import LoginPage      from './pages/Login';
+import DashboardPage  from './pages/Dashboard';
+import BillsPage      from './pages/Bills';
+import BranchesPage   from './pages/Branches';
+import AlertsPage     from './pages/Alerts';
 
 export default function App() {
   return (
@@ -12,9 +12,26 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
 
       <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-      <Route path="/bills" element={<ProtectedRoute><BillsPage /></ProtectedRoute>} />
-      <Route path="/branches/:id" element={<ProtectedRoute><BranchDetailPage /></ProtectedRoute>} />
-      <Route path="/alerts" element={<ProtectedRoute><AlertsPage /></ProtectedRoute>} />
+
+      {/*
+        /bills and /bills/:id both render BillsPage.
+        Nesting :id as a child route keeps BillsPage mounted when the drawer
+        opens/closes, preserving all filter state and scroll position.
+        BillsPage reads useParams() to detect the active drawer bill ID.
+      */}
+      <Route path="/bills" element={<ProtectedRoute><BillsPage /></ProtectedRoute>}>
+        <Route path=":id" element={null} />
+      </Route>
+
+      {/*
+        /branches and /branches/:id both render BranchesPage.
+        Nesting :id keeps BranchesPage mounted when the detail drawer opens,
+        preserving all filter/scroll state — same pattern as /bills/:id.
+      */}
+      <Route path="/branches" element={<ProtectedRoute><BranchesPage /></ProtectedRoute>}>
+        <Route path=":id" element={null} />
+      </Route>
+      <Route path="/alerts"       element={<ProtectedRoute><AlertsPage /></ProtectedRoute>} />
 
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/" replace />} />

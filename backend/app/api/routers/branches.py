@@ -7,14 +7,16 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_db
 from app.core.audit import write_audit
-from app.db.models.branch import Area, Branch, Region
+from app.db.models.bill import Bill, BillStatus, BillStatusHistory
+from app.db.models.branch import Area, BankingType, Branch, Region
 from app.db.models.geography import City, District, Division, Province, Tehsil
 from app.db.models.system import AdminUser
+from app.db.models.utility import UtilityAccount
 
 router = APIRouter(tags=["branches"])
 
@@ -35,6 +37,8 @@ class BranchSummary(BaseModel):
     region_id: int
     region_desc: str
     created_at: datetime
+    account_count: int
+    overdue_count: int
 
 
 class BranchDetail(BaseModel):
@@ -82,8 +86,6 @@ def _get_branch_detail(db: Session, branch_id: int) -> BranchDetail:
     Fetch a single branch with its full geography chain in one SQL query.
     Raises HTTP 404 if the branch does not exist.
     """
-    # One JOIN query that walks Branch → Area → Region and Branch → City →
-    # Tehsil → District → Division → Province.
     row = db.execute(
         select(Branch, Area, Region, City, Tehsil, District, Division, Province)
         .join(Area,     Branch.area_id    == Area.area_id)
@@ -134,28 +136,74 @@ def _get_branch_detail(db: Session, branch_id: int) -> BranchDetail:
 
 @router.get("/", response_model=list[BranchSummary])
 def list_branches(
-    is_active: bool | None = Query(default=None, description="Filter by active status"),
-    region_id: int | None = Query(default=None, description="Filter by region"),
-    area_id:   int | None = Query(default=None, description="Filter by area"),
-    search:    str | None = Query(default=None, description="Case-insensitive search on branch_name or branch_code"),
+    is_active:    bool | None        = Query(default=None, description="Filter by active status"),
+    region_id:    int | None         = Query(default=None, description="Filter by region"),
+    area_id:      int | None         = Query(default=None, description="Filter by area"),
+    banking_type: BankingType | None = Query(default=None, description="Filter by banking type (CONVENTIONAL or ISLAMIC)"),
+    search:       str | None         = Query(default=None, description="Case-insensitive search on branch_name or branch_code"),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
 ) -> list[BranchSummary]:
     """
-    Return all branches with their area and region names.
+    Return all branches with area, region, account count, and overdue bill count.
 
-    Supports four optional filters:
-    - is_active: true returns only active branches, false returns only inactive ones
-    - region_id: only branches that belong to this region
-    - area_id:   only branches that belong to this area
-    - search:    branch_name ILIKE '%X%' OR branch_code ILIKE '%X%'
+    Supports five optional filters (all combinable with AND):
+    - is_active:    true = active only, false = inactive only
+    - region_id:    only branches in this region
+    - area_id:      only branches in this area
+    - banking_type: CONVENTIONAL or ISLAMIC
+    - search:       branch_name ILIKE '%X%' OR branch_code ILIKE '%X%'
+
+    Results are ordered by region → area → branch code for consistent grouping.
+    The account_count and overdue_count columns are derived via subqueries and
+    let the UI show branch health at a glance without additional round trips.
     """
-    # Join Branch → Area → Region so we can filter and return names in one query.
+    # Subquery: count of utility accounts per branch.
+    account_sq = (
+        select(
+            UtilityAccount.branch_id,
+            func.count(UtilityAccount.account_id).label("account_count"),
+        )
+        .group_by(UtilityAccount.branch_id)
+        .subquery()
+    )
+
+    # Subquery: most recent status_id per bill (same pattern as bills router).
+    latest_sq = (
+        select(
+            BillStatusHistory.bill_id,
+            func.max(BillStatusHistory.status_id).label("max_status_id"),
+        )
+        .group_by(BillStatusHistory.bill_id)
+        .subquery()
+    )
+
+    # Subquery: count of currently-OVERDUE bills per branch.
+    overdue_sq = (
+        select(
+            UtilityAccount.branch_id,
+            func.count(Bill.bill_id).label("overdue_count"),
+        )
+        .join(Bill, UtilityAccount.account_id == Bill.account_id)
+        .join(latest_sq, Bill.bill_id == latest_sq.c.bill_id)
+        .join(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
+        .where(BillStatusHistory.status == BillStatus.OVERDUE)
+        .group_by(UtilityAccount.branch_id)
+        .subquery()
+    )
+
     query = (
-        select(Branch, Area, Region)
-        .join(Area,   Branch.area_id  == Area.area_id)
-        .join(Region, Area.region_id  == Region.region_id)
-        .order_by(Branch.branch_code)
+        select(
+            Branch, Area, Region,
+            account_sq.c.account_count,
+            overdue_sq.c.overdue_count,
+        )
+        .join(Area,   Branch.area_id   == Area.area_id)
+        .join(Region, Area.region_id   == Region.region_id)
+        .outerjoin(account_sq, Branch.branch_id == account_sq.c.branch_id)
+        .outerjoin(overdue_sq, Branch.branch_id == overdue_sq.c.branch_id)
+        # Consistent ordering matches the frontend's region-grouped layout.
+        .order_by(Region.region_desc, Area.area_name, Branch.branch_code)
     )
 
     if is_active is not None:
@@ -164,6 +212,8 @@ def list_branches(
         query = query.where(Region.region_id == region_id)
     if area_id is not None:
         query = query.where(Area.area_id == area_id)
+    if banking_type is not None:
+        query = query.where(Branch.banking_type == banking_type)
     if search:
         term = f"%{search}%"
         query = query.where(
@@ -184,8 +234,10 @@ def list_branches(
             region_id=r.region_id,
             region_desc=r.region_desc,
             created_at=b.created_at,
+            account_count=acnt or 0,
+            overdue_count=ov or 0,
         )
-        for b, a, r in rows
+        for b, a, r, acnt, ov in rows
     ]
 
 
@@ -219,20 +271,17 @@ def update_branch(
     Every successful update writes an entry to the audit_log table
     recording who changed what, and what the values were before and after.
     """
-    # Load the branch — 404 if it doesn't exist.
     branch: Branch | None = db.get(Branch, branch_id)
     if branch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail=f"Branch {branch_id} not found")
 
-    # Snapshot the fields we care about BEFORE making any changes.
     before_snapshot = {
         "branch_name": branch.branch_name,
         "address":     branch.address,
         "is_active":   branch.is_active,
     }
 
-    # Apply only the fields the caller explicitly provided.
     if body.branch_name is not None:
         branch.branch_name = body.branch_name
     if body.address is not None:
@@ -240,14 +289,12 @@ def update_branch(
     if body.is_active is not None:
         branch.is_active = body.is_active
 
-    # Snapshot the values AFTER applying the changes.
     after_snapshot = {
         "branch_name": branch.branch_name,
         "address":     branch.address,
         "is_active":   branch.is_active,
     }
 
-    # Write an audit log row in the same transaction as the update.
     write_audit(
         db,
         actor_id=admin.user_id,
@@ -258,8 +305,6 @@ def update_branch(
         after=after_snapshot,
     )
 
-    # Commit both the branch update and the audit log together.
     db.commit()
 
-    # Return the full updated detail (re-queries to get the fresh updated_at).
     return _get_branch_detail(db, branch_id)

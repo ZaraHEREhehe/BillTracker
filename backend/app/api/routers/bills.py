@@ -12,13 +12,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_db
 from app.core.audit import write_audit
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
-from app.db.models.branch import Branch
+from app.db.models.branch import Area, Branch, Region
 from app.db.models.system import AdminUser
 from app.db.models.utility import UtilityAccount, UtilityProvider, UtilityType
 
@@ -30,19 +30,33 @@ router = APIRouter(tags=["bills"])
 # ---------------------------------------------------------------------------
 
 class BillSummary(BaseModel):
-    """Lightweight bill info returned by the list endpoint."""
+    """Bill info returned by the list endpoint."""
     bill_id: int
     account_id: int
     branch_id: int
+    branch_code: str
     branch_name: str
+    consumer_no: str
+    provider_id: int
     provider_name: str
     utility_type: str
     billing_year: int
     billing_month: int
     due_date: date
     amount_payable: Decimal
-    current_status: str | None  # None if no status history exists yet
+    units_consumed: Decimal | None
+    gst_amount: Decimal | None
+    income_tax_amount: Decimal | None
+    arrears: Decimal | None
+    current_expense: Decimal | None
+    current_status: str | None
     retrieved_at: datetime
+
+
+class BillsPage(BaseModel):
+    """Paginated bills response."""
+    items: list[BillSummary]
+    total: int
 
 
 class BillDetail(BaseModel):
@@ -51,6 +65,7 @@ class BillDetail(BaseModel):
     account_id: int
     consumer_no: str
     branch_id: int
+    branch_code: str
     branch_name: str
     provider_id: int
     provider_name: str
@@ -62,6 +77,10 @@ class BillDetail(BaseModel):
     amount_payable: Decimal
     amount_after_due: Decimal | None
     units_consumed: Decimal | None
+    gst_amount: Decimal | None
+    income_tax_amount: Decimal | None
+    arrears: Decimal | None
+    current_expense: Decimal | None
     ocr_confidence: Decimal | None
     current_status: str | None
     retrieved_at: datetime
@@ -87,12 +106,13 @@ class StatusUpdateResponse(BaseModel):
 
 
 class StatusHistoryEntry(BaseModel):
-    """One row from bill_status_history."""
+    """One row from bill_status_history, with the changer's display name resolved."""
     status_id: int
     bill_id: int
     status: str
     is_manual: bool
     changed_by: int | None
+    changed_by_name: str | None
     note: str | None
     changed_at: datetime
 
@@ -129,78 +149,142 @@ def _get_bill_or_404(db: Session, bill_id: int) -> Bill:
     return bill
 
 
+# Columns available for server-side sorting.
+_SORT_COLUMNS = {
+    "billing_year":   Bill.billing_year,
+    "amount_payable": Bill.amount_payable,
+    "due_date":       Bill.due_date,
+    "branch_name":    Branch.branch_name,
+    "status":         BillStatusHistory.status,
+}
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
 
-@router.get("/", response_model=list[BillSummary])
+@router.get("/", response_model=BillsPage)
 def list_bills(
-    account_id:    int | None        = Query(default=None, description="Filter by account"),
-    branch_id:     int | None        = Query(default=None, description="Filter by branch"),
-    billing_month: int | None        = Query(default=None, ge=1, le=12, description="Month 1–12"),
-    billing_year:  int | None        = Query(default=None, description="e.g. 2024"),
-    bill_status:   BillStatus | None = Query(default=None, alias="status",
-                                             description="UNPAID, OVERDUE, or PAID"),
+    account_id:        int | None        = Query(default=None, description="Filter by account"),
+    branch_id:         int | None        = Query(default=None, description="Filter by branch"),
+    region_id:         int | None        = Query(default=None, description="Filter by region"),
+    area_id:           int | None        = Query(default=None, description="Filter by area"),
+    provider_id:       int | None        = Query(default=None, description="Filter by utility provider"),
+    billing_month:     int | None        = Query(default=None, ge=1, le=12),
+    billing_year:      int | None        = Query(default=None, description="Exact billing year"),
+    billing_year_from: int | None        = Query(default=None, description="Billing year >= value"),
+    billing_year_to:   int | None        = Query(default=None, description="Billing year <= value"),
+    bill_status:       BillStatus | None = Query(default=None, alias="status"),
+    search:            str | None        = Query(default=None, max_length=100,
+                                                 description="Search consumer_no or branch_name"),
+    sort_by:           str               = Query(default="billing_year"),
+    sort_dir:          str               = Query(default="desc", pattern="^(asc|desc)$"),
+    limit:             int               = Query(default=50, ge=1, le=200),
+    offset:            int               = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
-) -> list[BillSummary]:
+) -> BillsPage:
     """
-    Return all bills with branch name, provider name, and each bill's current status.
+    Return paginated bills with branch, provider, all financial columns,
+    and each bill's current status.
 
-    'Current status' is the most recent row in bill_status_history for that bill.
-    Bills that have no status history yet show current_status as null.
-
-    All five filters are optional and combinable. When filtering by status,
-    bills with no history rows are excluded (they have no status to match).
+    Filters combine with AND logic. The text search matches consumer_no or
+    branch_name (case-insensitive). Sorting uses a stable bill_id tie-breaker.
     """
     latest_sq = _latest_status_subquery()
 
-    # Join Bill through UtilityAccount to reach Branch, Provider, and UtilityType.
-    # Outer-join the latest status subquery so bills without any history still appear
-    # (unless a status filter is applied, which will then exclude them).
-    query = (
-        select(Bill, Branch, UtilityProvider, UtilityType, BillStatusHistory)
-        .join(UtilityAccount,  Bill.account_id             == UtilityAccount.account_id)
-        .join(Branch,          UtilityAccount.branch_id     == Branch.branch_id)
-        .join(UtilityProvider, UtilityAccount.provider_id   == UtilityProvider.provider_id)
-        .join(UtilityType,     UtilityProvider.utility_type_id == UtilityType.utility_type_id)
-        .outerjoin(latest_sq,         Bill.bill_id == latest_sq.c.bill_id)
-        .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
-        .order_by(Bill.billing_year.desc(), Bill.billing_month.desc(), Bill.bill_id.desc())
-    )
+    def _apply_joins(q):
+        """Attach all required joins to the given select() statement."""
+        return (
+            q
+            .join(UtilityAccount,  Bill.account_id               == UtilityAccount.account_id)
+            .join(Branch,          UtilityAccount.branch_id       == Branch.branch_id)
+            .join(Area,            Branch.area_id                 == Area.area_id)
+            .join(Region,          Area.region_id                 == Region.region_id)
+            .join(UtilityProvider, UtilityAccount.provider_id     == UtilityProvider.provider_id)
+            .join(UtilityType,     UtilityProvider.utility_type_id == UtilityType.utility_type_id)
+            .outerjoin(latest_sq,         Bill.bill_id == latest_sq.c.bill_id)
+            .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
+        )
 
+    # Build WHERE clauses once, apply to both count and items queries.
+    where: list = []
     if account_id is not None:
-        query = query.where(Bill.account_id == account_id)
+        where.append(Bill.account_id == account_id)
     if branch_id is not None:
-        query = query.where(UtilityAccount.branch_id == branch_id)
+        where.append(Branch.branch_id == branch_id)
+    if region_id is not None:
+        where.append(Region.region_id == region_id)
+    if area_id is not None:
+        where.append(Area.area_id == area_id)
+    if provider_id is not None:
+        where.append(UtilityProvider.provider_id == provider_id)
     if billing_month is not None:
-        query = query.where(Bill.billing_month == billing_month)
+        where.append(Bill.billing_month == billing_month)
     if billing_year is not None:
-        query = query.where(Bill.billing_year == billing_year)
+        where.append(Bill.billing_year == billing_year)
+    if billing_year_from is not None:
+        where.append(Bill.billing_year >= billing_year_from)
+    if billing_year_to is not None:
+        where.append(Bill.billing_year <= billing_year_to)
     if bill_status is not None:
-        # Applying a WHERE on the outer-joined table implicitly excludes NULLs,
-        # so bills with no history are excluded when a status filter is active.
-        query = query.where(BillStatusHistory.status == bill_status)
+        # Filtering on the outer-joined table implicitly excludes NULL rows
+        # (bills with no status history), which is the correct behaviour.
+        where.append(BillStatusHistory.status == bill_status)
+    if search:
+        like = f"%{search}%"
+        where.append(or_(
+            UtilityAccount.consumer_no.ilike(like),
+            Branch.branch_name.ilike(like),
+        ))
 
-    rows = db.execute(query).all()
+    # Count total matching rows for the pagination footer.
+    count_q = _apply_joins(select(func.count(Bill.bill_id)))
+    for w in where:
+        count_q = count_q.where(w)
+    total: int = db.scalar(count_q) or 0
 
-    return [
+    # Sorting — fall back to billing_year for unknown sort_by values.
+    sort_col   = _SORT_COLUMNS.get(sort_by, Bill.billing_year)
+    order_expr = sort_col.asc() if sort_dir == "asc" else sort_col.desc()
+
+    # Items query — includes UtilityAccount so consumer_no is accessible.
+    items_q = _apply_joins(
+        select(Bill, Branch, UtilityAccount, UtilityProvider, UtilityType, BillStatusHistory)
+    )
+    for w in where:
+        items_q = items_q.where(w)
+    items_q = items_q.order_by(order_expr, Bill.bill_id.desc()).limit(limit).offset(offset)
+
+    rows = db.execute(items_q).all()
+
+    items = [
         BillSummary(
             bill_id=b.bill_id,
             account_id=b.account_id,
             branch_id=br.branch_id,
+            branch_code=br.branch_code,
             branch_name=br.branch_name,
+            consumer_no=acct.consumer_no,
+            provider_id=p.provider_id,
             provider_name=p.provider_name,
             utility_type=t.type_name,
             billing_year=b.billing_year,
             billing_month=b.billing_month,
             due_date=b.due_date,
             amount_payable=b.amount_payable,
+            units_consumed=b.units_consumed,
+            gst_amount=b.gst_amount,
+            income_tax_amount=b.income_tax_amount,
+            arrears=b.arrears,
+            current_expense=b.current_expense,
             current_status=h.status.value if h is not None else None,
             retrieved_at=b.retrieved_at,
         )
-        for b, br, p, t, h in rows
+        for b, br, acct, p, t, h in rows
     ]
+
+    return BillsPage(items=items, total=total)
 
 
 @router.get("/{bill_id}", response_model=BillDetail)
@@ -240,6 +324,7 @@ def get_bill(
         account_id=b.account_id,
         consumer_no=acct.consumer_no,
         branch_id=br.branch_id,
+        branch_code=br.branch_code,
         branch_name=br.branch_name,
         provider_id=p.provider_id,
         provider_name=p.provider_name,
@@ -251,6 +336,10 @@ def get_bill(
         amount_payable=b.amount_payable,
         amount_after_due=b.amount_after_due,
         units_consumed=b.units_consumed,
+        gst_amount=b.gst_amount,
+        income_tax_amount=b.income_tax_amount,
+        arrears=b.arrears,
+        current_expense=b.current_expense,
         ocr_confidence=b.ocr_confidence,
         current_status=h.status.value if h is not None else None,
         retrieved_at=b.retrieved_at,
@@ -279,11 +368,8 @@ def mark_bill_paid(
     - The bill row itself is NEVER touched — it is immutable.
     - An audit log entry is written in the same transaction.
     """
-    # Confirm the bill exists. We read it but never modify it.
     _get_bill_or_404(db, bill_id)
 
-    # Fetch the most recent status entry for this bill.
-    # status_id is auto-increment, so the highest ID is the latest entry.
     latest = db.scalar(
         select(BillStatusHistory)
         .where(BillStatusHistory.bill_id == bill_id)
@@ -291,7 +377,6 @@ def mark_bill_paid(
         .limit(1)
     )
 
-    # Guard: reject if already PAID to prevent duplicate payment entries.
     if latest is not None and latest.status == BillStatus.PAID:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -300,7 +385,6 @@ def mark_bill_paid(
 
     previous_status = latest.status.value if latest is not None else None
 
-    # Insert the new status history row. The bill table is NOT touched.
     db.add(BillStatusHistory(
         bill_id=bill_id,
         status=BillStatus.PAID,
@@ -309,7 +393,6 @@ def mark_bill_paid(
         note=body.note,
     ))
 
-    # Write one audit entry covering this manual status change.
     write_audit(
         db,
         actor_id=admin.user_id,
@@ -320,7 +403,6 @@ def mark_bill_paid(
         after={"status": BillStatus.PAID.value, "note": body.note, "is_manual": True},
     )
 
-    # Commit the history row and audit entry together.
     db.commit()
 
     return StatusUpdateResponse(
@@ -342,13 +424,15 @@ def get_bill_history(
     Returns 404 if the bill does not exist (rather than an empty list,
     which would be ambiguous for a non-existent bill vs. one with no history).
     """
-    # Check the bill exists so a bad ID gives 404, not an empty list.
     _get_bill_or_404(db, bill_id)
 
-    history = db.scalars(
-        select(BillStatusHistory)
+    # Outer-join AdminUser so we can resolve changed_by → display name for manual entries.
+    # ASC order: oldest at top, newest at bottom, matching the timeline direction in the UI.
+    rows = db.execute(
+        select(BillStatusHistory, AdminUser)
+        .outerjoin(AdminUser, BillStatusHistory.changed_by == AdminUser.user_id)
         .where(BillStatusHistory.bill_id == bill_id)
-        .order_by(BillStatusHistory.status_id.desc())
+        .order_by(BillStatusHistory.status_id.asc())
     ).all()
 
     return [
@@ -358,8 +442,9 @@ def get_bill_history(
             status=h.status.value,
             is_manual=h.is_manual,
             changed_by=h.changed_by,
+            changed_by_name=(u.full_name or u.username) if u is not None else None,
             note=h.note,
             changed_at=h.changed_at,
         )
-        for h in history
+        for h, u in rows
     ]
