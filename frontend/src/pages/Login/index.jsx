@@ -5,6 +5,7 @@ import SlidingPanel from './components/SlidingPanel';
 import SignInForm from './components/SignInForm';
 import RequestAccessForm from './components/RequestAccessForm';
 
+
 export default function LoginPage() {
   const { token } = useAuth();
   const [isSignIn, setIsSignIn] = useState(true);
@@ -16,6 +17,17 @@ export default function LoginPage() {
     const t = setTimeout(() => setMounted(true), 20);
     return () => clearTimeout(t);
   }, []);
+
+  // headingKey: null on initial mount so no enter-animation fires at startup.
+  // On each toggle the NEWLY REVEALED form's key increments immediately (t=0),
+  // matching the panel slide start so both enter in parallel (parallax counter-motion).
+  const [signInRevealKey, setSignInRevealKey]   = useState(null);
+  const [requestRevealKey, setRequestRevealKey] = useState(null);
+
+  useEffect(() => {
+    if (isSignIn) setSignInRevealKey(k => k == null ? 0 : k + 1);
+    else          setRequestRevealKey(k => k == null ? 0 : k + 1);
+  }, [isSignIn]);
 
   // Already logged in — skip the login page entirely.
   if (token) return <Navigate to="/" replace />;
@@ -43,7 +55,7 @@ export default function LoginPage() {
             className="w-1/2 flex items-center justify-center p-10"
             {...(!isSignIn ? { inert: '' } : {})}
           >
-            <SignInForm />
+            <SignInForm headingKey={signInRevealKey} />
           </div>
 
           {/* Right half: Request Access form. Inert while Sign In is active. */}
@@ -51,7 +63,7 @@ export default function LoginPage() {
             className="w-1/2 flex items-center justify-center p-10"
             {...(isSignIn ? { inert: '' } : {})}
           >
-            <RequestAccessForm />
+            <RequestAccessForm headingKey={requestRevealKey} />
           </div>
 
           {/* Colored panel slides over whichever form is currently inactive */}

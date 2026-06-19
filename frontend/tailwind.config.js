@@ -24,6 +24,28 @@ export default {
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
+      keyframes: {
+        // Enter: element sweeps IN from an offset to centre, counter to the panel's direction.
+        // text-enter-left  = starts at -24px (left of centre), moves right → panel slid LEFT
+        // text-enter-right = starts at +24px (right of centre), moves left → panel slid RIGHT
+        // Duration matches the panel slide (550ms) so text and panel land together.
+        'text-enter-left': {
+          from: { opacity: '0', transform: 'translateX(-24px)' },
+          to:   { opacity: '1', transform: 'translateX(0)' },
+        },
+        'text-enter-right': {
+          from: { opacity: '0', transform: 'translateX(24px)' },
+          to:   { opacity: '1', transform: 'translateX(0)' },
+        },
+      },
+      animation: {
+        // fill-mode `both`:
+        //   `backwards` — holds the `from` state from t=0, preventing a flash of the
+        //                  end state before the animation starts.
+        //   `forwards`  — holds the `to` state after the animation completes.
+        'text-enter-left':  'text-enter-left  550ms cubic-bezier(0.65,0,0.35,1) both',
+        'text-enter-right': 'text-enter-right 550ms cubic-bezier(0.65,0,0.35,1) both',
+      },
     },
   },
   plugins: [],

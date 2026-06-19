@@ -28,3 +28,13 @@
   --color-warn:        #D69A1F;
   --color-bad:         #DE4B45;
 }
+
+/* Kill enter-slide animations for users who prefer reduced motion.
+   Opacity fallback is handled by the `both` fill-mode (element stays
+   at opacity:0 → instantly jumps to opacity:1 with animation:none). */
+@media (prefers-reduced-motion: reduce) {
+  .animate-text-enter-left,
+  .animate-text-enter-right {
+    animation: none !important;
+  }
+}

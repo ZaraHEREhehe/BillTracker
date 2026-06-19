@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 // No backend endpoint exists yet for access requests.
 // On submit, we show a local success state only — no real API call is made.
-export default function RequestAccessForm() {
+export default function RequestAccessForm({ headingKey }) {
   const [name, setName]     = useState('');
   const [email, setEmail]   = useState('');
   const [role, setRole]     = useState('');
@@ -47,8 +47,10 @@ export default function RequestAccessForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="w-full max-w-xs flex flex-col gap-5">
-      {/* Heading */}
-      <div>
+      {/* Heading — keyed so React remounts it (replaying enter animation) each
+          time the panel slides away to reveal this form. key=null on initial
+          mount intentionally skips the animation. */}
+      <div key={headingKey} className={headingKey != null ? 'animate-text-enter-left' : undefined}>
         <h2 className="text-[22px] font-bold text-brand-text tracking-tight">Request Access</h2>
         <p className="text-xs text-brand-textDim mt-1">Your admin will review and approve your request.</p>
       </div>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { login as apiLogin } from '../../../api/auth';
 import { useAuth } from '../../../context/AuthContext';
 
-export default function SignInForm() {
+export default function SignInForm({ headingKey }) {
   const navigate = useNavigate();
   const { login } = useAuth();
 
@@ -36,8 +36,10 @@ export default function SignInForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="w-full max-w-xs flex flex-col gap-5">
-      {/* Heading */}
-      <div>
+      {/* Heading — keyed so React remounts it (replaying enter animation) each
+          time the panel slides away to reveal this form. key=null on initial
+          mount intentionally skips the animation. */}
+      <div key={headingKey} className={headingKey != null ? 'animate-text-enter-right' : undefined}>
         <h2 className="text-[22px] font-bold text-brand-text tracking-tight">Sign In</h2>
         <p className="text-xs text-brand-textDim mt-1">Utility Bill Tracking · Askari Bank</p>
       </div>
