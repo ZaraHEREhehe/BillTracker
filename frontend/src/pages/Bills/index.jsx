@@ -146,7 +146,9 @@ export default function BillsPage() {
   const drawerBillId = drawerIdParam ? parseInt(drawerIdParam, 10) : null;
 
   // Deep-link: initialise status from ?status=OVERDUE coming from Dashboard metric cards.
-  const initialStatus = searchParams.get('status') ?? '';
+  const initialStatus    = searchParams.get('status')     ?? '';
+  // Deep-link: ?account_id=X comes from Accounts page "View bills" action.
+  const initialAccountId = searchParams.get('account_id') ?? '';
 
   // ── Data ─────────────────────────────────────────────────────────────────────
   const [bills,     setBills]     = useState([]);
@@ -159,6 +161,7 @@ export default function BillsPage() {
   // ── Filter / sort / page state ────────────────────────────────────────────────
   const [filters, setFilters] = useState({
     status:             initialStatus,
+    account_id:         initialAccountId,
     region_id:          '',
     area_id:            '',
     provider_id:        '',
@@ -193,8 +196,8 @@ export default function BillsPage() {
   );
 
   const hasActiveFilters = !!(
-    filters.status || filters.region_id || filters.area_id || filters.provider_id ||
-    filters.billing_year_from || filters.billing_year_to || searchInput
+    filters.status || filters.account_id || filters.region_id || filters.area_id ||
+    filters.provider_id || filters.billing_year_from || filters.billing_year_to || searchInput
   );
 
   const sort = { by: filters.sort_by, dir: filters.sort_dir };
@@ -217,6 +220,7 @@ export default function BillsPage() {
     try {
       const data = await getBills({
         status:             f.status             || undefined,
+        account_id:         f.account_id         || undefined,
         region_id:          f.region_id          || undefined,
         area_id:            f.area_id            || undefined,
         provider_id:        f.provider_id        || undefined,
@@ -263,7 +267,7 @@ export default function BillsPage() {
     clearTimeout(searchTimer.current);
     setFilters(f => ({
       ...f,
-      status: '', region_id: '', area_id: '', provider_id: '',
+      status: '', account_id: '', region_id: '', area_id: '', provider_id: '',
       billing_year_from: '', billing_year_to: '', search: '', offset: 0,
     }));
   }
@@ -361,6 +365,21 @@ export default function BillsPage() {
 
           {/* ── Filter bar ── */}
           <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 flex-wrap mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+            {/* Dismissible chip shown when deep-linked from Accounts page */}
+            {filters.account_id && (
+              <div className="flex items-center gap-[6px] bg-[rgba(102,126,234,.1)] border border-[rgba(102,126,234,.2)] rounded-full pl-[10px] pr-[6px] py-[4px] flex-shrink-0">
+                <i className="fa fa-plug text-[9px] text-brand-blueDeep"/>
+                <span className="text-[10px] font-semibold text-brand-blueDeep">
+                  Account #{filters.account_id}
+                </span>
+                <button
+                  onClick={() => setFilter('account_id', '')}
+                  className="w-[16px] h-[16px] rounded-full flex items-center justify-center hover:bg-[rgba(102,126,234,.2)] transition-colors"
+                >
+                  <i className="fa fa-times text-[8px] text-brand-blueDeep"/>
+                </button>
+              </div>
+            )}
             <FilterSelect
               value={filters.status}
               onChange={e => setFilter('status', e.target.value)}

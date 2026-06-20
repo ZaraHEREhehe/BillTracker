@@ -4,6 +4,7 @@ import LoginPage      from './pages/Login';
 import DashboardPage  from './pages/Dashboard';
 import BillsPage      from './pages/Bills';
 import BranchesPage   from './pages/Branches';
+import AccountsPage   from './pages/Accounts';
 import AlertsPage     from './pages/Alerts';
 
 export default function App() {
@@ -31,6 +32,7 @@ export default function App() {
       <Route path="/branches" element={<ProtectedRoute><BranchesPage /></ProtectedRoute>}>
         <Route path=":id" element={null} />
       </Route>
+      <Route path="/accounts"     element={<ProtectedRoute><AccountsPage /></ProtectedRoute>} />
       <Route path="/alerts"       element={<ProtectedRoute><AlertsPage /></ProtectedRoute>} />
 
       {/* Catch-all */}
