@@ -611,6 +611,13 @@ export default function AccountsPage() {
                             Bills
                           </button>
                           <button
+                            onClick={() => navigate(`/audit-logs?entity_type=utility_account&entity_id=${acct.account_id}`)}
+                            title="View change history"
+                            className="h-[28px] w-[28px] rounded-[8px] text-[10px] border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center justify-center"
+                          >
+                            <i className="fa fa-history text-[9px]"/>
+                          </button>
+                          <button
                             onClick={() => setEditing(acct)}
                             title="Edit account"
                             className="h-[28px] w-[28px] rounded-[8px] text-[10px] border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center justify-center"

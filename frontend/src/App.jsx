@@ -6,6 +6,7 @@ import BillsPage      from './pages/Bills';
 import BranchesPage   from './pages/Branches';
 import AccountsPage   from './pages/Accounts';
 import AlertsPage     from './pages/Alerts';
+import AuditLogsPage  from './pages/AuditLogs';
 
 export default function App() {
   return (
@@ -34,6 +35,12 @@ export default function App() {
       </Route>
       <Route path="/accounts"     element={<ProtectedRoute><AccountsPage /></ProtectedRoute>} />
       <Route path="/alerts"       element={<ProtectedRoute><AlertsPage /></ProtectedRoute>} />
+      {/*
+        /audit-logs is Super Admin only. When RBAC is enforced, wrap this in
+        a RequireSuperAdmin guard. For now any authenticated admin can reach it,
+        but the page itself displays a visible "Super Admin only" badge.
+      */}
+      <Route path="/audit-logs"   element={<ProtectedRoute><AuditLogsPage /></ProtectedRoute>} />
 
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/" replace />} />

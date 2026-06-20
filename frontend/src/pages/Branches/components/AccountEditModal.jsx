@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { updateAccount } from '../../../api/accounts';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
@@ -31,6 +32,7 @@ function Field({ label, children }) {
  *   onSuccess — called with the updated AccountDetail after a successful PUT
  */
 export default function AccountEditModal({ account, onClose, onSuccess }) {
+  const navigate = useNavigate();
   const [consumerNo,   setConsumerNo]   = useState(account.consumer_no ?? '');
   const [referenceNo,  setReferenceNo]  = useState(account.reference_no ?? '');
   const [billingCycle, setBillingCycle] = useState(account.billing_cycle ?? 'MONTHLY');
@@ -103,8 +105,18 @@ export default function AccountEditModal({ account, onClose, onSuccess }) {
             </div>
             <div>
               <div className="text-[14px] font-extrabold text-brand-text leading-tight">Edit Account</div>
-              <div className="text-[10px] text-brand-textFaint mt-[2px]">
-                {account.provider_name} · {account.utility_type}
+              <div className="flex items-center gap-[10px] mt-[2px]">
+                <span className="text-[10px] text-brand-textFaint">
+                  {account.provider_name} · {account.utility_type}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/audit-logs?entity_type=utility_account&entity_id=${account.account_id}`)}
+                  className="flex items-center gap-[3px] text-[10px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+                >
+                  <i className="fa fa-history text-[9px]"/>
+                  Change history
+                </button>
               </div>
             </div>
           </div>

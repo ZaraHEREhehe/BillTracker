@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { icon: 'fa-plug',                title: 'Accounts',  path: '/accounts' },
   { icon: 'fa-spider',              title: 'Scraping',  path: '/scraping' },
   { icon: 'fa-bell',                title: 'Alerts',    path: '/alerts'   },
+  { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs' },
 ];
 
 export default function Sidebar() {

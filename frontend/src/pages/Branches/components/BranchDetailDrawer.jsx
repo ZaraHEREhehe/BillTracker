@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { getBranchDetail } from '../../../api/branches';
 import { getAccountsByBranch } from '../../../api/accounts';
 import { getBills } from '../../../api/bills';
@@ -48,21 +49,32 @@ function InfoRow({ label, value, mono = false }) {
   );
 }
 
-function SectionLabel({ title, onEdit }) {
+function SectionLabel({ title, onEdit, onHistory }) {
   return (
     <div className="flex items-center justify-between mb-1">
       <span className="text-[9px] font-bold text-brand-textFaint uppercase tracking-[1px]">
         {title}
       </span>
-      {onEdit && (
-        <button
-          onClick={onEdit}
-          className="flex items-center gap-[4px] text-[9px] font-medium text-brand-textFaint hover:text-brand-blueDeep transition-colors"
-        >
-          <i className="fa fa-pen text-[8px]"/>
-          Edit
-        </button>
-      )}
+      <div className="flex items-center gap-[10px]">
+        {onHistory && (
+          <button
+            onClick={onHistory}
+            className="flex items-center gap-[4px] text-[9px] font-medium text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+          >
+            <i className="fa fa-history text-[8px]"/>
+            Change history
+          </button>
+        )}
+        {onEdit && (
+          <button
+            onClick={onEdit}
+            className="flex items-center gap-[4px] text-[9px] font-medium text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+          >
+            <i className="fa fa-pen text-[8px]"/>
+            Edit
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -136,6 +148,7 @@ function BillRow({ bill, onOpen }) {
  *   floats at z-index 70–100, safely above this drawer's 40–60 range.
  */
 export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }) {
+  const navigate  = useNavigate();
   const [visible, setVisible] = useState(false);
 
   // ── Core data ────────────────────────────────────────────────────────────────
@@ -351,7 +364,11 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
             >
               {/* Branch Details */}
               <div className="px-5 py-4 border-b border-brand-shell">
-                <SectionLabel title="Branch Details" onEdit={() => setEditingBranch(true)}/>
+                <SectionLabel
+                  title="Branch Details"
+                  onEdit={() => setEditingBranch(true)}
+                  onHistory={() => navigate(`/audit-logs?entity_type=branch&entity_id=${branch.branch_id}`)}
+                />
                 <div className="divide-y divide-[rgba(0,0,0,.04)]">
                   {branch.address && <InfoRow label="Address" value={branch.address}/>}
                   {branch.bank_group && <InfoRow label="Group" value={branch.bank_group}/>}
