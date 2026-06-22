@@ -69,8 +69,8 @@ export default function DashboardPage() {
 
         {/* ── MAIN ── */}
         <main
-          className="flex flex-col gap-4 overflow-hidden flex-1 min-w-0"
-          style={{ padding: '26px 22px 18px' }}
+          className="flex flex-col gap-5 overflow-hidden flex-1 min-w-0"
+          style={{ padding: '28px 28px 22px' }}
         >
           {/* Error banner */}
           {error && (
@@ -110,10 +110,10 @@ export default function DashboardPage() {
           </div>
 
           {/* ── TOP ROW: chart + metric cards ── */}
-          <div className="grid gap-[14px] flex-1 min-h-0" style={{ gridTemplateColumns: '1.55fr 1fr' }}>
+          <div className="grid gap-[20px] flex-1 min-h-0" style={{ gridTemplateColumns: '1.85fr 1fr' }}>
             <ExpenditureChart areaId={selectedAreaId} summary={summary} loadingSummary={loading}/>
 
-            <div className="flex flex-col gap-3 min-h-0 overflow-hidden">
+            <div className="flex flex-col gap-[36px] justify-center h-full px-6">
               <MetricCard
                 variant="overdue"
                 count={loading ? '—' : overdueCount}
@@ -122,7 +122,7 @@ export default function DashboardPage() {
                 pct={overduePct}
                 loading={loading}
                 onClick={() => navigate('/bills?status=OVERDUE')}
-                style={{ flex: '5 1 0%' }}
+                style={{ flex: 'none', height: 165 }}
               />
               <MetricCard
                 variant="unpaid"
@@ -132,7 +132,7 @@ export default function DashboardPage() {
                 pct={unpaidPct}
                 loading={loading}
                 onClick={() => navigate('/bills?status=UNPAID')}
-                style={{ flex: '7 1 0%' }}
+                style={{ flex: 'none', height: 240 }}
               />
             </div>
           </div>
@@ -143,8 +143,8 @@ export default function DashboardPage() {
 
         {/* ── RIGHT PANEL ── */}
         <aside
-          className="border-l border-[rgba(102,126,234,.07)] bg-brand-card flex flex-col gap-[18px] overflow-y-auto flex-shrink-0"
-          style={{ width: 296, padding: '24px 18px', scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}
+          className="border-l border-[rgba(102,126,234,.07)] bg-brand-card flex flex-col gap-[24px] overflow-y-auto flex-shrink-0"
+          style={{ width: 300, padding: '26px 20px', scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}
         >
           <FinancialSummary summary={loading ? null : summary} loading={loading}/>
           <div className="h-px bg-brand-shell"/>

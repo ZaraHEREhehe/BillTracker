@@ -18,7 +18,7 @@ const GRADIENTS = [
 
 function SkeletonCard() {
   return (
-    <div className="flex-1 bg-brand-card rounded-[20px] border border-brand-border p-[18px] flex flex-col gap-3 min-w-0">
+    <div className="flex-1 bg-brand-card rounded-[42px] border border-brand-border p-[16px] flex flex-col gap-3 min-w-0">
       <div className="flex items-start justify-between">
         <div className="w-[40px] h-[40px] rounded-full bg-brand-shell animate-pulse"/>
         <div className="w-[14px] h-[4px] bg-brand-shell animate-pulse rounded"/>
@@ -41,7 +41,7 @@ function BranchCard({ item, index, onClick }) {
   return (
     <div
       onClick={onClick}
-      className="flex-1 bg-brand-card rounded-[20px] border border-brand-border p-[18px] flex flex-col gap-[10px] min-w-0 cursor-pointer select-none transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_8px_24px_rgba(0,0,0,.1)] hover:border-[rgba(102,126,234,.25)]"
+      className="flex-1 bg-brand-card rounded-[42px] border border-brand-border p-[16px] flex flex-col gap-[10px] min-w-0 cursor-pointer select-none transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_8px_24px_rgba(0,0,0,.1)] hover:border-[rgba(102,126,234,.25)]"
     >
       {/* Header: avatar + ellipsis */}
       <div className="flex items-start justify-between">
@@ -116,7 +116,7 @@ export default function BranchExposureCards({ areaId }) {
   }, [areaId]);
 
   return (
-    <div className="flex flex-col gap-[10px] min-h-0">
+    <div className="flex flex-col gap-[14px] flex-shrink-0">
       {/* Section label */}
       <div className="flex items-center justify-between flex-shrink-0">
         <span className="text-[12px] font-bold text-brand-text">Top Branches by Exposure</span>
@@ -124,7 +124,7 @@ export default function BranchExposureCards({ areaId }) {
       </div>
 
       {/* Cards row */}
-      <div className="flex gap-[12px] min-h-0">
+      <div className="flex gap-[28px] px-2">
         {error && !loading && (
           <div className="flex-1 text-[11px] text-brand-bad flex items-center justify-center py-4">
             {error}

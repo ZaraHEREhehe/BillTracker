@@ -37,7 +37,7 @@ export default function MetricCard({ variant, count, units, amount, pct = 0, loa
       role={onClick ? 'button' : undefined}
       style={{ background: v.gradient, ...(style ?? {}) }}
       className={[
-        'flex-1 rounded-[20px] p-[18px] flex flex-col justify-between relative overflow-hidden',
+        'rounded-[32px] p-[18px] flex flex-col justify-between relative overflow-hidden',
         'transition-[transform,box-shadow] duration-200',
         onClick
           ? 'cursor-pointer hover:-translate-y-[4px] hover:shadow-[0_10px_28px_rgba(0,0,0,.18)]'

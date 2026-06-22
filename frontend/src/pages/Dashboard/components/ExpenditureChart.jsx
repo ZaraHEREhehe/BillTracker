@@ -113,7 +113,7 @@ export default function ExpenditureChart({ areaId, summary, loadingSummary }) {
   const arrears    = loadingSummary ? '—' : fmtRs(summary?.total_arrears ?? 0);
 
   return (
-    <div className="bg-brand-card rounded-[20px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_12px_rgba(26,26,46,.06)] p-5 flex flex-col gap-3 relative overflow-hidden">
+    <div className="bg-brand-card rounded-[28px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_12px_rgba(26,26,46,.06)] p-5 flex flex-col gap-3 relative overflow-hidden">
       <div className="absolute -top-[50px] -right-[30px] w-[180px] h-[180px] rounded-full pointer-events-none"
            style={{ background: 'radial-gradient(circle,rgba(102,126,234,.05) 0%,transparent 70%)' }}/>
 
@@ -130,7 +130,7 @@ export default function ExpenditureChart({ areaId, summary, loadingSummary }) {
         </select>
       </div>
 
-      <div className="flex-1 min-h-0 relative" style={{ height: 160 }}>
+      <div className="flex-1 min-h-0 relative">
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-white/60 z-10 rounded-lg">
             <Spinner/>
