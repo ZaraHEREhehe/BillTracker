@@ -60,3 +60,17 @@ export async function getRecentJobs(areaId = null, limit = 8) {
   if (!res.ok) throw new Error(`Failed to load recent jobs (${res.status})`);
   return res.json();
 }
+
+/**
+ * Top branches by current financial exposure (current_expense + arrears),
+ * scoped to UNPAID and OVERDUE bills in the given area.
+ * GET /dashboard/top-exposure?area_id=X&limit=5
+ * Returns [{ branch_id, branch_name, total_expense, total_arrears, overdue_count }, …]
+ */
+export async function getTopExposure(areaId = null, limit = 5) {
+  const base = qs(areaId);
+  const sep  = base ? '&' : '?';
+  const res  = await request(`/dashboard/top-exposure${base}${sep}limit=${limit}`);
+  if (!res.ok) throw new Error(`Failed to load top exposure (${res.status})`);
+  return res.json();
+}

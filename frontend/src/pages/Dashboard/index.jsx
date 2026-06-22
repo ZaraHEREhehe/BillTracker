@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { getSummary, getBranches, getUpcomingDues, getRecentJobs } from '../../api/dashboard';
+import { getSummary, getUpcomingDues, getRecentJobs } from '../../api/dashboard';
 
 import Sidebar               from './components/Sidebar';
 import AreaFilters           from './components/AreaFilters';
 import ExpenditureChart      from './components/ExpenditureChart';
 import MetricCard            from './components/MetricCard';
-import BranchCard            from './components/BranchCard';
+import BranchExposureCards   from './components/BranchExposureCards';
 import FinancialSummary      from './components/FinancialSummary';
 import UpcomingDues          from './components/UpcomingDues';
 import BranchSearchTypeahead from './components/BranchSearchTypeahead';
@@ -24,7 +24,6 @@ export default function DashboardPage() {
 
   // ── Data ─────────────────────────────────────────────────────────────────
   const [summary,      setSummary]      = useState(null);
-  const [branches,     setBranches]     = useState([]);
   const [upcomingDues, setUpcomingDues] = useState([]);
   const [recentJobs,   setRecentJobs]   = useState([]);
   const [loading,      setLoading]      = useState(true);
@@ -34,14 +33,12 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [sum, brs, dues, jobs] = await Promise.all([
+      const [sum, dues, jobs] = await Promise.all([
         getSummary(areaId),
-        getBranches(areaId),
         getUpcomingDues(areaId),
         getRecentJobs(areaId),
       ]);
       setSummary(sum);
-      setBranches(brs);
       setUpcomingDues(dues);
       setRecentJobs(jobs);
     } catch (e) {
@@ -66,18 +63,7 @@ export default function DashboardPage() {
   const unpaidPct    = totalBills > 0 ? (unpaidCount  / totalBills) * 100 : 0;
 
   return (
-    <div className="min-h-screen bg-brand-bg flex items-center justify-center p-[20px] font-sans">
-
-      {/* ── DASHBOARD CARD ── */}
-      <div
-        className="w-full max-w-[1340px] rounded-[28px] overflow-hidden border border-[rgba(102,126,234,.1)] bg-brand-shell"
-        style={{
-          height: '91vh',
-          minHeight: 640,
-          display: 'flex',          // flex so sidebar width-transition auto-adjusts main
-          boxShadow: '0 8px 40px rgba(26,26,46,.12), 0 2px 8px rgba(26,26,46,.06)',
-        }}
-      >
+    <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
         {/* ── SIDEBAR (self-manages its width + localStorage collapse state) ── */}
         <Sidebar/>
 
@@ -136,6 +122,7 @@ export default function DashboardPage() {
                 pct={overduePct}
                 loading={loading}
                 onClick={() => navigate('/bills?status=OVERDUE')}
+                style={{ flex: '5 1 0%' }}
               />
               <MetricCard
                 variant="unpaid"
@@ -145,21 +132,13 @@ export default function DashboardPage() {
                 pct={unpaidPct}
                 loading={loading}
                 onClick={() => navigate('/bills?status=UNPAID')}
+                style={{ flex: '7 1 0%' }}
               />
             </div>
           </div>
 
-          {/* ── BOTTOM ROW: branch cards (top 6 by paid%) ── */}
-          <div className="grid gap-[14px]" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-            {loading
-              ? [0, 1, 2].map(i => <BranchCard key={i} loading/>)
-              : branches.length === 0
-                ? <p className="col-span-3 text-[11px] text-brand-textFaint py-2">No branches found.</p>
-                : branches.slice(0, 6).map(b => (
-                    <BranchCard key={b.branch_id} branch={b}/>
-                  ))
-            }
-          </div>
+          {/* ── BOTTOM ROW: top 3 branches by financial exposure ── */}
+          <BranchExposureCards areaId={selectedAreaId}/>
         </main>
 
         {/* ── RIGHT PANEL ── */}
@@ -172,7 +151,6 @@ export default function DashboardPage() {
           <UpcomingDues dues={upcomingDues} loading={loading}/>
         </aside>
 
-      </div>
     </div>
   );
 }

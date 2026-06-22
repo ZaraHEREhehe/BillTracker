@@ -19,7 +19,8 @@ const NAV_ITEMS = [
 
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem(COLLAPSE_KEY) === 'true',
+    // Default: collapsed. Only expand if the user has explicitly set it to 'false'.
+    () => localStorage.getItem(COLLAPSE_KEY) !== 'false',
   );
   const { logout } = useAuth();
   const navigate   = useNavigate();

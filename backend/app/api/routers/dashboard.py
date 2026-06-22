@@ -117,6 +117,14 @@ class RecentJobItem(BaseModel):
     updated_at:   str   # ISO string — easier to parse in JS
 
 
+class TopExposureItem(BaseModel):
+    branch_id:     int
+    branch_name:   str
+    total_expense: Decimal  # SUM(current_expense) on UNPAID/OVERDUE bills
+    total_arrears: Decimal  # SUM(arrears) on UNPAID/OVERDUE bills
+    overdue_count: int      # count of OVERDUE bills for this branch
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -411,4 +419,65 @@ def get_recent_jobs(
             updated_at=j.updated_at.isoformat(),
         )
         for j, acct, br, p in rows
+    ]
+
+
+@router.get("/top-exposure", response_model=list[TopExposureItem])
+def get_top_exposure(
+    area_id: int | None = Query(default=None, description="Scope to one area"),
+    limit:   int        = Query(default=5, ge=1, le=20),
+    db: Session = Depends(get_db),
+    _admin: AdminUser = Depends(get_current_admin),
+) -> list[TopExposureItem]:
+    """
+    Top branches by current financial exposure (current_expense + arrears),
+    scoped to UNPAID and OVERDUE bills only.
+
+    Scope rationale: paid bills are already settled — their current_expense and
+    arrears are no longer outstanding obligations. Including only UNPAID + OVERDUE
+    bills gives the most actionable picture of which branches carry the highest
+    unresolved financial exposure, which is what a dashboard widget should surface.
+
+    All aggregation — expense sum, arrears sum, overdue count — is computed in a
+    single grouped SQL query. No N+1.
+    """
+    latest_sq = _latest_status_sq()
+
+    expense_expr = func.coalesce(func.sum(Bill.current_expense), Decimal(0))
+    arrears_expr = func.coalesce(func.sum(Bill.arrears), Decimal(0))
+
+    rows = db.execute(
+        _area_filter(
+            select(
+                Branch.branch_id,
+                Branch.branch_name,
+                expense_expr.label("total_expense"),
+                arrears_expr.label("total_arrears"),
+                func.coalesce(func.sum(
+                    case((BillStatusHistory.status == BillStatus.OVERDUE, 1), else_=0)
+                ), 0).label("overdue_count"),
+            )
+            .select_from(Bill)
+            .join(UtilityAccount, Bill.account_id == UtilityAccount.account_id)
+            .join(Branch, UtilityAccount.branch_id == Branch.branch_id)
+            .join(Area, Branch.area_id == Area.area_id)
+            .join(latest_sq, Bill.bill_id == latest_sq.c.bill_id)
+            .join(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
+            .where(BillStatusHistory.status.in_([BillStatus.UNPAID, BillStatus.OVERDUE]))
+            .group_by(Branch.branch_id, Branch.branch_name)
+            .order_by((expense_expr + arrears_expr).desc())
+            .limit(limit),
+            area_id,
+        )
+    ).all()
+
+    return [
+        TopExposureItem(
+            branch_id=r.branch_id,
+            branch_name=r.branch_name,
+            total_expense=r.total_expense or Decimal(0),
+            total_arrears=r.total_arrears or Decimal(0),
+            overdue_count=int(r.overdue_count or 0),
+        )
+        for r in rows
     ]

@@ -28,13 +28,14 @@ const VARIANTS = {
   },
 };
 
-export default function MetricCard({ variant, count, units, amount, pct = 0, loading, onClick }) {
+export default function MetricCard({ variant, count, units, amount, pct = 0, loading, onClick, style }) {
   const v = VARIANTS[variant];
 
   return (
     <div
       onClick={onClick}
       role={onClick ? 'button' : undefined}
+      style={{ background: v.gradient, ...(style ?? {}) }}
       className={[
         'flex-1 rounded-[20px] p-[18px] flex flex-col justify-between relative overflow-hidden',
         'transition-[transform,box-shadow] duration-200',
@@ -42,7 +43,6 @@ export default function MetricCard({ variant, count, units, amount, pct = 0, loa
           ? 'cursor-pointer hover:-translate-y-[4px] hover:shadow-[0_10px_28px_rgba(0,0,0,.18)]'
           : 'cursor-default hover:-translate-y-[3px] hover:shadow-[0_8px_24px_rgba(0,0,0,.14)]',
       ].join(' ')}
-      style={{ background: v.gradient }}
     >
       {/* Decorative circle */}
       <div className="absolute -bottom-[28px] -right-[28px] w-[110px] h-[110px] rounded-full bg-white/[0.06] pointer-events-none"/>

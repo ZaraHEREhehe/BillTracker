@@ -305,16 +305,7 @@ export default function BranchesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-brand-bg flex items-center justify-center p-[20px] font-sans">
-      <div
-        className="w-full max-w-[1340px] rounded-[28px] overflow-hidden border border-[rgba(102,126,234,.1)] bg-brand-shell"
-        style={{
-          height: '91vh',
-          minHeight: 640,
-          display: 'flex',
-          boxShadow: '0 8px 40px rgba(26,26,46,.12), 0 2px 8px rgba(26,26,46,.06)',
-        }}
-      >
+    <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
         <Sidebar/>
 
         <main
@@ -491,7 +482,6 @@ export default function BranchesPage() {
             </div>
           </div>
         </main>
-      </div>
 
       {/* Slide-over drawer — rendered when URL is /branches/:id */}
       {drawerBranchId && (
