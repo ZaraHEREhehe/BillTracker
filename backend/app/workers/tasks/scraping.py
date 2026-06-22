@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 import app.db.base  # noqa: F401 — ensures all ORM models are registered before queries
 from app.db.models.alert import Alert, AlertSeverity, AlertType
+from app.services.alerts import auto_resolve
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
 from app.db.models.scraping import (
     ScrapeAttemptStatus,
@@ -214,6 +215,11 @@ def scrape_account(self, scrape_job_id: int):
         job.status          = ScrapeJobStatus.SUCCESS
         attempt.status      = ScrapeAttemptStatus.SUCCESS
         attempt.finished_at = _now()
+
+        # Auto-resolve any OPEN scrape-failure or missing-bill alerts for this job.
+        # resolved_by=None = system-resolved (not triggered by a human admin).
+        auto_resolve(db, alert_type=AlertType.SCRAPE_FAILURE, entity_type="scrape_job", entity_id=scrape_job_id)
+        auto_resolve(db, alert_type=AlertType.MISSING_BILL,   entity_type="scrape_job", entity_id=scrape_job_id)
 
         db.commit()
         return {"job_id": scrape_job_id, "status": "SUCCESS", "bill_id": bill.bill_id}

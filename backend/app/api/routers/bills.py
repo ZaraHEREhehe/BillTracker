@@ -17,7 +17,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_db
 from app.core.audit import write_audit
+from app.db.models.alert import AlertType
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
+from app.services.alerts import auto_resolve
 from app.db.models.branch import Area, Branch, Region
 from app.db.models.system import AdminUser
 from app.db.models.utility import UtilityAccount, UtilityProvider, UtilityType
@@ -401,6 +403,16 @@ def mark_bill_paid(
         entity_id=bill_id,
         before={"status": previous_status},
         after={"status": BillStatus.PAID.value, "note": body.note, "is_manual": True},
+    )
+
+    # Auto-resolve any OPEN/ACKNOWLEDGED overdue alert for this bill now that it is PAID.
+    # resolved_by = admin.user_id so the audit trail shows who triggered the resolve.
+    auto_resolve(
+        db,
+        alert_type  = AlertType.OVERDUE_BILL,
+        entity_type = "bill",
+        entity_id   = bill_id,
+        resolved_by = admin.user_id,
     )
 
     db.commit()
