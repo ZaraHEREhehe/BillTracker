@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { login as apiLogin } from '../../../api/auth';
+import { login as apiLogin, getMe } from '../../../api/auth';
 import { useAuth } from '../../../context/AuthContext';
 
 export default function SignInForm({ headingKey }) {
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  const [username, setUsername]   = useState('');
-  const [password, setPassword]   = useState('');
-  const [showPw, setShowPw]       = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [loading, setLoading]     = useState(false);
-  const [error, setError]         = useState('');
+  const [username,       setUsername]       = useState('');
+  const [password,       setPassword]       = useState('');
+  const [showPw,         setShowPw]         = useState(false);
+  const [rememberMe,     setRememberMe]     = useState(false);
+  const [loading,        setLoading]        = useState(false);
+  const [error,          setError]          = useState('');
+  const [showForgotHint, setShowForgotHint] = useState(false);
 
   const canSubmit = username.trim().length > 0 && password.length > 0;
 
@@ -21,12 +22,12 @@ export default function SignInForm({ headingKey }) {
     if (!canSubmit || loading) return;
     setLoading(true);
     setError('');
+    setShowForgotHint(false);
     try {
-      const { access_token } = await apiLogin(username, password);
-      // Store token + basic user info in context + localStorage.
-      // Update navigate target to '/dashboard' when that page is built.
-      login(access_token, { username });
-      navigate('/');
+      const { access_token, must_change_password } = await apiLogin(username, password);
+      const profile = await getMe(access_token);
+      login(access_token, profile);
+      navigate(must_change_password ? '/change-password' : '/');
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.');
     } finally {
@@ -36,25 +37,17 @@ export default function SignInForm({ headingKey }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="w-full max-w-xs flex flex-col gap-5">
-      {/* Heading — keyed so React remounts it (replaying enter animation) each
-          time the panel slides away to reveal this form. key=null on initial
-          mount intentionally skips the animation. */}
       <div key={headingKey} className={headingKey != null ? 'animate-text-enter-right' : undefined}>
         <h2 className="text-[22px] font-bold text-brand-text tracking-tight">Sign In</h2>
         <p className="text-xs text-brand-textDim mt-1">Utility Bill Tracking · Askari Bank</p>
       </div>
 
-      {/* Error banner — shows real API error message, never uses alert() */}
       {error && (
-        <div
-          role="alert"
-          className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-3 text-sm leading-snug"
-        >
+        <div role="alert" className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-3 text-sm leading-snug">
           {error}
         </div>
       )}
 
-      {/* Username */}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="login-username" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">
           Username
@@ -71,7 +64,6 @@ export default function SignInForm({ headingKey }) {
         />
       </div>
 
-      {/* Password with show/hide toggle */}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="login-password" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">
           Password
@@ -98,7 +90,6 @@ export default function SignInForm({ headingKey }) {
         </div>
       </div>
 
-      {/* Remember me + Forgot password */}
       <div className="flex items-center justify-between">
         <label className="flex items-center gap-2 cursor-pointer select-none group">
           <input
@@ -107,19 +98,26 @@ export default function SignInForm({ headingKey }) {
             onChange={e => setRememberMe(e.target.checked)}
             className="w-[15px] h-[15px] rounded border-brand-border accent-[#667eea] cursor-pointer"
           />
-          <span className="text-sm text-brand-textDim group-hover:text-brand-text transition-colors">
-            Remember me
-          </span>
+          <span className="text-sm text-brand-textDim group-hover:text-brand-text transition-colors">Remember me</span>
         </label>
         <button
           type="button"
+          onClick={() => setShowForgotHint(v => !v)}
           className="text-xs text-brand-blue hover:text-brand-blueDark transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue rounded"
         >
           Forgot password?
         </button>
       </div>
 
-      {/* Submit — disabled while loading or fields empty */}
+      {showForgotHint && (
+        <div className="flex items-start gap-2.5 bg-brand-shell border border-brand-border rounded-xl px-4 py-3 text-xs text-brand-textDim leading-relaxed">
+          <svg className="flex-shrink-0 mt-[1px]" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          Contact your administrator to reset your password. They will provide you with a temporary password to sign in.
+        </div>
+      )}
+
       <button
         type="submit"
         disabled={loading || !canSubmit}

@@ -5,7 +5,7 @@ Import order matters: models with no FK dependencies come first.
 from app.db.session import Base  # noqa: F401
 
 # 0. Auth (no FK deps)
-from app.db.models.system import AdminUser, ReportRun, SystemMetric  # noqa: F401
+from app.db.models.system import AdminUser, AccessRequest, ReportRun, SystemMetric  # noqa: F401
 
 # 1. Geography (no FK deps except within the chain)
 from app.db.models.geography import Province, Division, District, Tehsil, City  # noqa: F401

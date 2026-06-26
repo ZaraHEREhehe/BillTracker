@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db
+from app.api.deps import get_current_admin, get_db, get_region_scope
 from app.core.audit import write_audit
 from app.core.provider_aliases import PROVIDER_ABBREVIATIONS
 from app.db.models.bill import Bill
@@ -304,6 +304,7 @@ def list_accounts(
     offset:                int                 = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> AccountsPage:
     """
     Return paginated utility accounts with branch info, provider, billing details,
@@ -360,6 +361,10 @@ def list_accounts(
 
     # ── WHERE clauses (all optional, combined with AND) ───────────────────────
     where: list = []
+
+    # Regional Users are locked to their region — override any caller-supplied filter.
+    if _region_scope is not None:
+        where.append(Region.region_id == _region_scope)
 
     if branch_id is not None:
         where.append(UtilityAccount.branch_id == branch_id)

@@ -138,17 +138,22 @@ function Pagination({ total, limit, offset, onChange }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function BillsPage() {
-  const { user }       = useAuth();
+  const { user, isRegionalUser } = useAuth();
   const navigate       = useNavigate();
   const [searchParams] = useSearchParams();
   // id is populated when the URL is /bills/:id (nested child route) — drives the drawer.
   const { id: drawerIdParam } = useParams();
   const drawerBillId = drawerIdParam ? parseInt(drawerIdParam, 10) : null;
+  const isRU = isRegionalUser();
 
   // Deep-link: initialise status from ?status=OVERDUE coming from Dashboard metric cards.
   const initialStatus    = searchParams.get('status')     ?? '';
   // Deep-link: ?account_id=X comes from Accounts page "View bills" action.
   const initialAccountId = searchParams.get('account_id') ?? '';
+  // Deep-link: region_id + area_id carried from Dashboard filters.
+  // Regional Users are always locked to their own region regardless.
+  const initialRegionId  = searchParams.get('region_id') ?? (isRU ? String(user?.region_id ?? '') : '');
+  const initialAreaId    = searchParams.get('area_id')   ?? '';
 
   // ── Data ─────────────────────────────────────────────────────────────────────
   const [bills,     setBills]     = useState([]);
@@ -162,8 +167,8 @@ export default function BillsPage() {
   const [filters, setFilters] = useState({
     status:             initialStatus,
     account_id:         initialAccountId,
-    region_id:          '',
-    area_id:            '',
+    region_id:          initialRegionId,
+    area_id:            initialAreaId,
     provider_id:        '',
     billing_year_from:  '',
     billing_year_to:    '',
@@ -194,6 +199,12 @@ export default function BillsPage() {
       : areas,
     [areas, filters.region_id],
   );
+
+  // Label shown in place of the region dropdown for Regional Users
+  const lockedRegionDesc = useMemo(() => {
+    if (!isRU) return null;
+    return areas.find(a => a.region_id === Number(filters.region_id))?.region_desc ?? null;
+  }, [isRU, areas, filters.region_id]);
 
   const hasActiveFilters = !!(
     filters.status || filters.account_id || filters.region_id || filters.area_id ||
@@ -385,13 +396,20 @@ export default function BillsPage() {
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <FilterSelect
-              value={filters.region_id}
-              onChange={handleRegionChange}
-              placeholder="All Regions"
-              options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
-              style={{ width: 130 }}
-            />
+            {isRU ? (
+              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
+                <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
+                <span>{lockedRegionDesc ?? `Region ${filters.region_id}`}</span>
+              </div>
+            ) : (
+              <FilterSelect
+                value={filters.region_id}
+                onChange={handleRegionChange}
+                placeholder="All Regions"
+                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
+                style={{ width: 130 }}
+              />
+            )}
             <FilterSelect
               value={filters.area_id}
               onChange={e => setFilter('area_id', e.target.value)}

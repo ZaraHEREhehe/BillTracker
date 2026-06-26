@@ -1,24 +1,45 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { submitAccessRequest } from '../../../api/users';
 
-// No backend endpoint exists yet for access requests.
-// On submit, we show a local success state only — no real API call is made.
 export default function RequestAccessForm({ headingKey }) {
-  const [name, setName]     = useState('');
-  const [email, setEmail]   = useState('');
-  const [role, setRole]     = useState('');
-  const [loading, setLoading]   = useState(false);
+  const [name,     setName]     = useState('');
+  const [email,    setEmail]    = useState('');
+  const [role,     setRole]     = useState('');
+  const [regionId, setRegionId] = useState('');
+  const [regions,  setRegions]  = useState([]);
+  const [loading,  setLoading]  = useState(false);
+  const [error,    setError]    = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const canSubmit = name.trim() && email.trim() && role;
+  useEffect(() => {
+    fetch(`${import.meta.env.VITE_API_BASE_URL}/areas/regions`)
+      .then(r => r.ok ? r.json() : [])
+      .then(setRegions)
+      .catch(() => {});
+  }, []);
+
+  const needsRegion = role === 'REGIONAL_USER';
+  const canSubmit = name.trim() && email.trim() && role &&
+    (!needsRegion || regionId);
 
   async function handleSubmit(e) {
     e.preventDefault();
     if (!canSubmit || loading) return;
     setLoading(true);
-    // Simulate a short network delay so the loading state is visible.
-    await new Promise(r => setTimeout(r, 700));
-    setLoading(false);
-    setSubmitted(true);
+    setError('');
+    try {
+      await submitAccessRequest({
+        full_name: name.trim(),
+        email: email.trim(),
+        requested_role: role,
+        requested_region_id: needsRegion ? Number(regionId) : null,
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setError(err.message || 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   if (submitted) {
@@ -32,11 +53,11 @@ export default function RequestAccessForm({ headingKey }) {
         <div>
           <h3 className="text-lg font-bold text-brand-text">Request Sent!</h3>
           <p className="text-sm text-brand-textDim mt-2 leading-relaxed">
-            Your request has been sent for approval. You'll be notified once an admin reviews it.
+            Your request has been submitted for review. You'll receive access once an admin approves it.
           </p>
         </div>
         <button
-          onClick={() => { setSubmitted(false); setName(''); setEmail(''); setRole(''); }}
+          onClick={() => { setSubmitted(false); setName(''); setEmail(''); setRole(''); setRegionId(''); setError(''); }}
           className="text-sm text-brand-blue hover:text-brand-blueDark transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue rounded"
         >
           Submit another request
@@ -47,19 +68,20 @@ export default function RequestAccessForm({ headingKey }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="w-full max-w-xs flex flex-col gap-5">
-      {/* Heading — keyed so React remounts it (replaying enter animation) each
-          time the panel slides away to reveal this form. key=null on initial
-          mount intentionally skips the animation. */}
       <div key={headingKey} className={headingKey != null ? 'animate-text-enter-left' : undefined}>
         <h2 className="text-[22px] font-bold text-brand-text tracking-tight">Request Access</h2>
         <p className="text-xs text-brand-textDim mt-1">Your admin will review and approve your request.</p>
       </div>
 
+      {error && (
+        <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-3 text-sm leading-snug">
+          {error}
+        </div>
+      )}
+
       {/* Full name */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="req-name" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">
-          Full Name
-        </label>
+        <label htmlFor="req-name" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">Full Name</label>
         <input
           id="req-name"
           type="text"
@@ -74,9 +96,7 @@ export default function RequestAccessForm({ headingKey }) {
 
       {/* Email */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="req-email" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">
-          Email
-        </label>
+        <label htmlFor="req-email" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">Email</label>
         <input
           id="req-email"
           type="email"
@@ -89,24 +109,21 @@ export default function RequestAccessForm({ headingKey }) {
         />
       </div>
 
-      {/* Role dropdown */}
+      {/* Role */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="req-role" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">
-          Role Requested
-        </label>
+        <label htmlFor="req-role" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">Role Requested</label>
         <div className="relative">
           <select
             id="req-role"
             value={role}
-            onChange={e => setRole(e.target.value)}
+            onChange={e => { setRole(e.target.value); setRegionId(''); }}
             disabled={loading}
             className="w-full px-4 py-[11px] rounded-xl border border-brand-border bg-brand-shell text-brand-text text-sm disabled:opacity-60 appearance-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:border-transparent transition-colors pr-10"
           >
             <option value="" disabled>Select a role…</option>
-            <option value="admin">Admin</option>
-            <option value="regional_user">Regional User</option>
+            <option value="ADMIN">Admin</option>
+            <option value="REGIONAL_USER">Regional User</option>
           </select>
-          {/* Custom chevron — avoids OS-default dropdown arrow inconsistencies */}
           <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-brand-textFaint">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 12 15 18 9"/>
@@ -115,7 +132,32 @@ export default function RequestAccessForm({ headingKey }) {
         </div>
       </div>
 
-      {/* Submit */}
+      {/* Region — only shown for Regional User */}
+      {needsRegion && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="req-region" className="text-[10px] font-semibold text-brand-textDim uppercase tracking-widest">Region</label>
+          <div className="relative">
+            <select
+              id="req-region"
+              value={regionId}
+              onChange={e => setRegionId(e.target.value)}
+              disabled={loading}
+              className="w-full px-4 py-[11px] rounded-xl border border-brand-border bg-brand-shell text-brand-text text-sm disabled:opacity-60 appearance-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:border-transparent transition-colors pr-10"
+            >
+              <option value="" disabled>Select your region…</option>
+              {regions.map(r => (
+                <option key={r.region_id} value={r.region_id}>{r.region_desc}</option>
+              ))}
+            </select>
+            <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-brand-textFaint">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      )}
+
       <button
         type="submit"
         disabled={loading || !canSubmit}

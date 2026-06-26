@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db
+from app.api.deps import get_current_admin, get_db, get_region_scope
 from app.core.audit import write_audit
 from app.db.models.alert import AlertType
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
@@ -185,6 +185,7 @@ def list_bills(
     offset:            int               = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> BillsPage:
     """
     Return paginated bills with branch, provider, all financial columns,
@@ -209,14 +210,17 @@ def list_bills(
             .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
         )
 
+    # Region scope: Regional Users are locked to their region regardless of what was passed.
+    effective_region_id = _region_scope if _region_scope is not None else region_id
+
     # Build WHERE clauses once, apply to both count and items queries.
     where: list = []
     if account_id is not None:
         where.append(Bill.account_id == account_id)
     if branch_id is not None:
         where.append(Branch.branch_id == branch_id)
-    if region_id is not None:
-        where.append(Region.region_id == region_id)
+    if effective_region_id is not None:
+        where.append(Region.region_id == effective_region_id)
     if area_id is not None:
         where.append(Area.area_id == area_id)
     if provider_id is not None:
@@ -294,25 +298,32 @@ def get_bill(
     bill_id: int,
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> BillDetail:
     """
     Return full detail for one bill — account info, branch, provider,
     utility type, all financial figures, and the current status.
 
-    Returns 404 if the bill does not exist.
+    Returns 404 if the bill does not exist or is outside the user's region scope.
     """
     latest_sq = _latest_status_subquery()
 
-    row = db.execute(
+    stmt = (
         select(Bill, UtilityAccount, Branch, UtilityProvider, UtilityType, BillStatusHistory)
         .join(UtilityAccount,  Bill.account_id             == UtilityAccount.account_id)
         .join(Branch,          UtilityAccount.branch_id     == Branch.branch_id)
+        .join(Area,            Branch.area_id               == Area.area_id)
+        .join(Region,          Area.region_id               == Region.region_id)
         .join(UtilityProvider, UtilityAccount.provider_id   == UtilityProvider.provider_id)
         .join(UtilityType,     UtilityProvider.utility_type_id == UtilityType.utility_type_id)
         .outerjoin(latest_sq,         Bill.bill_id == latest_sq.c.bill_id)
         .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
         .where(Bill.bill_id == bill_id)
-    ).one_or_none()
+    )
+    if _region_scope is not None:
+        stmt = stmt.where(Region.region_id == _region_scope)
+
+    row = db.execute(stmt).one_or_none()
 
     if row is None:
         raise HTTPException(
@@ -359,6 +370,7 @@ def mark_bill_paid(
     body: StatusUpdateRequest,
     db: Session = Depends(get_db),
     admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> StatusUpdateResponse:
     """
     Manually mark a bill as PAID.
@@ -369,8 +381,21 @@ def mark_bill_paid(
     - Inserts one row into bill_status_history with is_manual=True.
     - The bill row itself is NEVER touched — it is immutable.
     - An audit log entry is written in the same transaction.
+    - Regional Users may only mark bills in their assigned region.
     """
     _get_bill_or_404(db, bill_id)
+
+    # Region scope enforcement: verify the bill belongs to the user's region
+    if _region_scope is not None:
+        row = db.execute(
+            select(Bill.bill_id)
+            .join(UtilityAccount, Bill.account_id == UtilityAccount.account_id)
+            .join(Branch,         UtilityAccount.branch_id == Branch.branch_id)
+            .join(Area,           Branch.area_id == Area.area_id)
+            .where(Bill.bill_id == bill_id, Area.region_id == _region_scope)
+        ).one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"Bill {bill_id} not found")
 
     latest = db.scalar(
         select(BillStatusHistory)

@@ -1,30 +1,33 @@
 /*
- * routes/ProtectedRoute.jsx — Authentication gate for private pages.
+ * routes/ProtectedRoute.jsx — Authentication + role gate for private pages.
  *
- * Wrap any <Route> element with <ProtectedRoute> to make it accessible
- * only to logged-in users. If there is no token in AuthContext (not logged
- * in, or the session was cleared after a 401), the user is immediately
- * redirected to /login without rendering the protected content.
+ * Props:
+ *   children    — the page to render when access is granted
+ *   roles       — optional string[] of allowed roles (e.g. ['SUPER_ADMIN'])
+ *                 omit to allow any authenticated user
  *
- * Usage in App.jsx:
- *   <Route
- *     path="/dashboard"
- *     element={
- *       <ProtectedRoute>
- *         <Dashboard />
- *       </ProtectedRoute>
- *     }
- *   />
+ * Behaviour:
+ *   No token        → redirect to /login
+ *   must_change_password && not already on /change-password → redirect there
+ *   Authenticated but wrong role → redirect to / (silently, not an error page)
  */
 
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-export default function ProtectedRoute({ children }) {
-  const { token } = useAuth();
+export default function ProtectedRoute({ children, roles, skipForceCheck }) {
+  const { token, user } = useAuth();
 
-  if (!token) {
-    return <Navigate to="/login" replace />;
+  if (!token) return <Navigate to="/login" replace />;
+
+  // Force password change intercept (skipped on the change-password page itself)
+  if (!skipForceCheck && user?.must_change_password) {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  // Role gate
+  if (roles && user && !roles.includes(user.role)) {
+    return <Navigate to="/" replace />;
   }
 
   return children;

@@ -1,21 +1,14 @@
 /*
  * context/AuthContext.jsx — Global authentication state.
  *
- * This is the single source of truth for "is the user logged in?"
- * across the whole app. Wrap your component tree with <AuthProvider>
- * (done once in main.jsx) and then call useAuth() inside any component
- * to read or change auth state.
+ * Holds token + user profile (including role, region_id, must_change_password).
+ * Provides login(), logout() and a useAuth() hook.
  *
- * What it holds:
- *   token  — the raw JWT string, or null when logged out
- *   user   — the admin profile object returned by GET /auth/me (or null)
- *
- * What it provides:
- *   login(token, user)  — saves token + user to state AND localStorage
- *                         so a page refresh does not log the user out
- *   logout()            — clears state + localStorage; navigation back
- *                         to /login happens automatically because
- *                         ProtectedRoute watches `token` reactively
+ * Role helpers exposed:
+ *   isSuperAdmin()  — SUPER_ADMIN only
+ *   isAdmin()       — ADMIN only (not Super Admin)
+ *   isAdminOrAbove() — SUPER_ADMIN | ADMIN
+ *   isRegionalUser() — REGIONAL_USER only
  */
 
 import { createContext, useContext, useState } from 'react';
@@ -45,22 +38,25 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('auth_user');
     setToken(null);
     setUser(null);
-    // No navigate() call here — ProtectedRoute detects token === null
-    // and redirects to /login on its own next render.
   }
 
+  // Role helpers — safe to call even when user is null
+  const role = user?.role ?? null;
+  const isSuperAdmin   = () => role === 'SUPER_ADMIN';
+  const isAdmin        = () => role === 'ADMIN';
+  const isAdminOrAbove = () => role === 'SUPER_ADMIN' || role === 'ADMIN';
+  const isRegionalUser = () => role === 'REGIONAL_USER';
+
   return (
-    <AuthContext.Provider value={{ token, user, login, logout }}>
+    <AuthContext.Provider value={{
+      token, user, login, logout,
+      isSuperAdmin, isAdmin, isAdminOrAbove, isRegionalUser,
+    }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-/**
- * Hook to access auth state and actions from any component.
- *
- * const { token, user, login, logout } = useAuth();
- */
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');

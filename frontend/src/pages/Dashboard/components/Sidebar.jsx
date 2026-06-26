@@ -7,24 +7,27 @@ const COLLAPSE_KEY = 'billtracker_sidebar_collapsed';
 const EXPANDED_W   = 196;
 const COLLAPSED_W  = 72;
 
+// Each item declares which roles can see it (omit → visible to all)
 const NAV_ITEMS = [
-  { icon: 'fa-th-large',            title: 'Dashboard', path: '/'         },
-  { icon: 'fa-file-invoice-dollar', title: 'Bills',     path: '/bills'    },
-  { icon: 'fa-code-branch',         title: 'Branches',  path: '/branches' },
-  { icon: 'fa-plug',                title: 'Accounts',  path: '/accounts' },
-  { icon: 'fa-spider',              title: 'Scraping',  path: '/scraping' },
-  { icon: 'fa-bell',                title: 'Alerts',    path: '/alerts'   },
-  { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs' },
+  { icon: 'fa-th-large',            title: 'Dashboard',  path: '/'          },
+  { icon: 'fa-file-invoice-dollar', title: 'Bills',      path: '/bills'     },
+  { icon: 'fa-code-branch',         title: 'Branches',   path: '/branches'  },
+  { icon: 'fa-plug',                title: 'Accounts',   path: '/accounts'  },
+  { icon: 'fa-spider',              title: 'Scraping',   path: '/scraping', roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { icon: 'fa-bell',                title: 'Alerts',     path: '/alerts'    },
+  { icon: 'fa-users',               title: 'Users',      path: '/users',    roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs', roles: ['SUPER_ADMIN'] },
 ];
 
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(
-    // Default: collapsed. Only expand if the user has explicitly set it to 'false'.
     () => localStorage.getItem(COLLAPSE_KEY) !== 'false',
   );
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const navigate   = useNavigate();
   const location   = useLocation();
+
+  const role = user?.role ?? null;
 
   const toggle = () => {
     setCollapsed(c => {
@@ -69,6 +72,10 @@ export default function Sidebar() {
     transition: 'max-width 300ms cubic-bezier(0.65,0,0.35,1), opacity 200ms, margin 300ms cubic-bezier(0.65,0,0.35,1)',
   };
 
+  const visibleItems = NAV_ITEMS.filter(item =>
+    !item.roles || (role && item.roles.includes(role))
+  );
+
   return (
     <nav
       className="bg-brand-card border-r border-brand-border flex flex-col py-[22px] gap-[2px] flex-shrink-0 overflow-hidden"
@@ -92,7 +99,7 @@ export default function Sidebar() {
       </svg>
 
       {/* Nav items */}
-      {NAV_ITEMS.map(({ icon, title, path }) => {
+      {visibleItems.map(({ icon, title, path }) => {
         const active = path === '/'
           ? location.pathname === '/'
           : location.pathname.startsWith(path);
@@ -147,13 +154,7 @@ export default function Sidebar() {
         className="text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
       >
         <i className={`fa ${collapsed ? 'fa-chevron-right' : 'fa-chevron-left'} text-[11px] flex-shrink-0`}/>
-        <span style={{
-          ...labelStyle,
-          fontSize: 11,
-          fontWeight: 500,
-        }}>
-          Collapse
-        </span>
+        <span style={{ ...labelStyle, fontSize: 11, fontWeight: 500 }}>Collapse</span>
       </button>
 
       {/* Logout */}

@@ -160,7 +160,7 @@ const CYCLE_LABEL = { MONTHLY: 'Monthly', BIMONTHLY: 'Bi-Monthly', QUARTERLY: 'Q
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function AccountsPage() {
-  const { user }   = useAuth();
+  const { user, isSuperAdmin }   = useAuth();
   const navigate   = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -338,24 +338,24 @@ export default function AccountsPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Bulk Upload */}
-              <button
-                onClick={() => setShowBulkUpload(true)}
-                className="flex items-center gap-[6px] h-[36px] px-[12px] rounded-[12px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
-              >
-                <i className="fa fa-upload text-[10px]"/>
-                Bulk Upload
-              </button>
-
-              {/* Add Account */}
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-[6px] h-[36px] px-[14px] rounded-[12px] text-[11px] font-bold text-white transition-opacity hover:opacity-90 flex-shrink-0"
-                style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
-              >
-                <i className="fa fa-plus text-[10px]"/>
-                Add Account
-              </button>
+              {/* Bulk Upload + Add Account — Super Admin only */}
+              {isSuperAdmin() && (<>
+                <button
+                  onClick={() => setShowBulkUpload(true)}
+                  className="flex items-center gap-[6px] h-[36px] px-[12px] rounded-[12px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+                >
+                  <i className="fa fa-upload text-[10px]"/>
+                  Bulk Upload
+                </button>
+                <button
+                  onClick={() => setShowAddModal(true)}
+                  className="flex items-center gap-[6px] h-[36px] px-[14px] rounded-[12px] text-[11px] font-bold text-white transition-opacity hover:opacity-90 flex-shrink-0"
+                  style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
+                >
+                  <i className="fa fa-plus text-[10px]"/>
+                  Add Account
+                </button>
+              </>)}
 
               <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
@@ -639,13 +639,15 @@ export default function AccountsPage() {
                           >
                             <i className="fa fa-history text-[9px]"/>
                           </button>
-                          <button
-                            onClick={() => setEditing(acct)}
-                            title="Edit account"
-                            className="h-[28px] w-[28px] rounded-[8px] text-[10px] border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center justify-center"
-                          >
-                            <i className="fa fa-pencil-alt text-[9px]"/>
-                          </button>
+                          {isSuperAdmin() && (
+                            <button
+                              onClick={() => setEditing(acct)}
+                              title="Edit account"
+                              className="h-[28px] w-[28px] rounded-[8px] text-[10px] border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center justify-center"
+                            >
+                              <i className="fa fa-pencil-alt text-[9px]"/>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

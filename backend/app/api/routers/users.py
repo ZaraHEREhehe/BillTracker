@@ -1,0 +1,474 @@
+"""
+User management API.
+
+Access request flow:
+  POST /users/access-requests        — public; submit a sign-up request from Login page
+  GET  /users/access-requests        — Super Admin + Admin see pending requests
+                                       (Admin only sees REGIONAL_USER requests)
+  POST /users/access-requests/{id}/approve  — approve request, create user account
+  POST /users/access-requests/{id}/reject   — reject request
+
+User management (Super Admin manages everyone; Admin manages Regional Users only):
+  GET  /users                        — list all users
+  POST /users/{id}/force-reset       — issue a temporary password
+  PUT  /users/{id}/suspend           — deactivate a user
+  PUT  /users/{id}/reactivate        — reactivate a user
+
+Password policy:
+  - Admin resets a Regional User → temp password generated, must_change_password = True
+  - Admin never sees the new password the user eventually sets (hashed, irreversible)
+  - The temp password IS returned once in the force-reset response so Admin can hand it
+    to the user securely (phone call / in-person) — it is not stored in plaintext
+"""
+import secrets
+import string
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, EmailStr
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import (
+    get_current_admin,
+    get_db,
+    require_admin_or_above,
+    require_super_admin,
+)
+from app.core.audit import write_audit
+from app.core.security import hash_password
+from app.db.models.branch import Region
+from app.db.models.system import (
+    AccessRequest,
+    AccessRequestStatus,
+    AdminUser,
+    UserRole,
+)
+
+router = APIRouter(tags=["users"])
+
+
+# ---------------------------------------------------------------------------
+# Schemas
+# ---------------------------------------------------------------------------
+
+class AccessRequestCreate(BaseModel):
+    full_name: str
+    email: str
+    requested_role: str               # "ADMIN" | "REGIONAL_USER"
+    requested_region_id: int | None = None   # required when role = REGIONAL_USER
+
+
+class AccessRequestOut(BaseModel):
+    request_id: int
+    full_name: str
+    email: str
+    requested_role: str
+    requested_region_id: int | None
+    requested_region_name: str | None
+    status: str
+    created_at: datetime
+    reviewed_at: datetime | None
+    notes: str | None
+
+    model_config = {"from_attributes": True}
+
+
+class ApproveRequest(BaseModel):
+    username: str
+    region_id: int | None = None   # override region (Super Admin can set for Admin too)
+    notes: str | None = None
+
+
+class RejectRequest(BaseModel):
+    notes: str | None = None
+
+
+class UserOut(BaseModel):
+    user_id: int
+    username: str
+    full_name: str | None
+    role: str
+    region_id: int | None
+    region_desc: str | None
+    is_active: bool
+    must_change_password: bool
+    last_login_at: datetime | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ForceResetResponse(BaseModel):
+    temp_password: str
+    message: str
+
+
+class SuspendReactivateBody(BaseModel):
+    notes: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _generate_temp_password(length: int = 12) -> str:
+    """Generate a random temp password: uppercase + lowercase + digits (no ambiguous chars)."""
+    alphabet = (
+        string.ascii_uppercase.replace("O", "").replace("I", "")
+        + string.ascii_lowercase.replace("l", "")
+        + string.digits.replace("0", "")
+    )
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def _can_manage(actor: AdminUser, target_role: UserRole) -> bool:
+    """
+    Permission check: can `actor` manage a user of `target_role`?
+    Super Admin → yes for everyone.
+    Admin → only for REGIONAL_USER.
+    Regional User → no one.
+    """
+    if actor.role == UserRole.SUPER_ADMIN:
+        return True
+    if actor.role == UserRole.ADMIN and target_role == UserRole.REGIONAL_USER:
+        return True
+    return False
+
+
+def _user_to_out(user: AdminUser, db: Session) -> UserOut:
+    region_desc: str | None = None
+    if user.region_id:
+        r = db.scalar(select(Region).where(Region.region_id == user.region_id))
+        region_desc = r.region_desc if r else None
+    return UserOut(
+        user_id=user.user_id,
+        username=user.username,
+        full_name=user.full_name,
+        role=user.role.value,
+        region_id=user.region_id,
+        region_desc=region_desc,
+        is_active=user.is_active,
+        must_change_password=bool(user.must_change_password),
+        last_login_at=user.last_login_at,
+        created_at=user.created_at,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Access Requests — public submission
+# ---------------------------------------------------------------------------
+
+@router.post("/access-requests", status_code=status.HTTP_201_CREATED)
+def submit_access_request(
+    body: AccessRequestCreate,
+    db: Session = Depends(get_db),
+):
+    """
+    Public endpoint — no auth required.
+    Saves a sign-up request for Admin/Super Admin review.
+    """
+    role_str = body.requested_role.upper()
+    if role_str not in ("ADMIN", "REGIONAL_USER"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="requested_role must be ADMIN or REGIONAL_USER.",
+        )
+    if role_str == "REGIONAL_USER" and not body.requested_region_id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A region is required for Regional User requests.",
+        )
+    req = AccessRequest(
+        full_name=body.full_name.strip(),
+        email=body.email.strip(),
+        requested_role=UserRole(role_str),
+        requested_region_id=body.requested_region_id,
+    )
+    db.add(req)
+    db.commit()
+    db.refresh(req)
+    return {"request_id": req.request_id, "detail": "Request submitted for review."}
+
+
+# ---------------------------------------------------------------------------
+# Access Requests — reviewer endpoints
+# ---------------------------------------------------------------------------
+
+@router.get("/access-requests", response_model=list[AccessRequestOut])
+def list_access_requests(
+    status_filter: str | None = None,
+    current_user: AdminUser = Depends(require_admin_or_above),
+    db: Session = Depends(get_db),
+):
+    """
+    Super Admin: sees all requests.
+    Admin: sees only REGIONAL_USER requests (cannot approve Admin requests).
+    """
+    query = select(AccessRequest).order_by(AccessRequest.created_at.desc())
+    if status_filter:
+        try:
+            s = AccessRequestStatus(status_filter.upper())
+            query = query.where(AccessRequest.status == s)
+        except ValueError:
+            pass
+
+    # Admin can only see Regional User requests
+    if current_user.role == UserRole.ADMIN:
+        query = query.where(AccessRequest.requested_role == UserRole.REGIONAL_USER)
+
+    rows = db.scalars(query).all()
+    out = []
+    for r in rows:
+        region_name: str | None = None
+        if r.requested_region_id:
+            reg = db.scalar(select(Region).where(Region.region_id == r.requested_region_id))
+            region_name = reg.region_desc if reg else None
+        out.append(AccessRequestOut(
+            request_id=r.request_id,
+            full_name=r.full_name,
+            email=r.email,
+            requested_role=r.requested_role.value,
+            requested_region_id=r.requested_region_id,
+            requested_region_name=region_name,
+            status=r.status.value,
+            created_at=r.created_at,
+            reviewed_at=r.reviewed_at,
+            notes=r.notes,
+        ))
+    return out
+
+
+@router.post("/access-requests/{request_id}/approve", response_model=dict)
+def approve_access_request(
+    request_id: int,
+    body: ApproveRequest,
+    current_user: AdminUser = Depends(require_admin_or_above),
+    db: Session = Depends(get_db),
+):
+    """
+    Creates a user account from a pending access request.
+    Admin can only approve REGIONAL_USER requests.
+    The new user gets a temp password and must_change_password = True.
+    Returns the temp password once — it is never stored in plaintext.
+    """
+    req: AccessRequest | None = db.scalar(
+        select(AccessRequest).where(AccessRequest.request_id == request_id)
+    )
+    if not req or req.status != AccessRequestStatus.PENDING:
+        raise HTTPException(status_code=404, detail="Pending request not found.")
+
+    # Permission: Admin cannot approve Admin requests
+    if not _can_manage(current_user, req.requested_role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to approve this role.",
+        )
+
+    # Username uniqueness
+    username = body.username.strip()
+    if not username:
+        raise HTTPException(status_code=422, detail="Username is required.")
+    existing = db.scalar(select(AdminUser).where(AdminUser.username == username))
+    if existing:
+        raise HTTPException(status_code=409, detail=f"Username '{username}' is already taken.")
+
+    temp_pw = _generate_temp_password()
+    region_id = body.region_id or req.requested_region_id
+
+    if req.requested_role == UserRole.REGIONAL_USER and not region_id:
+        raise HTTPException(status_code=422, detail="Region is required for Regional User accounts.")
+
+    new_user = AdminUser(
+        username=username,
+        password_hash=hash_password(temp_pw),
+        full_name=req.full_name,
+        role=req.requested_role,
+        region_id=region_id if req.requested_role == UserRole.REGIONAL_USER else None,
+        must_change_password=True,
+        is_active=True,
+    )
+    db.add(new_user)
+    db.flush()  # get user_id
+
+    req.status = AccessRequestStatus.APPROVED
+    req.approved_user_id = new_user.user_id
+    req.reviewed_by = current_user.user_id
+    req.reviewed_at = datetime.now(timezone.utc)
+    req.notes = body.notes
+
+    write_audit(
+        db,
+        actor_id=current_user.user_id,
+        action="USER_CREATED",
+        entity_type="admin_user",
+        entity_id=new_user.user_id,
+        after={
+            "username": new_user.username,
+            "role": new_user.role.value,
+            "region_id": new_user.region_id,
+            "from_request_id": request_id,
+        },
+    )
+    db.commit()
+
+    return {
+        "user_id": new_user.user_id,
+        "username": new_user.username,
+        "temp_password": temp_pw,
+        "detail": "Account created. User must change password on first login.",
+    }
+
+
+@router.post("/access-requests/{request_id}/reject")
+def reject_access_request(
+    request_id: int,
+    body: RejectRequest,
+    current_user: AdminUser = Depends(require_admin_or_above),
+    db: Session = Depends(get_db),
+):
+    req: AccessRequest | None = db.scalar(
+        select(AccessRequest).where(AccessRequest.request_id == request_id)
+    )
+    if not req or req.status != AccessRequestStatus.PENDING:
+        raise HTTPException(status_code=404, detail="Pending request not found.")
+
+    if not _can_manage(current_user, req.requested_role):
+        raise HTTPException(status_code=403, detail="You do not have permission to reject this role.")
+
+    req.status = AccessRequestStatus.REJECTED
+    req.reviewed_by = current_user.user_id
+    req.reviewed_at = datetime.now(timezone.utc)
+    req.notes = body.notes
+    write_audit(
+        db,
+        actor_id=current_user.user_id,
+        action="ACCESS_REQUEST_REJECTED",
+        entity_type="access_request",
+        entity_id=request_id,
+    )
+    db.commit()
+    return {"detail": "Request rejected."}
+
+
+# ---------------------------------------------------------------------------
+# User list + management
+# ---------------------------------------------------------------------------
+
+@router.get("/", response_model=list[UserOut])
+def list_users(
+    current_user: AdminUser = Depends(require_admin_or_above),
+    db: Session = Depends(get_db),
+):
+    """
+    Super Admin: sees all users.
+    Admin: sees only Regional Users.
+    """
+    query = select(AdminUser).order_by(AdminUser.created_at.desc())
+    if current_user.role == UserRole.ADMIN:
+        query = query.where(AdminUser.role == UserRole.REGIONAL_USER)
+
+    users = db.scalars(query).all()
+    return [_user_to_out(u, db) for u in users]
+
+
+@router.post("/{user_id}/force-reset", response_model=ForceResetResponse)
+def force_reset_password(
+    user_id: int,
+    current_user: AdminUser = Depends(require_admin_or_above),
+    db: Session = Depends(get_db),
+):
+    """
+    Issue a temporary password for the target user.
+    Admin can reset Regional Users; Super Admin can reset anyone.
+    The temp password is returned ONCE and never stored in plaintext.
+    """
+    target: AdminUser | None = db.scalar(
+        select(AdminUser).where(AdminUser.user_id == user_id)
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    # Can't reset yourself via this endpoint — use /auth/change-password
+    if target.user_id == current_user.user_id:
+        raise HTTPException(status_code=400, detail="Use /auth/change-password to change your own password.")
+
+    if not _can_manage(current_user, target.role):
+        raise HTTPException(status_code=403, detail="You do not have permission to reset this user's password.")
+
+    temp_pw = _generate_temp_password()
+    target.password_hash = hash_password(temp_pw)
+    target.must_change_password = True
+
+    write_audit(
+        db,
+        actor_id=current_user.user_id,
+        action="USER_PASSWORD_FORCE_RESET",
+        entity_type="admin_user",
+        entity_id=user_id,
+        after={"reset_by": current_user.username},
+    )
+    db.commit()
+
+    return ForceResetResponse(
+        temp_password=temp_pw,
+        message=f"Temporary password issued for {target.username}. They must change it on next login.",
+    )
+
+
+@router.put("/{user_id}/suspend")
+def suspend_user(
+    user_id: int,
+    body: SuspendReactivateBody,
+    current_user: AdminUser = Depends(require_admin_or_above),
+    db: Session = Depends(get_db),
+):
+    target: AdminUser | None = db.scalar(
+        select(AdminUser).where(AdminUser.user_id == user_id)
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if target.user_id == current_user.user_id:
+        raise HTTPException(status_code=400, detail="You cannot suspend your own account.")
+    if not _can_manage(current_user, target.role):
+        raise HTTPException(status_code=403, detail="You do not have permission to suspend this user.")
+
+    target.is_active = False
+    write_audit(
+        db,
+        actor_id=current_user.user_id,
+        action="USER_SUSPENDED",
+        entity_type="admin_user",
+        entity_id=user_id,
+        after={"notes": body.notes},
+    )
+    db.commit()
+    return {"detail": f"User '{target.username}' has been suspended."}
+
+
+@router.put("/{user_id}/reactivate")
+def reactivate_user(
+    user_id: int,
+    body: SuspendReactivateBody,
+    current_user: AdminUser = Depends(require_admin_or_above),
+    db: Session = Depends(get_db),
+):
+    target: AdminUser | None = db.scalar(
+        select(AdminUser).where(AdminUser.user_id == user_id)
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if not _can_manage(current_user, target.role):
+        raise HTTPException(status_code=403, detail="You do not have permission to reactivate this user.")
+
+    target.is_active = True
+    write_audit(
+        db,
+        actor_id=current_user.user_id,
+        action="USER_REACTIVATED",
+        entity_type="admin_user",
+        entity_id=user_id,
+        after={"notes": body.notes},
+    )
+    db.commit()
+    return {"detail": f"User '{target.username}' has been reactivated."}

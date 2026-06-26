@@ -184,8 +184,9 @@ function ActiveToggle({ value, onChange }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function BranchesPage() {
-  const { user }   = useAuth();
+  const { user, isSuperAdmin, isRegionalUser } = useAuth();
   const navigate   = useNavigate();
+  const isRU = isRegionalUser();
   // id is populated when URL is /branches/:id (nested child route) — drives the drawer.
   const { id: drawerIdParam } = useParams();
   const drawerBranchId = drawerIdParam ? parseInt(drawerIdParam, 10) : null;
@@ -204,7 +205,7 @@ export default function BranchesPage() {
   // ── Filters ─────────────────────────────────────────────────────────────────
   const [filters, setFilters] = useState({
     is_active:    '',
-    region_id:    '',
+    region_id:    isRU ? String(user?.region_id ?? '') : '',
     area_id:      '',
     banking_type: '',
     search:       '',
@@ -225,6 +226,11 @@ export default function BranchesPage() {
       : areas,
     [areas, filters.region_id],
   );
+
+  const lockedRegionDesc = useMemo(() => {
+    if (!isRU) return null;
+    return areas.find(a => a.region_id === Number(filters.region_id))?.region_desc ?? null;
+  }, [isRU, areas, filters.region_id]);
 
   const hasActiveFilters = !!(
     filters.is_active || filters.region_id || filters.area_id ||
@@ -364,22 +370,24 @@ export default function BranchesPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Action buttons */}
-              <button
-                onClick={() => setShowUploadModal(true)}
-                className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
-              >
-                <i className="fa fa-upload text-[10px]"/>
-                Upload Excel
-              </button>
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] text-[11px] font-bold text-white flex-shrink-0 hover:opacity-90 transition-opacity"
-                style={{ background: GRADIENT, boxShadow: '0 3px 10px rgba(102,126,234,.3)' }}
-              >
-                <i className="fa fa-plus text-[10px]"/>
-                Add Branch
-              </button>
+              {/* Action buttons — Super Admin only */}
+              {isSuperAdmin() && (<>
+                <button
+                  onClick={() => setShowUploadModal(true)}
+                  className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+                >
+                  <i className="fa fa-upload text-[10px]"/>
+                  Upload Excel
+                </button>
+                <button
+                  onClick={() => setShowAddModal(true)}
+                  className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] text-[11px] font-bold text-white flex-shrink-0 hover:opacity-90 transition-opacity"
+                  style={{ background: GRADIENT, boxShadow: '0 3px 10px rgba(102,126,234,.3)' }}
+                >
+                  <i className="fa fa-plus text-[10px]"/>
+                  Add Branch
+                </button>
+              </>)}
 
               <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
@@ -403,13 +411,20 @@ export default function BranchesPage() {
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <FilterSelect
-              value={filters.region_id}
-              onChange={handleRegionChange}
-              placeholder="All Regions"
-              options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
-              style={{ width: 130 }}
-            />
+            {isRU ? (
+              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
+                <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
+                <span>{lockedRegionDesc ?? `Region ${filters.region_id}`}</span>
+              </div>
+            ) : (
+              <FilterSelect
+                value={filters.region_id}
+                onChange={handleRegionChange}
+                placeholder="All Regions"
+                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
+                style={{ width: 130 }}
+              />
+            )}
             <FilterSelect
               value={filters.area_id}
               onChange={e => setFilter('area_id', e.target.value)}

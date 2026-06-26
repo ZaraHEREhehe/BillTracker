@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db
+from app.api.deps import get_current_admin, get_db, get_region_scope, require_super_admin
 from app.core.audit import write_audit
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
 from app.db.models.branch import Area, BankingType, Branch, Region
@@ -277,6 +277,7 @@ def list_branches(
     search:       str | None         = Query(default=None, description="Case-insensitive search on branch_name or branch_code"),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[BranchSummary]:
     """
     Return all branches with area, region, account count, and overdue bill count.
@@ -340,10 +341,12 @@ def list_branches(
         .order_by(Region.region_desc, Area.area_name, Branch.branch_code)
     )
 
+    effective_region_id = _region_scope if _region_scope is not None else region_id
+
     if is_active is not None:
         query = query.where(Branch.is_active == is_active)
-    if region_id is not None:
-        query = query.where(Region.region_id == region_id)
+    if effective_region_id is not None:
+        query = query.where(Region.region_id == effective_region_id)
     if area_id is not None:
         query = query.where(Area.area_id == area_id)
     if banking_type is not None:

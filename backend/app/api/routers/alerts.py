@@ -17,10 +17,10 @@ from pydantic import BaseModel
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db
+from app.api.deps import get_current_admin, get_db, get_region_scope
 from app.core.audit import write_audit
 from app.db.models.alert import Alert, AlertSeverity, AlertStatus, AlertType
-from app.db.models.branch import Branch
+from app.db.models.branch import Area, Branch, Region
 from app.db.models.system import AdminUser
 from app.db.models.utility import UtilityAccount
 
@@ -121,16 +121,24 @@ def _fetch_enriched(db: Session, alert: Alert) -> AlertOut:
 def get_unread_count(
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> UnreadCountOut:
     """
     Count of OPEN alerts — used for the Dashboard bell-icon badge.
 
     "Unread" = status OPEN (not yet acknowledged by any user).
     ACKNOWLEDGED alerts have been seen; they do not count toward the badge.
+    Regional Users only see alerts for their own region.
     """
-    count = db.scalar(
-        select(func.count(Alert.alert_id)).where(Alert.status == AlertStatus.OPEN)
-    ) or 0
+    stmt = select(func.count(Alert.alert_id)).where(Alert.status == AlertStatus.OPEN)
+    if _region_scope is not None:
+        stmt = (
+            stmt
+            .outerjoin(Branch, Alert.branch_id == Branch.branch_id)
+            .outerjoin(Area,   Branch.area_id  == Area.area_id)
+            .where(Area.region_id == _region_scope)
+        )
+    count = db.scalar(stmt) or 0
     return UnreadCountOut(count=count)
 
 
@@ -146,6 +154,7 @@ def list_alerts(
     offset:       int                 = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> AlertsPage:
     """
     Paginated, filterable alert list.
@@ -153,15 +162,26 @@ def list_alerts(
     Default sort: severity (CRITICAL first), then newest first.
     Filters combine with AND logic.
     """
+    needs_region_join = _region_scope is not None
+
     def _apply_joins(q):
-        return (
+        q = (
             q
             .outerjoin(Branch,         Alert.branch_id   == Branch.branch_id)
             .outerjoin(UtilityAccount, Alert.account_id  == UtilityAccount.account_id)
             .outerjoin(AdminUser,      Alert.resolved_by == AdminUser.user_id)
         )
+        if needs_region_join:
+            q = (
+                q
+                .outerjoin(Area,   Branch.area_id   == Area.area_id)
+                .outerjoin(Region, Area.region_id   == Region.region_id)
+            )
+        return q
 
     where = []
+    if _region_scope is not None:
+        where.append(Region.region_id == _region_scope)
     if alert_type   is not None: where.append(Alert.alert_type == alert_type)
     if severity      is not None: where.append(Alert.severity   == severity)
     if alert_status  is not None: where.append(Alert.status     == alert_status)

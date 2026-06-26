@@ -19,8 +19,9 @@ export default function DashboardPage() {
   const { user }  = useAuth();
   const navigate  = useNavigate();
 
-  // ── Area filter ──────────────────────────────────────────────────────────
-  const [selectedAreaId, setSelectedAreaId] = useState(null);
+  // ── Area / region filter ─────────────────────────────────────────────────
+  const [selectedAreaId,   setSelectedAreaId]   = useState(null);
+  const [selectedRegionId, setSelectedRegionId] = useState(null);
 
   // ── Data ─────────────────────────────────────────────────────────────────
   const [summary,      setSummary]      = useState(null);
@@ -55,6 +56,14 @@ export default function DashboardPage() {
     ? user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
     : (user?.username?.slice(0, 2).toUpperCase() ?? 'AK');
 
+  // ── Build Bills URL carrying current region/area filter context ─────────
+  function billsUrl(status) {
+    const p = new URLSearchParams({ status });
+    if (selectedRegionId) p.set('region_id', String(selectedRegionId));
+    if (selectedAreaId)   p.set('area_id',   String(selectedAreaId));
+    return `/bills?${p.toString()}`;
+  }
+
   // ── Metric percentages ───────────────────────────────────────────────────
   const totalBills   = summary?.total_bills   ?? 0;
   const overdueCount = summary?.overdue_count ?? 0;
@@ -88,7 +97,11 @@ export default function DashboardPage() {
 
             <div className="flex items-center gap-2 flex-wrap">
               {/* Cascading area filters */}
-              <AreaFilters selectedAreaId={selectedAreaId} onSelect={setSelectedAreaId}/>
+              <AreaFilters
+                selectedAreaId={selectedAreaId}
+                onSelect={setSelectedAreaId}
+                onRegionChange={setSelectedRegionId}
+              />
 
               {/* Branch search typeahead — navigates to /branches/:id */}
               <BranchSearchTypeahead/>
@@ -121,7 +134,7 @@ export default function DashboardPage() {
                 amount={loading ? '—' : fmtRs(summary?.overdue_amount ?? 0)}
                 pct={overduePct}
                 loading={loading}
-                onClick={() => navigate('/bills?status=OVERDUE')}
+                onClick={() => navigate(billsUrl('OVERDUE'))}
                 style={{ flex: 'none', height: 165 }}
               />
               <MetricCard
@@ -131,7 +144,7 @@ export default function DashboardPage() {
                 amount={loading ? '—' : fmtRs(summary?.unpaid_amount ?? 0)}
                 pct={unpaidPct}
                 loading={loading}
-                onClick={() => navigate('/bills?status=UNPAID')}
+                onClick={() => navigate(billsUrl('UNPAID'))}
                 style={{ flex: 'none', height: 240 }}
               />
             </div>

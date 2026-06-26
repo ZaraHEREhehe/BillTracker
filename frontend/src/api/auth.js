@@ -46,3 +46,31 @@ export async function logout() {
     method: 'POST',
   }).catch(() => {});
 }
+
+/**
+ * Fetch the current user's full profile (role, region_id, must_change_password, etc.)
+ * GET /auth/me — called immediately after login to populate AuthContext.
+ */
+export async function getMe(token) {
+  const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error('Failed to load user profile');
+  return res.json();
+}
+
+/**
+ * Change the calling user's own password.
+ * POST /auth/change-password
+ */
+export async function changePassword(currentPassword, newPassword) {
+  const token = localStorage.getItem('auth_token');
+  const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/change-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail ?? `Failed (${res.status})`);
+  return data;
+}

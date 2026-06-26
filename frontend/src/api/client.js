@@ -36,8 +36,11 @@ export async function request(path, opts = {}) {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
     window.location.href = '/login';
-    // Stall so the caller never tries to process a response during the redirect.
-    return new Promise(() => {});
+    // Short delay lets the navigation start before the error surfaces.
+    // Throwing (rather than a never-settling promise) ensures finally blocks
+    // in callers always run and loading spinners never hang indefinitely.
+    await new Promise(r => setTimeout(r, 300));
+    throw new Error('Session expired. Redirecting to login…');
   }
 
   return response;
