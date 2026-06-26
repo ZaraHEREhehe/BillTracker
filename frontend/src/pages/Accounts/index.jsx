@@ -17,6 +17,8 @@ import AlertsPanel from '../../components/AlertsPanel';
 import AccountEditModal from '../Branches/components/AccountEditModal';
 import ScrapeHealthPill from './components/ScrapeHealthPill';
 import BranchSelector from './components/BranchSelector';
+import AddAccountModal from './components/AddAccountModal';
+import AccountsBulkUploadModal from './components/BulkUploadModal';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
@@ -189,7 +191,9 @@ export default function AccountsPage() {
   const searchTimer = useRef(null);
 
   // ── Edit modal ─────────────────────────────────────────────────────────────
-  const [editing, setEditing] = useState(null);  // AccountSummary | null
+  const [editing,         setEditing]         = useState(null);   // AccountSummary | null
+  const [showAddModal,    setShowAddModal]     = useState(false);
+  const [showBulkUpload,  setShowBulkUpload]   = useState(false);
 
   const hasActiveFilters = !!(
     filters.branch_id || filters.provider_id || filters.is_active ||
@@ -291,6 +295,11 @@ export default function AccountsPage() {
     setEditing(null);
   }
 
+  function handleAddSuccess() {
+    setShowAddModal(false);
+    fetchAccounts(filters);
+  }
+
   return (
     <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
         <Sidebar/>
@@ -329,8 +338,30 @@ export default function AccountsPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
+              {/* Bulk Upload */}
+              <button
+                onClick={() => setShowBulkUpload(true)}
+                className="flex items-center gap-[6px] h-[36px] px-[12px] rounded-[12px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+              >
+                <i className="fa fa-upload text-[10px]"/>
+                Bulk Upload
+              </button>
+
+              {/* Add Account */}
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center gap-[6px] h-[36px] px-[14px] rounded-[12px] text-[11px] font-bold text-white transition-opacity hover:opacity-90 flex-shrink-0"
+                style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
+              >
+                <i className="fa fa-plus text-[10px]"/>
+                Add Account
+              </button>
+
+              <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
               <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
               <AlertsPanel/>
+
               <div
                 className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0"
                 style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
@@ -638,6 +669,20 @@ export default function AccountsPage() {
           account={editing}
           onClose={() => setEditing(null)}
           onSuccess={handleEditSuccess}
+        />
+      )}
+
+      {showAddModal && (
+        <AddAccountModal
+          onClose={() => setShowAddModal(false)}
+          onSuccess={handleAddSuccess}
+        />
+      )}
+
+      {showBulkUpload && (
+        <AccountsBulkUploadModal
+          onClose={() => setShowBulkUpload(false)}
+          onImportDone={() => fetchAccounts(filters)}
         />
       )}
     </div>

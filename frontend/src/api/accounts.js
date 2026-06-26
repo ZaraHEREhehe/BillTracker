@@ -1,6 +1,85 @@
 import { request } from './client';
 
 /**
+ * Create a new utility account.
+ * POST /accounts/ → AccountDetail (201)
+ * Throws with .status 409 on duplicate (provider_id, consumer_no).
+ */
+export async function addAccount(body) {
+  const res = await request('/accounts/', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  if (res.status === 409) {
+    const data = await res.json().catch(() => ({}));
+    const err = new Error(data.detail ?? 'An account with this Consumer No. already exists for the selected provider.');
+    err.status = 409;
+    throw err;
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail ?? `Failed to create account (${res.status})`);
+  }
+  return res.json();
+}
+
+/**
+ * Upload an Excel file for bulk-import preview analysis (accounts).
+ * POST /accounts/bulk-upload/preview  (multipart/form-data)
+ * Returns AcctBulkPreviewResponse — classifies each row, writes nothing to DB.
+ */
+export async function previewBulkUploadAccounts(file) {
+  const token = localStorage.getItem('auth_token');
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const res = await fetch(`${BASE_URL}/accounts/bulk-upload/preview`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  });
+
+  if (res.status === 401) {
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    window.location.href = '/login';
+    return new Promise(() => {});
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail ?? `Preview failed (${res.status})`);
+  }
+  return res.json();
+}
+
+/**
+ * Commit confirmed bulk-import account rows to the database.
+ * POST /accounts/bulk-upload/commit { rows: AcctBulkCommitRow[] }
+ * Returns AcctBulkCommitReport { created_count, updated_count, errors }.
+ */
+export async function commitBulkUploadAccounts(rows) {
+  const token = localStorage.getItem('auth_token');
+  const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+  const res = await fetch(`${BASE_URL}/accounts/bulk-upload/commit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ rows }),
+  });
+
+  if (res.status === 401) {
+    throw new Error('Your session has expired. Please refresh the page, log in again, and re-upload the file to complete the import.');
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail ?? `Import failed (${res.status})`);
+  }
+  return res.json();
+}
+
+/**
  * Fetch paginated utility accounts with all filters.
  * GET /accounts/?branch_id=X&provider_id=X&scrape_health=X&...
  * Returns { items: AccountSummary[], total: number }
