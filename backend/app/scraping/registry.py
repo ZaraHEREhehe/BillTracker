@@ -7,6 +7,7 @@ pre-configured scraper at runtime — no branching in the worker code.
 from app.scraping.base_scraper import BaseScraper
 from app.scraping.providers.pitc import PitcScraper
 from app.scraping.providers.ke import KeScraper
+from app.scraping.providers.ptcl import PtclScraper
 
 # Keys are the NTN values stored in the utility_provider table.
 # PitcScraper accepts its portal URL at construction time; all PITC DISCOs
@@ -24,7 +25,9 @@ REGISTRY: dict[str, BaseScraper] = {
     "3044052-1": PitcScraper("https://bill.pitc.com.pk/qescobill"),   # QESCO
     "3041094-7": PitcScraper("https://bill.pitc.com.pk/lescobill"),   # LESCO
 
-    "1543137-1": KeScraper(),  # K-Electric
+    "1543137-1": KeScraper(),   # K-Electric
+
+    "0801599-6": PtclScraper(),  # PTCL
 }
 
 

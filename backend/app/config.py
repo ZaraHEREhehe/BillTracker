@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # --- Auth ---
     JWT_SECRET: str = "change_this_to_a_long_random_string"
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_MINUTES: int = 30
+    ACCESS_TOKEN_MINUTES: int = 480
     REFRESH_TOKEN_DAYS: int = 7
 
     # --- CORS ---

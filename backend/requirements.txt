@@ -17,10 +17,16 @@ redis==5.0.8
 # --- Scraping & OCR (used in later phases) ---
 playwright==1.47.0
 pdfplumber==0.11.10  # PDF text extraction for KE bill units_consumed
+pytesseract==0.3.13  # OCR for PTCL image CAPTCHA (also needs Tesseract binary on system)
+Pillow==10.4.0       # image preprocessing before OCR
 
 # --- Auth ---
 passlib[argon2]==1.7.4
 python-jose[cryptography]==3.3.0
+
+# --- Excel / file upload ---
+openpyxl==3.1.5
+python-multipart==0.0.12
 
 # --- Logging ---
 structlog==24.4.0

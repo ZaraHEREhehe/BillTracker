@@ -7,7 +7,10 @@ it by fingerprint, and writes the bill + initial status into the database.
 create_monthly_jobs and retry_pending_jobs are Beat-driven stubs — not yet implemented.
 """
 import hashlib
+import logging
 from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 
 from sqlalchemy import select
 
@@ -182,6 +185,15 @@ def scrape_account(self, scrape_job_id: int):
             }
 
         # ---- 6. Insert the new Bill (immutable — INSERT only, never UPDATE) ----
+        # Pop PTCL-specific metadata before constructing the Bill row.
+        # portal_status drives the initial BillStatusHistory entry below.
+        # _lookup_note records which phone number succeeded (when fallback was needed).
+        portal_status = result.pop("portal_status", None)
+        lookup_note   = result.pop("_lookup_note", None)
+        if lookup_note:
+            logger.info("Scrape account %s: %s", scrape_job_id, lookup_note)
+            attempt.error_message = lookup_note[:500]
+
         bill = Bill(
             account_id=acct.account_id,
             billing_month=result["billing_month"],
@@ -203,12 +215,16 @@ def scrape_account(self, scrape_job_id: int):
         db.add(bill)
         db.flush()  # populate bill.bill_id so we can reference it below
 
-        # Every new bill starts as UNPAID.  The system never sets PAID automatically.
+        # Use the portal-reported status when available (e.g. PTCL shows "Paid" for
+        # already-settled bills).  All other providers always start as UNPAID.
+        initial_status = (
+            BillStatus.PAID if portal_status == "PAID" else BillStatus.UNPAID
+        )
         db.add(BillStatusHistory(
             bill_id=bill.bill_id,
-            status=BillStatus.UNPAID,
+            status=initial_status,
             is_manual=False,
-            changed_by=None,   # system action — no specific admin
+            changed_by=None,   # system action — not triggered by an admin
         ))
 
         # ---- 7. Finalise and commit ----

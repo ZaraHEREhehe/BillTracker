@@ -6,7 +6,10 @@ import { getAreas } from '../../api/areas';
 import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
+import Toast from '../../components/Toast';
 import BranchDetailDrawer from './components/BranchDetailDrawer';
+import AddBranchModal from './components/AddBranchModal';
+import BulkUploadModal from './components/BulkUploadModal';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
@@ -188,10 +191,15 @@ export default function BranchesPage() {
   const drawerBranchId = drawerIdParam ? parseInt(drawerIdParam, 10) : null;
 
   // ── Data ────────────────────────────────────────────────────────────────────
-  const [branches, setBranches] = useState([]);
-  const [areas,    setAreas]    = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [error,    setError]    = useState(null);
+  const [branches,       setBranches]       = useState([]);
+  const [areas,          setAreas]          = useState([]);
+  const [loading,        setLoading]        = useState(true);
+  const [error,          setError]          = useState(null);
+
+  // ── Modals ───────────────────────────────────────────────────────────────────
+  const [showAddModal,    setShowAddModal]    = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [toast,           setToast]           = useState(null);
 
   // ── Filters ─────────────────────────────────────────────────────────────────
   const [filters, setFilters] = useState({
@@ -304,6 +312,19 @@ export default function BranchesPage() {
     ));
   }
 
+  // ── Add Branch modal handlers ─────────────────────────────────────────────────
+  function handleAddBranchSuccess(newBranch) {
+    setShowAddModal(false);
+    setToast(`Branch '${newBranch.branch_name}' created successfully`);
+    fetchBranches(filters);   // refresh list
+  }
+
+  // ── Bulk Upload modal handlers ────────────────────────────────────────────────
+  function handleImportDone() {
+    setToast('Bulk import complete — branch list updated');
+    fetchBranches(filters);   // refresh list
+  }
+
   return (
     <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
         <Sidebar/>
@@ -343,6 +364,25 @@ export default function BranchesPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
+              {/* Action buttons */}
+              <button
+                onClick={() => setShowUploadModal(true)}
+                className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+              >
+                <i className="fa fa-upload text-[10px]"/>
+                Upload Excel
+              </button>
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] text-[11px] font-bold text-white flex-shrink-0 hover:opacity-90 transition-opacity"
+                style={{ background: GRADIENT, boxShadow: '0 3px 10px rgba(102,126,234,.3)' }}
+              >
+                <i className="fa fa-plus text-[10px]"/>
+                Add Branch
+              </button>
+
+              <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
               <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
               <AlertsPanel/>
               <div
@@ -491,6 +531,25 @@ export default function BranchesPage() {
           onBranchUpdate={handleDrawerBranchUpdate}
         />
       )}
+
+      {/* Add Branch modal */}
+      {showAddModal && (
+        <AddBranchModal
+          onClose={() => setShowAddModal(false)}
+          onSuccess={handleAddBranchSuccess}
+        />
+      )}
+
+      {/* Bulk Upload modal */}
+      {showUploadModal && (
+        <BulkUploadModal
+          onClose={() => setShowUploadModal(false)}
+          onImportDone={handleImportDone}
+        />
+      )}
+
+      {/* Success toast */}
+      {toast && <Toast message={toast} onDone={() => setToast(null)}/>}
     </div>
   );
 }
