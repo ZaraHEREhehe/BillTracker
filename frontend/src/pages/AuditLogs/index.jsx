@@ -235,8 +235,18 @@ function AuditEntryRow({ entry, isLast }) {
         )}
       </div>
 
-      {/* Expanded diff panel */}
-      {expanded && hasDiff && <DiffView entry={entry}/>}
+      {/* Expanded diff panel — animate in */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateRows: expanded ? '1fr' : '0fr',
+          transition: 'grid-template-rows 200ms ease',
+        }}
+      >
+        <div style={{ overflow: 'hidden' }}>
+          {hasDiff && <DiffView entry={entry}/>}
+        </div>
+      </div>
     </div>
   );
 }
