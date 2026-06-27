@@ -130,7 +130,11 @@ def get_unread_count(
     ACKNOWLEDGED alerts have been seen; they do not count toward the badge.
     Regional Users only see alerts for their own region.
     """
-    stmt = select(func.count(Alert.alert_id)).where(Alert.status == AlertStatus.OPEN)
+    stmt = (
+        select(func.count(Alert.alert_id))
+        .where(Alert.status == AlertStatus.OPEN)
+        .where(Alert.alert_type != AlertType.SCRAPE_FAILURE)
+    )
     if _region_scope is not None:
         stmt = (
             stmt
@@ -179,7 +183,7 @@ def list_alerts(
             )
         return q
 
-    where = []
+    where = [Alert.alert_type != AlertType.SCRAPE_FAILURE]
     if _region_scope is not None:
         where.append(Region.region_id == _region_scope)
     if alert_type   is not None: where.append(Alert.alert_type == alert_type)

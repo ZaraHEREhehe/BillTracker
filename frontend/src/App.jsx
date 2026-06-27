@@ -9,6 +9,7 @@ import AlertsPage        from './pages/Alerts';
 import AuditLogsPage     from './pages/AuditLogs';
 import ChangePasswordPage from './pages/ChangePassword';
 import UsersPage         from './pages/Users';
+import ScrapingPage      from './pages/Scraping';
 
 export default function App() {
   return (
@@ -37,6 +38,16 @@ export default function App() {
 
       <Route path="/accounts" element={<ProtectedRoute><AccountsPage /></ProtectedRoute>} />
       <Route path="/alerts"   element={<ProtectedRoute><AlertsPage /></ProtectedRoute>} />
+
+      {/* Scraping Monitor — Super Admin + Admin only */}
+      <Route
+        path="/scraping"
+        element={
+          <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN']}>
+            <ScrapingPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Audit Logs — Super Admin only */}
       <Route

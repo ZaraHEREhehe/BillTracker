@@ -20,7 +20,6 @@ import { useAuth } from '../../context/AuthContext';
 const TYPE_LABELS = {
   OVERDUE_BILL:    'Overdue Bill',
   MISSING_BILL:    'Missing Bill',
-  SCRAPE_FAILURE:  'Scrape Failure',
   ABNORMAL_SPIKE:  'Bill Spike',
   UNUSUAL_ARREARS: 'Unusual Arrears',
   SYSTEM_ERROR:    'System Error',
