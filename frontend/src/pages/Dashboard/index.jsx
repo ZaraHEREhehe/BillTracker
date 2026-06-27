@@ -13,6 +13,7 @@ import UpcomingDues          from './components/UpcomingDues';
 import BranchSearchTypeahead from './components/BranchSearchTypeahead';
 import NotesPanel            from '../../components/NotesPanel';
 import AlertsPanel           from '../../components/AlertsPanel';
+import UserAvatarMenu        from '../../components/UserAvatarMenu';
 import { fmtRs, fmtUnits }  from './utils';
 
 export default function DashboardPage() {
@@ -112,13 +113,7 @@ export default function DashboardPage() {
               {/* Alerts dropdown (dummy data until GET /alerts is built) */}
               <AlertsPanel/>
 
-              {/* Avatar */}
-              <div
-                className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0"
-                style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
-              >
-                {initials}
-              </div>
+              <UserAvatarMenu initials={initials}/>
             </div>
           </div>
 

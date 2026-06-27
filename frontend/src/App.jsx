@@ -10,6 +10,7 @@ import AuditLogsPage     from './pages/AuditLogs';
 import ChangePasswordPage from './pages/ChangePassword';
 import UsersPage         from './pages/Users';
 import ScrapingPage      from './pages/Scraping';
+import ReportsPage       from './pages/Reports';
 
 export default function App() {
   return (
@@ -48,6 +49,9 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+
+      {/* Reports — all roles */}
+      <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
 
       {/* Audit Logs — Super Admin only */}
       <Route

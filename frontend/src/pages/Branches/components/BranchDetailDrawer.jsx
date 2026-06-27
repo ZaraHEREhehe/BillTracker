@@ -323,13 +323,23 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
           <>
             {/* ── Gradient header ── */}
             <div className="flex-shrink-0 px-5 pt-5 pb-5 relative" style={{ background: GRADIENT }}>
-              <button
-                onClick={close}
-                className="absolute top-4 right-4 w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
-                aria-label="Close"
-              >
-                <i className="fa fa-times text-[12px]"/>
-              </button>
+              <div className="absolute top-4 right-4 flex items-center gap-[6px]">
+                <button
+                  onClick={() => { navigate(`/audit-logs?entity_type=branch&entity_id=${branch.branch_id}`); }}
+                  className="w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
+                  aria-label="View change history"
+                  title="View change history in Audit Logs"
+                >
+                  <i className="fa fa-history text-[11px]"/>
+                </button>
+                <button
+                  onClick={close}
+                  className="w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
+                  aria-label="Close"
+                >
+                  <i className="fa fa-times text-[12px]"/>
+                </button>
+              </div>
 
               <div className="text-[11px] font-semibold text-white/55 mb-[3px] tracking-[0.3px]">
                 {branch.branch_code} · {branch.banking_type === 'CONVENTIONAL' ? 'Conventional' : 'Islamic'}
@@ -367,7 +377,6 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
                 <SectionLabel
                   title="Branch Details"
                   onEdit={() => setEditingBranch(true)}
-                  onHistory={() => navigate(`/audit-logs?entity_type=branch&entity_id=${branch.branch_id}`)}
                 />
                 <div className="divide-y divide-[rgba(0,0,0,.04)]">
                   {branch.address && <InfoRow label="Address" value={branch.address}/>}

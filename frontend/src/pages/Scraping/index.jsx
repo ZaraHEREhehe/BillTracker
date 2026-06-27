@@ -14,6 +14,7 @@ import { getProviders } from '../../api/providers';
 import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
+import UserAvatarMenu from '../../components/UserAvatarMenu';
 import { useAuth } from '../../context/AuthContext';
 
 // ---------------------------------------------------------------------------
@@ -399,12 +400,7 @@ export default function ScrapingPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
             <AlertsPanel/>
-            <div
-              className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0"
-              style={{ background: GRADIENT, boxShadow: GRADIENT_SHADOW }}
-            >
-              {initials}
-            </div>
+            <UserAvatarMenu initials={initials}/>
           </div>
         </div>
 

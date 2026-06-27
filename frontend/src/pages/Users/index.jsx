@@ -20,6 +20,7 @@ import {
   suspendUser,
   reactivateUser,
 } from '../../api/users';
+import UserAvatarMenu from '../../components/UserAvatarMenu';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
@@ -320,10 +321,7 @@ export default function UsersPage() {
             <div className="text-[21px] font-extrabold text-brand-text tracking-[-0.4px] mt-[2px]">User Management</div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0"
-              style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}>
-              {initials}
-            </div>
+            <UserAvatarMenu initials={initials}/>
           </div>
         </div>
 

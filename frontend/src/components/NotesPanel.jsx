@@ -1,39 +1,20 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { getNotes, createNote, deleteNote as apiDeleteNote } from '../api/notes';
 
-// ---------------------------------------------------------------------------
-// localStorage-backed personal notes.
-//
-// TO MIGRATE TO A REAL API — replace these three operations only:
-//   loadNotes(userId)         → GET  /notes          (returns Note[])
-//   persistNotes(userId, arr) → (kept in sync after each mutation below)
-//   addNote / deleteNote      → POST /notes  /  DELETE /notes/:id
-//
-// The component's external interface (props) and internal state shape remain
-// unchanged, so swapping the store is a drop-in change, not a rewrite.
-// ---------------------------------------------------------------------------
+// Shape: { id: number, text: string, createdAt: ISO string }
 
-// Shape: { id: string, text: string, createdAt: ISO string }
+export default function NotesPanel({ userId: _userId }) {
+  const [open,    setOpen]    = useState(false);
+  const [notes,   setNotes]   = useState([]);
+  const [draft,   setDraft]   = useState('');
+  const [saving,  setSaving]  = useState(false);
+  const panelRef  = useRef(null);
+  const inputRef  = useRef(null);
 
-const storageKey = (userId) => `billtracker_notes_${userId}`;
-
-function loadNotes(userId) {
-  try { return JSON.parse(localStorage.getItem(storageKey(userId))) ?? []; }
-  catch { return []; }
-}
-
-function persistNotes(userId, notes) {
-  localStorage.setItem(storageKey(userId), JSON.stringify(notes));
-}
-
-export default function NotesPanel({ userId }) {
-  const [open,  setOpen]  = useState(false);
-  const [notes, setNotes] = useState(() => loadNotes(userId));
-  const [draft, setDraft] = useState('');
-  const panelRef = useRef(null);
-  const inputRef = useRef(null);
-
-  // Keep localStorage in sync whenever notes change
-  useEffect(() => { persistNotes(userId, notes); }, [notes, userId]);
+  // Load notes from API on mount
+  useEffect(() => {
+    getNotes().then(setNotes).catch(() => {});
+  }, []);
 
   // Close panel on click outside
   useEffect(() => {
@@ -48,15 +29,27 @@ export default function NotesPanel({ userId }) {
     if (open) setTimeout(() => inputRef.current?.focus(), 60);
   }, [open]);
 
-  const addNote = useCallback(() => {
+  const addNote = useCallback(async () => {
     const text = draft.trim();
-    if (!text) return;
-    setNotes(prev => [{ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() }, ...prev]);
-    setDraft('');
-  }, [draft]);
+    if (!text || saving) return;
+    setSaving(true);
+    try {
+      const note = await createNote(text);
+      setNotes(prev => [note, ...prev]);
+      setDraft('');
+    } catch { /* silently ignore — user can retry */ }
+    finally { setSaving(false); }
+  }, [draft, saving]);
 
-  const deleteNote = useCallback((id) => {
+  const handleDelete = useCallback(async (id) => {
+    // Optimistic removal
     setNotes(prev => prev.filter(n => n.id !== id));
+    try {
+      await apiDeleteNote(id);
+    } catch {
+      // Revert if delete failed
+      getNotes().then(setNotes).catch(() => {});
+    }
   }, []);
 
   const handleKeyDown = (e) => {
@@ -122,7 +115,7 @@ export default function NotesPanel({ userId }) {
                   {note.text}
                 </span>
                 <button
-                  onClick={() => deleteNote(note.id)}
+                  onClick={() => handleDelete(note.id)}
                   title="Delete"
                   className="flex-shrink-0 text-[11px] text-brand-textFaint hover:text-brand-bad opacity-0 group-hover:opacity-100 transition-opacity mt-[1px]"
                 >
@@ -145,12 +138,15 @@ export default function NotesPanel({ userId }) {
             />
             <button
               onClick={addNote}
-              disabled={!draft.trim()}
+              disabled={!draft.trim() || saving}
               title="Add note"
               className="flex-shrink-0 self-end w-[32px] h-[32px] rounded-[9px] flex items-center justify-center text-[12px] text-white disabled:opacity-40 transition-opacity"
               style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)' }}
             >
-              <i className="fa fa-plus"/>
+              {saving
+                ? <i className="fa fa-circle-notch fa-spin text-[10px]"/>
+                : <i className="fa fa-plus"/>
+              }
             </button>
           </div>
         </div>

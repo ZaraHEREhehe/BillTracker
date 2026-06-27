@@ -32,3 +32,6 @@ from app.db.models.alert import Alert  # noqa: F401
 
 # 7. Audit (refs AdminUser)
 from app.db.models.audit import AuditLog  # noqa: F401
+
+# 8. Notes (refs AdminUser)
+from app.db.models.note import AdminNote  # noqa: F401

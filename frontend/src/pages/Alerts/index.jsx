@@ -11,6 +11,7 @@ import { getAlerts, acknowledgeAlert, resolveAlert } from '../../api/alerts';
 import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
+import UserAvatarMenu from '../../components/UserAvatarMenu';
 import { useAuth } from '../../context/AuthContext';
 
 // ---------------------------------------------------------------------------
@@ -368,12 +369,7 @@ export default function AlertsPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
             <AlertsPanel/>
-            <div
-              className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0"
-              style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
-            >
-              {initials}
-            </div>
+            <UserAvatarMenu initials={initials}/>
           </div>
         </div>
 

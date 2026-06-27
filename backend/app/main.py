@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 import app.db.base  # noqa: F401 — registers all ORM models before any query
-from app.api.routers import accounts, alerts, areas, audit_logs, auth, bills, branches, dashboard, geography, health, providers, scraping, users
+from app.api.routers import accounts, admin, alerts, areas, audit_logs, auth, bills, branches, dashboard, geography, health, notes, providers, reports, scraping, users
 
 
 def create_app() -> FastAPI:
@@ -41,6 +41,9 @@ def create_app() -> FastAPI:
     app.include_router(alerts.router,      prefix="/alerts")
     app.include_router(audit_logs.router,  prefix="/audit-logs")
     app.include_router(users.router,       prefix="/users")
+    app.include_router(notes.router,       prefix="/notes")
+    app.include_router(reports.router,     prefix="/reports")
+    app.include_router(admin.router,       prefix="/admin")
 
     return app
 

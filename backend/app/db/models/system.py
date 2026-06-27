@@ -24,7 +24,7 @@ class AccessRequestStatus(str, enum.Enum):
 
 
 class ReportFormat(str, enum.Enum):
-    PDF = "PDF"
+    CSV = "CSV"
     XLSX = "XLSX"
 
 

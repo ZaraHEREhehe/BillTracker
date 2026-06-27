@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { icon: 'fa-code-branch',         title: 'Branches',   path: '/branches'  },
   { icon: 'fa-plug',                title: 'Accounts',   path: '/accounts'  },
   { icon: 'fa-spider',              title: 'Scraping',   path: '/scraping', roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { icon: 'fa-chart-bar',            title: 'Reports',    path: '/reports'   },
   { icon: 'fa-bell',                title: 'Alerts',     path: '/alerts'    },
   { icon: 'fa-users',               title: 'Users',      path: '/users',    roles: ['SUPER_ADMIN', 'ADMIN'] },
   { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs', roles: ['SUPER_ADMIN'] },

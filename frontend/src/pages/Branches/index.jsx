@@ -6,6 +6,7 @@ import { getAreas } from '../../api/areas';
 import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
+import UserAvatarMenu from '../../components/UserAvatarMenu';
 import Toast from '../../components/Toast';
 import BranchDetailDrawer from './components/BranchDetailDrawer';
 import AddBranchModal from './components/AddBranchModal';
@@ -393,12 +394,7 @@ export default function BranchesPage() {
 
               <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
               <AlertsPanel/>
-              <div
-                className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0"
-                style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
-              >
-                {initials}
-              </div>
+              <UserAvatarMenu initials={initials}/>
             </div>
           </div>
 

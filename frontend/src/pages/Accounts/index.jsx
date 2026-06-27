@@ -14,6 +14,7 @@ import { getProviders } from '../../api/providers';
 import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
+import UserAvatarMenu from '../../components/UserAvatarMenu';
 import AccountEditModal from '../Branches/components/AccountEditModal';
 import ScrapeHealthPill from './components/ScrapeHealthPill';
 import BranchSelector from './components/BranchSelector';
@@ -362,12 +363,7 @@ export default function AccountsPage() {
               <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
               <AlertsPanel/>
 
-              <div
-                className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0"
-                style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
-              >
-                {initials}
-              </div>
+              <UserAvatarMenu initials={initials}/>
             </div>
           </div>
 
@@ -631,13 +627,6 @@ export default function AccountsPage() {
                           >
                             <i className="fa fa-file-invoice text-[9px]"/>
                             Bills
-                          </button>
-                          <button
-                            onClick={() => navigate(`/audit-logs?entity_type=utility_account&entity_id=${acct.account_id}`)}
-                            title="View change history"
-                            className="h-[28px] w-[28px] rounded-[8px] text-[10px] border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center justify-center"
-                          >
-                            <i className="fa fa-history text-[9px]"/>
                           </button>
                           {isSuperAdmin() && (
                             <button
