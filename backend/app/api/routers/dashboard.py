@@ -346,7 +346,7 @@ def get_upcoming_dues(
     _admin: AdminUser = Depends(get_current_admin),
 ) -> list[UpcomingDueItem]:
     """
-    Bills with UNPAID or OVERDUE status, ordered by due_date ascending.
+    UNPAID bills ordered by due_date ascending (closest due date first).
 
     Returns the `limit` most imminent bills — intended for the "Upcoming Dues"
     right-panel widget.
@@ -362,7 +362,7 @@ def get_upcoming_dues(
             .join(UtilityProvider, UtilityAccount.provider_id == UtilityProvider.provider_id)
             .outerjoin(latest_sq, Bill.bill_id == latest_sq.c.bill_id)
             .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
-            .where(BillStatusHistory.status.in_([BillStatus.UNPAID, BillStatus.OVERDUE]))
+            .where(BillStatusHistory.status == BillStatus.UNPAID)
             .order_by(Bill.due_date.asc())
             .limit(limit),
             area_id,

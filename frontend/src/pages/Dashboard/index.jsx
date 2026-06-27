@@ -11,6 +11,7 @@ import BranchExposureCards   from './components/BranchExposureCards';
 import FinancialSummary      from './components/FinancialSummary';
 import UpcomingDues          from './components/UpcomingDues';
 import BranchSearchTypeahead from './components/BranchSearchTypeahead';
+import BillDetailDrawer      from '../Bills/components/BillDetailDrawer';
 import NotesPanel            from '../../components/NotesPanel';
 import AlertsPanel           from '../../components/AlertsPanel';
 import UserAvatarMenu        from '../../components/UserAvatarMenu';
@@ -30,6 +31,7 @@ export default function DashboardPage() {
   const [recentJobs,   setRecentJobs]   = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
+  const [activeBillId, setActiveBillId] = useState(null);
 
   const fetchAll = useCallback(async (areaId) => {
     setLoading(true);
@@ -156,9 +158,21 @@ export default function DashboardPage() {
         >
           <FinancialSummary summary={loading ? null : summary} loading={loading}/>
           <div className="h-px bg-brand-shell"/>
-          <UpcomingDues dues={upcomingDues} loading={loading}/>
+          <UpcomingDues
+            dues={upcomingDues}
+            loading={loading}
+            onViewAll={() => navigate(billsUrl('OVERDUE'))}
+            onBillClick={setActiveBillId}
+          />
         </aside>
 
+      {activeBillId && (
+        <BillDetailDrawer
+          billId={activeBillId}
+          onClose={() => setActiveBillId(null)}
+          onStatusChange={() => {}}
+        />
+      )}
     </div>
   );
 }
