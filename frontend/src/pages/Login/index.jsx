@@ -7,7 +7,7 @@ import RequestAccessForm from './components/RequestAccessForm';
 
 
 export default function LoginPage() {
-  const { token } = useAuth();
+  const { user, loading } = useAuth();
   const [isSignIn, setIsSignIn] = useState(true);
 
   // Entrance animation: start invisible+shifted, set mounted after first paint
@@ -30,7 +30,7 @@ export default function LoginPage() {
   }, [isSignIn]);
 
   // Already logged in — skip the login page entirely.
-  if (token) return <Navigate to="/" replace />;
+  if (!loading && user) return <Navigate to="/" replace />;
 
   return (
     <div className="min-h-screen bg-brand-bg flex items-center justify-center p-4 sm:p-6">

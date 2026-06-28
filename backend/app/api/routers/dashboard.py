@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, case, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db
+from app.api.deps import get_current_admin, get_db, get_region_scope
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
 from app.db.models.branch import Area, Branch
 from app.db.models.scraping import ScrapeJob, ScrapeJobStatus
@@ -49,10 +49,16 @@ def _latest_status_sq():
     )
 
 
-def _area_filter(query, area_id: int | None):
-    """Apply optional area_id WHERE clause — assumes Area is already joined."""
+def _area_filter(query, area_id: int | None, region_id: int | None = None):
+    """
+    Apply optional area_id / mandatory region_id WHERE clauses.
+    Assumes Area is already joined in the query.
+    region_id is set for Regional Users and is always enforced (H-06).
+    """
     if area_id is not None:
         query = query.where(Area.area_id == area_id)
+    if region_id is not None:
+        query = query.where(Area.region_id == region_id)
     return query
 
 
@@ -134,6 +140,7 @@ def get_summary(
     area_id: int | None = Query(default=None, description="Scope to one area"),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> DashboardSummary:
     """
     Single-row KPI aggregation across all bills in the given area (or all areas).
@@ -184,6 +191,7 @@ def get_summary(
             .outerjoin(latest_sq, Bill.bill_id == latest_sq.c.bill_id)
             .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id),
             area_id,
+            region_id=_region_scope,
         )
     ).one()
 
@@ -211,6 +219,7 @@ def get_expenditure(
     months:  int        = Query(default=6, ge=1, le=24, description="How many months back"),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[ExpenditurePoint]:
     """
     Monthly bill totals for the last `months` billing periods.
@@ -257,6 +266,7 @@ def get_expenditure(
             .group_by(Bill.billing_year, Bill.billing_month)
             .order_by(Bill.billing_year, Bill.billing_month),
             area_id,
+            region_id=_region_scope,
         )
     ).all()
 
@@ -279,6 +289,7 @@ def get_branches(
     area_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[BranchSummaryOut]:
     """
     Per-branch bill counts and total amount payable.
@@ -316,6 +327,7 @@ def get_branches(
             .group_by(Branch.branch_id, Branch.branch_name, Area.area_name)
             .order_by(Branch.branch_name),
             area_id,
+            region_id=_region_scope,
         )
     ).all()
 
@@ -344,6 +356,7 @@ def get_upcoming_dues(
     limit:   int        = Query(default=8, ge=1, le=50),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[UpcomingDueItem]:
     """
     UNPAID bills ordered by due_date ascending (closest due date first).
@@ -366,6 +379,7 @@ def get_upcoming_dues(
             .order_by(Bill.due_date.asc())
             .limit(limit),
             area_id,
+            region_id=_region_scope,
         )
     ).all()
 
@@ -389,6 +403,7 @@ def get_recent_jobs(
     limit:   int        = Query(default=8, ge=1, le=50),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[RecentJobItem]:
     """
     Most-recently-updated scrape jobs with account, branch, and provider info.
@@ -405,6 +420,7 @@ def get_recent_jobs(
             .order_by(ScrapeJob.updated_at.desc())
             .limit(limit),
             area_id,
+            region_id=_region_scope,
         )
     ).all()
 
@@ -428,6 +444,7 @@ def get_top_exposure(
     limit:   int        = Query(default=5, ge=1, le=20),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[TopExposureItem]:
     """
     Top branches by current financial exposure (current_expense + arrears),
@@ -468,6 +485,7 @@ def get_top_exposure(
             .order_by((expense_expr + arrears_expr).desc())
             .limit(limit),
             area_id,
+            region_id=_region_scope,
         )
     ).all()
 

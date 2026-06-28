@@ -403,17 +403,48 @@ Redis caches expensive, slowly-changing reads — primarily dashboard aggregates
 
 ## 14. Cross-cutting concerns
 
-- **Authentication & authorization** — JWT verified on every protected route. Single Admin role today; the structure leaves room for roles later without rework.
-- **Audit** — a single `audit_service` writes append-only records; all state-changing services call it inside the same transaction so an action and its audit trail commit together (NFR-7).
+- **Authentication & session management** — JWT tokens are issued at login and delivered as `HttpOnly; SameSite=Lax` cookies. The cookie has `Secure=true` in production (HTTPS) and `Secure=false` in local development (HTTP). No token is ever stored in JavaScript or localStorage — it cannot be read by browser scripts. A Bearer token fallback (`Authorization: Bearer <token>`) is accepted so API tools (Postman, scripts) continue to work. On logout, the token's JTI (unique identifier embedded in the JWT) is written to a Redis deny-list so the token is immediately invalidated even before its natural expiry — this prevents token theft from having a long window.
+
+- **Role-based access control (RBAC)** — Three roles are enforced via FastAPI dependencies injected into every protected route:
+  - `SUPER_ADMIN` — full system access including user management and data reset
+  - `ADMIN` — all operational features; no user management or data reset
+  - `REGIONAL_USER` — read-only access, silently scoped to their assigned `region_id`
+
+  Region scoping is applied at the **query level** via a `get_region_scope()` dependency that returns the authenticated user's `region_id` (or `None` for Admin/SuperAdmin). Routers enforce this by filtering or rejecting records that don't belong to the user's region — a REGIONAL_USER cannot access another region's data even by guessing an ID in a direct API call.
+
+- **Rate limiting** — Login attempts are rate-limited per IP using Redis as the counter store. The limiter is configured fail-open: if Redis is unavailable, requests are allowed through rather than locking users out (availability over security for this internal tool).
+
+- **Password policy** — Argon2 hashing (via passlib). New passwords must be at least 10 characters with at least one digit and one uppercase letter. A pre-computed dummy Argon2 hash is used in the login path to equalise timing between "user not found" and "wrong password" responses, preventing user enumeration via response-time analysis.
+
+- **Audit** — a single `audit_service` writes append-only records capturing actor username, role, action type, entity type, entity ID, before/after JSON snapshot, client IP address, and timestamp. All state-changing services call it inside the same database transaction so an action and its audit trail commit together or neither does (NFR-7, FR-8.x). Audit rows are never updated or deleted.
+
 - **Logging** — structured JSON with correlation IDs so an API request and any background jobs it spawned can be traced end to end.
+
 - **Error handling** — a consistent error envelope at the API edge; internal exceptions are typed in the domain layer and mapped to HTTP responses at the boundary only.
-- **Configuration & secrets** — environment-driven; DB credentials, JWT secret, and portal credentials come from the environment / a secret manager, never the codebase.
+
+- **Configuration & secrets** — environment-driven via pydantic-settings; DB credentials, JWT secret, and portal credentials come from the environment or a secret manager, never from the codebase or committed files (Architecture §14, SRS NFR-1).
 
 ---
 
 ## 15. Security considerations (overview)
 
-Authentication on every endpoint, password hashing with Argon2/bcrypt, TLS terminated at the reverse proxy, encrypted secrets, and least-privilege database users (for example, the application user can be denied `DELETE` on bills and audit tables to reinforce immutability at the DB level). Full threat modeling, encryption-at-rest specifics, and portal-credential vaulting are detailed in the security deliverable.
+The following security controls are implemented and active:
+
+| Control | Implementation |
+|---|---|
+| Token storage | HttpOnly cookies — tokens cannot be read by browser JavaScript (prevents XSS-based token theft) |
+| Token invalidation | JTI deny-list in Redis — logout is immediate, not "wait for expiry" |
+| Session integrity | `SameSite=Lax` cookie prevents cross-site request forgery for state-changing requests |
+| Password hashing | Argon2 (memory-hard) via passlib — resistant to GPU-based cracking |
+| Timing attacks | Pre-computed dummy hash ensures login timing is identical whether the username exists or not |
+| Credential exposure | All secrets in environment variables; extras/ scripts read from env, never from hardcoded strings |
+| RBAC enforcement | Role and region checks are server-side dependencies, not UI-only hiding |
+| File upload safety | Bulk upload endpoints enforce 10 MB size cap and magic-byte XLSX validation (rejects disguised executables) |
+| SSL/TLS | Terminated at the reverse proxy (Nginx); scraper uses system-default certificate validation (no SSL bypass) |
+| Least-privilege DB | Application user should be denied `DELETE` on `bill`, `audit_log`, `bill_status_history` tables to reinforce immutability at the DB level |
+| Audit trail | Every state-changing action — including login, logout, password change, bulk import, and data reset — is logged with IP and actor context |
+
+Full threat modeling, encryption-at-rest specifics, and portal-credential vaulting are covered in the security deliverable.
 
 ---
 

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db, get_region_scope
+from app.api.deps import get_current_admin, get_db, get_region_scope, require_admin_or_above
 from app.core.audit import write_audit
 from app.core.provider_aliases import PROVIDER_ABBREVIATIONS
 from app.db.models.bill import Bill
@@ -33,6 +33,9 @@ from app.db.models.utility import (
 )
 
 router = APIRouter(tags=["accounts"])
+
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024   # 10 MB
+_XLSX_MAGIC = b"PK\x03\x04"            # ZIP / OOXML magic bytes
 
 
 # ---------------------------------------------------------------------------
@@ -489,6 +492,7 @@ def get_account(
     account_id: int,
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> AccountDetail:
     """Return full detail for one utility account. Returns 404 if it doesn't exist."""
     row = _fetch_account_row(db, account_id)
@@ -497,6 +501,12 @@ def get_account(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Account {account_id} not found",
         )
+    if _region_scope is not None:
+        _, branch, _, _ = row
+        area = db.get(Area, branch.area_id) if branch else None
+        if area is None or area.region_id != _region_scope:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail=f"Account {account_id} not found")
     return _row_to_detail(row)
 
 
@@ -505,7 +515,7 @@ def update_account(
     account_id: int,
     body: AccountUpdate,
     db: Session = Depends(get_db),
-    admin: AdminUser = Depends(get_current_admin),
+    admin: AdminUser = Depends(require_admin_or_above),
 ) -> AccountDetail:
     """
     Update a utility account's consumer number, reference number,
@@ -576,16 +586,24 @@ def list_account_bills(
     account_id: int,
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[BillSummary]:
     """
     Return all bills for a utility account, most recent first.
     Returns 404 if the account doesn't exist.
     """
-    if db.get(UtilityAccount, account_id) is None:
+    acct = db.get(UtilityAccount, account_id)
+    if acct is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Account {account_id} not found",
         )
+    if _region_scope is not None:
+        branch = db.get(Branch, acct.branch_id)
+        area = db.get(Area, branch.area_id) if branch else None
+        if area is None or area.region_id != _region_scope:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail=f"Account {account_id} not found")
 
     bills = db.scalars(
         select(Bill)
@@ -616,7 +634,7 @@ def list_account_bills(
 def create_account(
     body: AccountCreate,
     db: Session = Depends(get_db),
-    admin: AdminUser = Depends(get_current_admin),
+    admin: AdminUser = Depends(require_admin_or_above),
 ) -> AccountDetail:
     """
     Create a new utility account.
@@ -793,6 +811,16 @@ async def bulk_upload_accounts_preview(
         )
 
     content = await file.read()
+    if len(content) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds the 10 MB limit ({len(content) // 1024} KB received).",
+        )
+    if not content.startswith(_XLSX_MAGIC):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="File does not appear to be a valid .xlsx workbook.",
+        )
     try:
         import openpyxl
         wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
@@ -1041,7 +1069,7 @@ async def bulk_upload_accounts_preview(
 def bulk_upload_accounts_commit(
     body: AcctBulkCommitRequest,
     db: Session = Depends(get_db),
-    admin: AdminUser = Depends(get_current_admin),
+    admin: AdminUser = Depends(require_admin_or_above),
 ) -> AcctBulkCommitReport:
     """
     Write path for bulk account imports.  All rows are committed in a single
@@ -1186,6 +1214,7 @@ def get_account_scrape_history(
     account_id: int,
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[ScrapeHistoryItem]:
     """
     Return the last 3 scrape jobs for one account with their latest attempt info.
@@ -1196,11 +1225,18 @@ def get_account_scrape_history(
       2. For each job, fetch the single latest attempt via a grouped subquery.
     No N+1 pattern.
     """
-    if db.get(UtilityAccount, account_id) is None:
+    acct = db.get(UtilityAccount, account_id)
+    if acct is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Account {account_id} not found",
         )
+    if _region_scope is not None:
+        branch = db.get(Branch, acct.branch_id)
+        area = db.get(Area, branch.area_id) if branch else None
+        if area is None or area.region_id != _region_scope:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail=f"Account {account_id} not found")
 
     jobs = db.scalars(
         select(ScrapeJob)

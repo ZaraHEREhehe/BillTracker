@@ -31,6 +31,7 @@ USAGE
   python insert_ptcl_accounts.py
 """
 
+import os
 import re
 import openpyxl
 import mysql.connector
@@ -40,10 +41,10 @@ EXCEL_FILE = "ptcl_branches.xlsx"
 SHEET_NAME = "Sheet1"
 DATA_FROM  = 2
 DB_CONFIG = {
-    "host":     "localhost",
-    "user":     "root",       # ← change this
-    "password": "zaranoor230681",   # ← change this
-    "database": "billtracker",
+    "host":     os.environ.get("DB_HOST", "localhost"),
+    "user":     os.environ.get("DB_USER", "root"),
+    "password": os.environ.get("DB_PASSWORD", ""),
+    "database": os.environ.get("DB_NAME", "billtracker"),
 }
 PTCL_NTN = "0801599-6"   # confirm this matches your utility_provider.ntn for PTCL
 

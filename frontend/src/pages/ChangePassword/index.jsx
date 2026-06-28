@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
 export default function ChangePasswordPage() {
-  const { user, login, token } = useAuth();
+  const { user, login } = useAuth();
   const navigate = useNavigate();
 
   const [current, setCurrent]   = useState('');
@@ -29,8 +29,7 @@ export default function ChangePasswordPage() {
     try {
       await changePassword(current, next);
       // Update local user profile — clear must_change_password flag
-      const updatedUser = { ...user, must_change_password: false };
-      login(token, updatedUser);
+      login({ ...user, must_change_password: false });
       setDone(true);
       setTimeout(() => navigate('/'), 1400);
     } catch (err) {

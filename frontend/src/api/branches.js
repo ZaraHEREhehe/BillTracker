@@ -88,21 +88,19 @@ export async function addBranch(body) {
  * Returns BulkPreviewResponse — classifies each row, writes nothing to DB.
  */
 export async function previewBulkUpload(file) {
-  const token = localStorage.getItem('auth_token');
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
   const formData = new FormData();
   formData.append('file', file);
 
+  // No Content-Type header — browser sets multipart boundary automatically
   const res = await fetch(`${BASE_URL}/branches/bulk-upload/preview`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
     body: formData,
   });
 
   if (res.status === 401) {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_user');
     window.location.href = '/login';
     return new Promise(() => {});
   }
@@ -119,12 +117,12 @@ export async function previewBulkUpload(file) {
  * Returns BulkCommitReport { created_count, updated_count, errors }.
  */
 export async function commitBulkUpload(rows) {
-  const token = localStorage.getItem('auth_token');
   const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
   const res = await fetch(`${BASE_URL}/branches/bulk-upload/commit`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({ rows }),
   });
 

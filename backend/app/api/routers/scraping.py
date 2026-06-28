@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db
+from app.api.deps import get_current_admin, get_db, require_admin_or_above
 from app.db.models.scraping import ScrapeAttempt, ScrapeJob, ScrapeJobStatus
 from app.db.models.system import AdminUser
 from app.db.models.utility import UtilityAccount, UtilityProvider
@@ -50,7 +50,7 @@ class ScrapeJobOut(BaseModel):
     attempt_count: int
     max_attempts:  int
     last_error:    str | None
-    worker_id:     str | None
+    is_claimed:    bool          # True when a worker has picked up the job
     scheduled_for: datetime
     created_at:    datetime
     updated_at:    datetime
@@ -106,11 +106,13 @@ class RetryResponse(BaseModel):
 def trigger_scrape(
     account_id: int,
     db: Session = Depends(get_db),
-    _admin: AdminUser = Depends(get_current_admin),
+    _admin: AdminUser = Depends(require_admin_or_above),
 ) -> TriggerResponse:
     """
     Manually trigger an immediate bill scrape for one utility account.
+    Requires ADMIN or SUPER_ADMIN role (M-01).
 
+    Returns 409 if a PENDING or RUNNING job already exists for this account (M-07).
     Creates a scrape_job row in PENDING status and dispatches the Celery task
     right away using .delay().  The endpoint returns as soon as the task is
     queued — it does NOT wait for the scrape to finish.
@@ -123,6 +125,19 @@ def trigger_scrape(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Account {account_id} not found",
+        )
+
+    # Deduplication guard: reject if an active job already exists (M-07).
+    existing = db.scalar(
+        select(ScrapeJob)
+        .where(ScrapeJob.account_id == account_id)
+        .where(ScrapeJob.status.in_([ScrapeJobStatus.PENDING, ScrapeJobStatus.RUNNING]))
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A job is already active for account {account_id} (job_id={existing.job_id}). "
+                   "Poll /scraping/jobs/{job_id} for its status.",
         )
 
     # Create the job row.  scheduled_for = now because this is an on-demand trigger.
@@ -179,7 +194,7 @@ def get_job(
         attempt_count=job.attempt_count,
         max_attempts=job.max_attempts,
         last_error=job.last_error,
-        worker_id=job.worker_id,
+        is_claimed=job.worker_id is not None,
         scheduled_for=job.scheduled_for,
         created_at=job.created_at,
         updated_at=job.updated_at,
@@ -294,7 +309,7 @@ def list_scrape_jobs(
 def retry_job(
     job_id: int,
     db: Session = Depends(get_db),
-    _admin: AdminUser = Depends(get_current_admin),
+    _admin: AdminUser = Depends(require_admin_or_above),
 ) -> RetryResponse:
     """
     Re-queue a FAILED or RETRYING scrape job immediately.

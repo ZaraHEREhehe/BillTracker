@@ -7,32 +7,46 @@ Permission matrix (from User Rights Document):
   ADMIN         — full data access, no audit logs, no system config, no branch/account edits
   REGIONAL_USER — own region only, no user management, no scraping controls
 """
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException, Request, status
 from jose import JWTError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, is_denylisted
 from app.db.models.system import AdminUser, UserRole
 from app.db.session import get_db  # re-exported for convenience  # noqa: F401
 
-_bearer = HTTPBearer()
+
+def _extract_token(request: Request) -> str | None:
+    """Read JWT from HttpOnly cookie first, fall back to Authorization header."""
+    if token := request.cookies.get("access_token"):
+        return token
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:]
+    return None
 
 
 def get_current_admin(
-    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    request: Request,
     db: Session = Depends(get_db),
 ) -> AdminUser:
-    """Validate the Bearer token and return the matching AdminUser."""
+    """Validate the session cookie (or Bearer header) and return the matching AdminUser."""
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired token",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    token = _extract_token(request)
+    if not token:
+        raise credentials_error
     try:
-        username = decode_access_token(credentials.credentials)
+        username, jti = decode_access_token(token)
     except JWTError:
+        raise credentials_error
+
+    # Deny-list check — rejects tokens that were explicitly logged out.
+    if jti and is_denylisted(jti):
         raise credentials_error
 
     user: AdminUser | None = db.scalar(

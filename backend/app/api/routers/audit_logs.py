@@ -1,13 +1,9 @@
 """
 Audit Logs API — read-only browse of the audit_log table.
 
-NOTE (SUPER ADMIN ONLY):
-This endpoint is intended for Super Admin users only. Role-based access control
-(RBAC) is not yet enforced in the auth middleware — when RBAC is added, this
-router must be guarded by a `require_super_admin` dependency so that Admin and
-Regional User roles cannot read the audit trail. For now, any authenticated
-admin can call it, but the frontend restricts this page in the nav once role
-gating is implemented.
+SUPER ADMIN ONLY:
+All endpoints in this router are guarded by `require_super_admin`.
+Admin and Regional User roles receive HTTP 403 if they call these endpoints.
 """
 from datetime import datetime
 
@@ -16,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db
+from app.api.deps import get_db, require_super_admin
 from app.db.models.audit import AuditLog
 from app.db.models.system import AdminUser
 
@@ -66,7 +62,7 @@ def _actor_name(actor_id: int | None, full_name: str | None, username: str | Non
 @router.get("/distinct-values", response_model=DistinctValues)
 def distinct_values(
     db: Session = Depends(get_db),
-    _admin: AdminUser = Depends(get_current_admin),
+    _admin: AdminUser = Depends(require_super_admin),
 ) -> DistinctValues:
     """Distinct entity_type and action values for populating filter dropdowns."""
     entity_types = [
@@ -85,7 +81,7 @@ def distinct_values(
 @router.get("/actors", response_model=list[ActorOption])
 def list_actors(
     db: Session = Depends(get_db),
-    _admin: AdminUser = Depends(get_current_admin),
+    _admin: AdminUser = Depends(require_super_admin),
 ) -> list[ActorOption]:
     """Admin users who have at least one audit log entry — for the Actor filter."""
     rows = db.execute(
@@ -116,7 +112,7 @@ def list_audit_logs(
     limit:       int             = Query(default=50, ge=1, le=200),
     offset:      int             = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _admin: AdminUser = Depends(get_current_admin),
+    _admin: AdminUser = Depends(require_super_admin),
 ) -> AuditLogsPage:
     """
     Return paginated audit log entries, newest first.

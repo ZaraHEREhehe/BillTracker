@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_admin
+from app.db.models.system import AdminUser
 from app.db.session import get_db
 from app.db.models.geography import Province
 from app.db.models.branch import Branch
@@ -26,7 +28,10 @@ def health(db: Session = Depends(get_db)):
 
 
 @router.get("/db-check")
-def db_check(db: Session = Depends(get_db)):
+def db_check(
+    db: Session = Depends(get_db),
+    _admin: AdminUser = Depends(get_current_admin),
+):
     counts = {}
     for label, model in [
         ("province", Province),

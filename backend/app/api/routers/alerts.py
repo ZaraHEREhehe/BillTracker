@@ -216,14 +216,25 @@ def acknowledge_alert(
     alert_id: int,
     db: Session = Depends(get_db),
     admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> AlertOut:
     """
     Move an OPEN alert to ACKNOWLEDGED (user has seen it; issue not yet resolved).
 
     Returns 409 if already ACKNOWLEDGED or RESOLVED.
+    Regional Users can only acknowledge alerts for their own region (H-09).
     Writes an audit log entry.
     """
     alert = _get_alert_or_404(db, alert_id)
+
+    # Region scope enforcement: prevent Regional Users from mutating alerts
+    # in regions they do not belong to (state IDOR protection).
+    if _region_scope is not None and alert.branch_id is not None:
+        branch = db.get(Branch, alert.branch_id)
+        area = db.get(Area, branch.area_id) if branch else None
+        if area is None or area.region_id != _region_scope:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail=f"Alert {alert_id} not found")
 
     if alert.status != AlertStatus.OPEN:
         raise HTTPException(
@@ -253,16 +264,25 @@ def resolve_alert(
     alert_id: int,
     db: Session = Depends(get_db),
     admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> AlertOut:
     """
     Manually resolve an alert (human confirmed the issue is handled).
 
     Accepts OPEN or ACKNOWLEDGED → RESOLVED.
     Returns 409 if already RESOLVED.
+    Regional Users can only resolve alerts for their own region (H-09).
     Writes an audit log entry.  resolved_by is set to the calling admin's user_id,
     distinguishing this human-resolve from a system auto-resolve (resolved_by=NULL).
     """
     alert = _get_alert_or_404(db, alert_id)
+
+    if _region_scope is not None and alert.branch_id is not None:
+        branch = db.get(Branch, alert.branch_id)
+        area = db.get(Area, branch.area_id) if branch else None
+        if area is None or area.region_id != _region_scope:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail=f"Alert {alert_id} not found")
 
     if alert.status == AlertStatus.RESOLVED:
         raise HTTPException(

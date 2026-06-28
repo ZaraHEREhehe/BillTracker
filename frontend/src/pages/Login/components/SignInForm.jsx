@@ -24,9 +24,9 @@ export default function SignInForm({ headingKey }) {
     setError('');
     setShowForgotHint(false);
     try {
-      const { access_token, must_change_password } = await apiLogin(username, password);
-      const profile = await getMe(access_token);
-      login(access_token, profile);
+      const { must_change_password } = await apiLogin(username, password);
+      const profile = await getMe();
+      login(profile);
       navigate(must_change_password ? '/change-password' : '/');
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.');

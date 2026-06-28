@@ -454,6 +454,7 @@ def get_bill_history(
     bill_id: int,
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> list[StatusHistoryEntry]:
     """
     Return the complete status history for a bill, most recent entry first.
@@ -462,6 +463,18 @@ def get_bill_history(
     which would be ambiguous for a non-existent bill vs. one with no history).
     """
     _get_bill_or_404(db, bill_id)
+
+    if _region_scope is not None:
+        row = db.execute(
+            select(Bill.bill_id)
+            .join(UtilityAccount, Bill.account_id == UtilityAccount.account_id)
+            .join(Branch,         UtilityAccount.branch_id == Branch.branch_id)
+            .join(Area,           Branch.area_id == Area.area_id)
+            .where(Bill.bill_id == bill_id, Area.region_id == _region_scope)
+        ).one_or_none()
+        if row is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail=f"Bill {bill_id} not found")
 
     # Outer-join AdminUser so we can resolve changed_by → display name for manual entries.
     # ASC order: oldest at top, newest at bottom, matching the timeline direction in the UI.

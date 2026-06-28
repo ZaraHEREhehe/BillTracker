@@ -12,6 +12,7 @@ USAGE
   python check_ptcl_branches.py
 """
 
+import os
 import openpyxl
 import mysql.connector
 
@@ -21,10 +22,10 @@ SHEET_NAME  = "Sheet1"
 HEADER_ROW  = 1    # headers are on row 1
 DATA_FROM   = 2    # data starts from row 2
 DB_CONFIG = {
-    "host":     "localhost",
-    "user":     "root",       # ← change this
-    "password": "zaranoor230681",   # ← change this
-    "database": "billtracker",
+    "host":     os.environ.get("DB_HOST", "localhost"),
+    "user":     os.environ.get("DB_USER", "root"),
+    "password": os.environ.get("DB_PASSWORD", ""),
+    "database": os.environ.get("DB_NAME", "billtracker"),
 }
 # ─────────────────────────────────────────────────────────────────────────────
 

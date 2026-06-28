@@ -2,7 +2,7 @@
 FastAPI application factory.
 Run locally with:  uvicorn app.main:app --reload
 """
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
@@ -14,7 +14,23 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.APP_NAME,
         debug=settings.DEBUG,
+        # Swagger UI and ReDoc are only available in development (DEBUG=True).
+        # In production they are disabled to avoid exposing API structure publicly.
+        docs_url="/docs" if settings.DEBUG else None,
+        redoc_url="/redoc" if settings.DEBUG else None,
     )
+
+    # Security response headers — applied to every response (M-04).
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if not settings.DEBUG:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
 
     # CORS — allows the Vite dev server (and any other configured origins) to call
     # the API from a browser. Origins are read from CORS_ORIGINS in .env so this

@@ -24,7 +24,8 @@ import secrets
 import string
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import redis as _redis_module
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,7 +36,28 @@ from app.api.deps import (
     require_admin_or_above,
     require_super_admin,
 )
+from app.config import settings
 from app.core.audit import write_audit
+
+
+def _check_access_request_rate_limit(ip: str) -> None:
+    """3 submissions per IP per hour — prevents spam flooding of the request queue (M-03)."""
+    try:
+        r = _redis_module.from_url(settings.REDIS_URL, socket_timeout=1)
+        key = f"rate:access_request:{ip}"
+        count = r.incr(key)
+        if count == 1:
+            r.expire(key, 3600)
+        if count > 3:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many access requests submitted from this address. Please wait before trying again.",
+                headers={"Retry-After": "3600"},
+            )
+    except HTTPException:
+        raise
+    except Exception:
+        pass
 from app.core.security import hash_password
 from app.db.models.branch import Region
 from app.db.models.system import (
@@ -54,7 +76,7 @@ router = APIRouter(tags=["users"])
 
 class AccessRequestCreate(BaseModel):
     full_name: str
-    email: str
+    email: EmailStr
     requested_role: str               # "ADMIN" | "REGIONAL_USER"
     requested_region_id: int | None = None   # required when role = REGIONAL_USER
 
@@ -162,12 +184,17 @@ def _user_to_out(user: AdminUser, db: Session) -> UserOut:
 @router.post("/access-requests", status_code=status.HTTP_201_CREATED)
 def submit_access_request(
     body: AccessRequestCreate,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """
     Public endpoint — no auth required.
+    Rate-limited to 3 submissions per IP per hour (M-03).
     Saves a sign-up request for Admin/Super Admin review.
     """
+    _check_access_request_rate_limit(
+        request.client.host if request.client else "unknown"
+    )
     role_str = body.requested_role.upper()
     if role_str not in ("ADMIN", "REGIONAL_USER"):
         raise HTTPException(

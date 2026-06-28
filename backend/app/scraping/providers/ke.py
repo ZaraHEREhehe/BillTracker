@@ -145,7 +145,6 @@ class KeScraper(BaseScraper):
         with sync_playwright() as pw:
             browser = pw.chromium.launch(
                 headless=True,
-                args=["--ignore-certificate-errors"],
             )
             try:
                 page = browser.new_page()

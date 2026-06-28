@@ -17,6 +17,7 @@ USAGE
   python ptcl_full_audit_report.py
 """
 
+import os
 import re
 import openpyxl
 import mysql.connector
@@ -26,10 +27,10 @@ EXCEL_FILE = "ptcl_branches.xlsx"
 SHEET_NAME = "Sheet1"
 DATA_FROM  = 2
 DB_CONFIG = {
-    "host":     "localhost",
-    "user":     "root",       # ← change this
-    "password": "zaranoor230681",   # ← change this
-    "database": "billtracker",
+    "host":     os.environ.get("DB_HOST", "localhost"),
+    "user":     os.environ.get("DB_USER", "root"),
+    "password": os.environ.get("DB_PASSWORD", ""),
+    "database": os.environ.get("DB_NAME", "billtracker"),
 }
 PTCL_NTN = "0801599-6"
 EXCLUDED_BRANCH_CODES = {"293"}

@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin, get_db, get_region_scope, require_super_admin
+from app.api.deps import get_current_admin, get_db, get_region_scope, require_admin_or_above, require_super_admin
 from app.core.audit import write_audit
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
 from app.db.models.branch import Area, BankingType, Branch, Region
@@ -65,6 +65,9 @@ _FIELD_LABELS: dict[str, str] = {
 }
 
 _SUB_BRANCH_RE = re.compile(r"^(\d+)[A-Za-z]+$")
+
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB — protect against DoS uploads (H-04)
+_XLSX_MAGIC = b"PK\x03\x04"          # ZIP magic bytes; all .xlsx files are ZIP archives
 
 
 # ---------------------------------------------------------------------------
@@ -383,20 +386,25 @@ def get_branch(
     branch_id: int,
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
 ) -> BranchDetail:
     """
     Return full details for one branch, including the complete geography
     chain: City → Tehsil → District → Division → Province.
-    Returns 404 if the branch does not exist.
+    Returns 404 if the branch does not exist or is outside the user's region (H-05).
     """
-    return _get_branch_detail(db, branch_id)
+    detail = _get_branch_detail(db, branch_id)
+    if _region_scope is not None and detail.region_id != _region_scope:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail=f"Branch {branch_id} not found")
+    return detail
 
 
 @router.post("/", response_model=BranchDetail, status_code=status.HTTP_201_CREATED)
 def create_branch(
     body: BranchCreate,
     db: Session = Depends(get_db),
-    admin: AdminUser = Depends(get_current_admin),
+    admin: AdminUser = Depends(require_admin_or_above),
 ) -> BranchDetail:
     """
     Create a new branch.
@@ -467,7 +475,7 @@ def update_branch(
     branch_id: int,
     body: BranchUpdate,
     db: Session = Depends(get_db),
-    admin: AdminUser = Depends(get_current_admin),
+    admin: AdminUser = Depends(require_admin_or_above),
 ) -> BranchDetail:
     """
     Update a branch's name, address, or active status.
@@ -576,6 +584,20 @@ async def bulk_upload_preview(
         )
 
     content = await file.read()
+
+    # File size guard — reject before parsing to prevent memory exhaustion (H-04)
+    if len(content) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File too large. Maximum upload size is 10 MB.",
+        )
+
+    # MIME / magic-byte guard — verify content is actually a ZIP/OOXML file (L-04)
+    if not content[:4] == _XLSX_MAGIC:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="File content does not appear to be a valid .xlsx file.",
+        )
 
     try:
         import openpyxl
@@ -812,7 +834,7 @@ async def bulk_upload_preview(
 def bulk_upload_commit(
     body: BulkCommitRequest,
     db: Session = Depends(get_db),
-    admin: AdminUser = Depends(get_current_admin),
+    admin: AdminUser = Depends(require_admin_or_above),
 ) -> BulkCommitReport:
     """
     Write path for bulk imports.  All rows are committed in a single database

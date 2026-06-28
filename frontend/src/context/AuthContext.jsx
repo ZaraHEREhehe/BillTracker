@@ -1,46 +1,42 @@
 /*
  * context/AuthContext.jsx — Global authentication state.
  *
- * Holds token + user profile (including role, region_id, must_change_password).
- * Provides login(), logout() and a useAuth() hook.
+ * The JWT is stored in an HttpOnly cookie — JavaScript never sees the token.
+ * On mount, we call GET /auth/me to re-hydrate the user profile from the cookie.
+ * If the cookie is absent or expired, getMe() throws and user stays null.
  *
  * Role helpers exposed:
- *   isSuperAdmin()  — SUPER_ADMIN only
- *   isAdmin()       — ADMIN only (not Super Admin)
+ *   isSuperAdmin()   — SUPER_ADMIN only
+ *   isAdmin()        — ADMIN only (not Super Admin)
  *   isAdminOrAbove() — SUPER_ADMIN | ADMIN
  *   isRegionalUser() — REGIONAL_USER only
  */
 
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
+import { getMe } from '../api/auth';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('auth_token'));
+  const [user, setUser]       = useState(null);
+  const [loading, setLoading] = useState(true); // true while session is being checked
 
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('auth_user'));
-    } catch {
-      return null;
-    }
-  });
+  // On first mount, try to restore session from the HttpOnly cookie
+  useEffect(() => {
+    getMe()
+      .then(profile => setUser(profile))
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
 
-  function login(newToken, newUser = null) {
-    localStorage.setItem('auth_token', newToken);
-    localStorage.setItem('auth_user', JSON.stringify(newUser));
-    setToken(newToken);
+  function login(newUser) {
     setUser(newUser);
   }
 
   function logout() {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_user');
-    setToken(null);
     setUser(null);
   }
 
-  // Role helpers — safe to call even when user is null
   const role = user?.role ?? null;
   const isSuperAdmin   = () => role === 'SUPER_ADMIN';
   const isAdmin        = () => role === 'ADMIN';
@@ -49,7 +45,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      token, user, login, logout,
+      user, loading, login, logout,
       isSuperAdmin, isAdmin, isAdminOrAbove, isRegionalUser,
     }}>
       {children}

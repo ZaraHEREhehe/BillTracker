@@ -1,61 +1,53 @@
 /*
  * api/auth.js — Authentication API calls.
  *
- * Only the raw network operations live here (login, logout).
- * What to do after login (where to navigate, what to store) is the
- * responsibility of AuthContext and the Login page component.
- *
- * Note: login() calls fetch() directly (not the shared request() wrapper)
- * because at login time there is no token yet, and a 401 from the login
- * endpoint should show an error rather than redirect.
+ * The JWT is stored in an HttpOnly cookie set by the server — JavaScript
+ * never sees or stores the token. The browser sends the cookie automatically
+ * on every request when credentials:'include' is set.
  */
 
+const BASE = import.meta.env.VITE_API_BASE_URL;
+
 /**
- * Exchange username + password for a JWT.
- * Returns the raw { access_token, token_type } object on success.
+ * Exchange username + password for a session cookie.
+ * Returns { must_change_password } on success.
  * Throws an Error with a human-readable message on failure.
- *
- * @param {string} username
- * @param {string} password
- * @returns {Promise<{ access_token: string, token_type: string }>}
  */
 export async function login(username, password) {
-  const response = await fetch(
-    `${import.meta.env.VITE_API_BASE_URL}/auth/login`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    }
-  );
+  const response = await fetch(`${BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ username, password }),
+  });
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.detail ?? `Login failed (${response.status})`);
   }
 
-  return response.json();
+  return response.json(); // { must_change_password }
 }
 
 /**
- * Stateless logout — the server just acknowledges; the real cleanup
- * (clearing the token) is done by AuthContext.logout().
+ * Invalidate the session cookie server-side and clear it from the browser.
  */
 export async function logout() {
-  await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/logout`, {
+  await fetch(`${BASE}/auth/logout`, {
     method: 'POST',
+    credentials: 'include',
   }).catch(() => {});
 }
 
 /**
  * Fetch the current user's full profile (role, region_id, must_change_password, etc.)
- * GET /auth/me — called immediately after login to populate AuthContext.
+ * The session cookie is sent automatically — no token parameter needed.
  */
-export async function getMe(token) {
-  const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/me`, {
-    headers: { Authorization: `Bearer ${token}` },
+export async function getMe() {
+  const res = await fetch(`${BASE}/auth/me`, {
+    credentials: 'include',
   });
-  if (!res.ok) throw new Error('Failed to load user profile');
+  if (!res.ok) throw new Error('Not authenticated');
   return res.json();
 }
 
@@ -64,10 +56,10 @@ export async function getMe(token) {
  * POST /auth/change-password
  */
 export async function changePassword(currentPassword, newPassword) {
-  const token = localStorage.getItem('auth_token');
-  const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/change-password`, {
+  const res = await fetch(`${BASE}/auth/change-password`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
   });
   const data = await res.json().catch(() => ({}));
