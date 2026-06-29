@@ -228,7 +228,11 @@ celery -A app.workers.celery_app worker -l info -Q scraping,ocr,alerts,reports,m
 ```cmd
 celery -A app.workers.celery_app beat -l info
 ```
+### 7. Start the frontend 
 
+```cmd
+cd BillTracker\frontend npm run dev
+```
 ---
 
 ## Running with Docker
