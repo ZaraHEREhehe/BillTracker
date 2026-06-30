@@ -71,6 +71,7 @@ class BillDetail(BaseModel):
     branch_name: str
     provider_id: int
     provider_name: str
+    provider_gst_no: str | None
     utility_type: str
     billing_year: int
     billing_month: int
@@ -81,6 +82,7 @@ class BillDetail(BaseModel):
     units_consumed: Decimal | None
     gst_amount: Decimal | None
     income_tax_amount: Decimal | None
+    total_tax: Decimal | None
     arrears: Decimal | None
     current_expense: Decimal | None
     ocr_confidence: Decimal | None
@@ -332,6 +334,9 @@ def get_bill(
         )
 
     b, acct, br, p, t, h = row
+    total_tax = None
+    if b.gst_amount is not None or b.income_tax_amount is not None:
+        total_tax = (b.gst_amount or Decimal("0")) + (b.income_tax_amount or Decimal("0"))
     return BillDetail(
         bill_id=b.bill_id,
         account_id=b.account_id,
@@ -341,6 +346,7 @@ def get_bill(
         branch_name=br.branch_name,
         provider_id=p.provider_id,
         provider_name=p.provider_name,
+        provider_gst_no=p.gst_no,
         utility_type=t.type_name,
         billing_year=b.billing_year,
         billing_month=b.billing_month,
@@ -351,6 +357,7 @@ def get_bill(
         units_consumed=b.units_consumed,
         gst_amount=b.gst_amount,
         income_tax_amount=b.income_tax_amount,
+        total_tax=total_tax,
         arrears=b.arrears,
         current_expense=b.current_expense,
         ocr_confidence=b.ocr_confidence,

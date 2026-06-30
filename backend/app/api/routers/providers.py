@@ -19,6 +19,7 @@ class ProviderOut(BaseModel):
     provider_id: int
     provider_name: str
     utility_type: str
+    gst_no: str | None
 
 
 @router.get("/", response_model=list[ProviderOut])
@@ -39,6 +40,7 @@ def list_providers(
             provider_id=p.provider_id,
             provider_name=p.provider_name,
             utility_type=t.type_name,
+            gst_no=p.gst_no,
         )
         for p, t in rows
     ]

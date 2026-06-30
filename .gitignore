@@ -30,6 +30,9 @@ backend/*.html
 backend/*.png
 backend/*.log
 
+# ── Celery Beat persistent schedule (local runtime state, regenerated on start)
+backend/celerybeat-schedule*
+
 # ── OS ────────────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db

@@ -45,6 +45,7 @@ class UtilityProvider(Base):
     utility_type_id: Mapped[int] = mapped_column(ForeignKey("utility_type.utility_type_id"))
     portal_url: Mapped[str | None] = mapped_column(String(255))
     scraper_config: Mapped[dict | None] = mapped_column(JSON)
+    gst_no: Mapped[str | None] = mapped_column(String(30))
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=text("CURRENT_TIMESTAMP")

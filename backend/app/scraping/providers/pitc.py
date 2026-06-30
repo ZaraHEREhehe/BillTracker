@@ -172,6 +172,15 @@ _ARREARS_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Provider's own GST registration number — appears near the top of the bill as
+# "<DISCO> GST # 26-00-2716-001-91". A second "GST # <number>" later in the
+# document is the consumer's own registration, not the DISCO's, so .search()
+# (which stops at the first match) is what we want here.
+_PROVIDER_GST_NO_RE = re.compile(
+    r"GST\s*#\s*([\d\-]+)",
+    re.IGNORECASE,
+)
+
 
 # ---------------------------------------------------------------------------
 # Parsing helpers
@@ -242,6 +251,7 @@ def parse_bill_text(text: str) -> dict:
         income_tax_amount  Decimal  or None
         arrears            Decimal  or None
         current_expense    Decimal  or None   (amount_payable - gst_amount - income_tax_amount)
+        gst_no             str      or None   (the DISCO's own GST registration number)
     """
     result: dict = {
         "billing_month":     None,
@@ -256,6 +266,7 @@ def parse_bill_text(text: str) -> dict:
         "income_tax_amount": None,
         "arrears":           None,
         "current_expense":   None,
+        "gst_no":            None,
     }
 
     # Uppercase and normalise runs of spaces (not newlines) to a single space
@@ -317,6 +328,11 @@ def parse_bill_text(text: str) -> dict:
     m = _ARREARS_RE.search(normalised)
     if m:
         result["arrears"] = _parse_decimal(m.group(1))
+
+    # ---- Provider GST registration number ----
+    m = _PROVIDER_GST_NO_RE.search(normalised)
+    if m:
+        result["gst_no"] = m.group(1).strip()
 
     # ---- Current expense (derived) ----
     if (

@@ -52,6 +52,7 @@ class AccountSummary(BaseModel):
     region_desc: str
     provider_id: int
     provider_name: str
+    provider_gst_no: str | None
     utility_type: str
     consumer_no: str
     reference_no: str | None
@@ -84,6 +85,7 @@ class AccountDetail(BaseModel):
     branch_name: str
     provider_id: int
     provider_name: str
+    provider_gst_no: str | None
     utility_type: str
     consumer_no: str
     reference_no: str | None
@@ -242,6 +244,7 @@ def _row_to_detail(row) -> AccountDetail:
         branch_name=branch.branch_name,
         provider_id=acct.provider_id,
         provider_name=provider.provider_name,
+        provider_gst_no=provider.gst_no,
         utility_type=util_type.type_name,
         consumer_no=acct.consumer_no,
         reference_no=acct.reference_no,
@@ -466,6 +469,7 @@ def list_accounts(
             region_desc=region.region_desc,
             provider_id=provider.provider_id,
             provider_name=provider.provider_name,
+            provider_gst_no=provider.gst_no,
             utility_type=ut.type_name,
             consumer_no=acct.consumer_no,
             reference_no=acct.reference_no,

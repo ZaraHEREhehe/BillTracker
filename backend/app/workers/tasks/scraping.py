@@ -4,7 +4,8 @@ Scraping tasks.
 scrape_account is the main worker: it fetches one bill via Playwright, deduplicates
 it by fingerprint, and writes the bill + initial status into the database.
 
-create_monthly_jobs and retry_pending_jobs are Beat-driven stubs — not yet implemented.
+create_monthly_jobs (1st of month, Beat) and retry_pending_jobs (daily, Beat) drive
+the scheduled side of this flow — see backend_architecture.md section 12.
 """
 import hashlib
 import logging
@@ -12,9 +13,10 @@ from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 import app.db.base  # noqa: F401 — ensures all ORM models are registered before queries
+from app.config import settings
 from app.db.models.alert import Alert, AlertSeverity, AlertType
 from app.services.alerts import auto_resolve
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
@@ -77,16 +79,98 @@ def _on_failure(db, job: ScrapeJob, attempt: ScrapeAttempt, error: str) -> None:
 
 @celery_app.task(name="tasks.scraping.create_monthly_jobs")
 def create_monthly_jobs():
-    """1st of month: create one scrape_job row per active utility account."""
-    # TODO: implement in automation phase
-    return {"created": 0}
+    """
+    1st of month: create one scrape_job row per active utility account, scoped
+    to THIS calendar month/year, and enqueue each via Celery.
+
+    Scoping: scheduled_for is stamped with "now", and scrape_account (below)
+    rejects any fetched bill whose billing_month/billing_year don't match the
+    job's scheduled_for month/year — so a job created this month can never be
+    satisfied by an older backlog bill, even if the portal happens to show one.
+
+    Dedup: if a scrape_job already exists for (account, this month) — in ANY
+    status, not just active ones — no new job is created. This is what makes
+    running this task twice in the same month produce exactly one job per
+    active account: the second run sees the first run's jobs and skips them.
+    """
+    db = SessionLocal()
+    try:
+        now = _now()
+        accounts = db.scalars(
+            select(UtilityAccount).where(UtilityAccount.is_active.is_(True))
+        ).all()
+
+        created = 0
+        skipped = 0
+        new_job_ids: list[int] = []
+        for acct in accounts:
+            already_has_job_this_cycle = db.scalar(
+                select(ScrapeJob.job_id).where(
+                    ScrapeJob.account_id == acct.account_id,
+                    func.year(ScrapeJob.scheduled_for)  == now.year,
+                    func.month(ScrapeJob.scheduled_for) == now.month,
+                )
+            )
+            if already_has_job_this_cycle is not None:
+                skipped += 1
+                continue
+
+            job = ScrapeJob(
+                account_id=acct.account_id,
+                provider_id=acct.provider_id,
+                scheduled_for=now,
+                status=ScrapeJobStatus.PENDING,
+                max_attempts=settings.SCRAPE_MAX_ATTEMPTS,  # 25 — see architecture §12
+            )
+            db.add(job)
+            db.flush()  # populate job.job_id so it can be referenced below
+            new_job_ids.append(job.job_id)
+            created += 1
+
+        # Commit BEFORE enqueueing. A worker can pick up a message within
+        # milliseconds of it landing on the queue — if we called .delay() while
+        # still inside this transaction, a fast worker could try to load the
+        # job before this transaction's writes are visible to it, and fail
+        # with "not found" even though the row really does exist.
+        db.commit()
+
+        for job_id in new_job_ids:
+            scrape_account.delay(job_id)
+
+        return {"created": created, "skipped_existing": skipped}
+    finally:
+        db.close()
 
 
 @celery_app.task(name="tasks.scraping.retry_pending_jobs")
 def retry_pending_jobs():
-    """Daily: re-queue accounts whose bill has not been fetched yet."""
-    # TODO: implement in automation phase
-    return {"retried": 0}
+    """
+    Daily: re-queue every account whose THIS-MONTH scrape_job has not yet
+    produced a bill (status PENDING or RETRYING).
+
+    Only jobs whose scheduled_for falls in the current calendar month are
+    touched — a job from a prior cycle is never re-queued by this task (it
+    either already finished, or was already hard-stopped to FAILED by
+    scrape_account after max_attempts, which raises a MISSING_BILL alert).
+    This is what stops the system from endlessly retrying a months-old job.
+    """
+    db = SessionLocal()
+    try:
+        now = _now()
+        jobs = db.scalars(
+            select(ScrapeJob).where(
+                ScrapeJob.status.in_([ScrapeJobStatus.PENDING, ScrapeJobStatus.RETRYING]),
+                func.year(ScrapeJob.scheduled_for)  == now.year,
+                func.month(ScrapeJob.scheduled_for) == now.month,
+            )
+        ).all()
+
+        for job in jobs:
+            scrape_account.delay(job.job_id)
+
+        return {"requeued": len(jobs)}
+    finally:
+        db.close()
 
 
 @celery_app.task(name="tasks.scraping.scrape_account", bind=True)
@@ -156,7 +240,46 @@ def scrape_account(self, scrape_job_id: int):
             db.commit()
             return {"job_id": scrape_job_id, "status": "FAILED", "error": f"Incomplete parse: {missing}"}
 
-        # ---- 5. Fingerprint and deduplication ----
+        # ---- 4b. Enforce billing-cycle scoping ----
+        # This job exists for ONE specific billing cycle — the month/year it was
+        # created in (job.scheduled_for). If the portal hands back a bill for any
+        # other cycle (e.g. a stale/backlog bill still showing from last month),
+        # it is explicitly rejected here rather than stored — we never want to
+        # silently accept "whatever the portal happened to return". A mismatch is
+        # treated as a soft failure so retry_pending_jobs tries again tomorrow,
+        # the same as "bill not generated yet" (architecture §12, step 2).
+        expected_year, expected_month = job.scheduled_for.year, job.scheduled_for.month
+        if (result["billing_year"], result["billing_month"]) != (expected_year, expected_month):
+            _on_failure(
+                db, job, attempt,
+                f"Portal returned a bill for {result['billing_month']}/{result['billing_year']} "
+                f"but this job is scoped to {expected_month}/{expected_year} — "
+                f"rejecting (not this cycle's bill).",
+            )
+            db.commit()
+            return {"job_id": scrape_job_id, "status": "FAILED", "error": "Billing cycle mismatch"}
+
+        # ---- 5. Pop non-bill metadata from the result ----
+        # portal_status drives the initial BillStatusHistory entry below.
+        # _lookup_note records which phone number succeeded (when fallback was needed).
+        # gst_no is a PROVIDER-level fact, not a bill field — backfilled below
+        # regardless of whether this turns out to be a duplicate bill, since the
+        # scrape itself still genuinely succeeded and parsed the provider's GST
+        # number either way.
+        portal_status = result.pop("portal_status", None)
+        lookup_note   = result.pop("_lookup_note", None)
+        gst_no        = result.pop("gst_no", None)
+        if lookup_note:
+            logger.info("Scrape account %s: %s", scrape_job_id, lookup_note)
+            attempt.error_message = lookup_note[:500]
+
+        # Backfill the provider's GST registration number the first time we see
+        # it on a fetched bill — providers don't have this until a real bill
+        # text is parsed, so it's captured here rather than entered manually.
+        if gst_no and not provider.gst_no:
+            provider.gst_no = gst_no
+
+        # ---- 6. Fingerprint and deduplication ----
         # Build a deterministic identifier from the four fields that uniquely
         # describe a bill.  Two fetches of the same bill produce the same hash.
         fingerprint_input = (
@@ -173,6 +296,8 @@ def scrape_account(self, scrape_job_id: int):
         )
         if existing_bill is not None:
             # We already have this bill — mark the job SKIPPED and exit cleanly.
+            # The gst_no backfill above still applies even on this path (it was
+            # set on `provider` before this check, and gets committed here).
             job.status          = ScrapeJobStatus.SKIPPED
             attempt.status      = ScrapeAttemptStatus.SUCCESS
             attempt.finished_at = _now()
@@ -184,16 +309,7 @@ def scrape_account(self, scrape_job_id: int):
                 "reason": "Bill already stored (duplicate fingerprint)",
             }
 
-        # ---- 6. Insert the new Bill (immutable — INSERT only, never UPDATE) ----
-        # Pop PTCL-specific metadata before constructing the Bill row.
-        # portal_status drives the initial BillStatusHistory entry below.
-        # _lookup_note records which phone number succeeded (when fallback was needed).
-        portal_status = result.pop("portal_status", None)
-        lookup_note   = result.pop("_lookup_note", None)
-        if lookup_note:
-            logger.info("Scrape account %s: %s", scrape_job_id, lookup_note)
-            attempt.error_message = lookup_note[:500]
-
+        # ---- 7. Insert the new Bill (immutable — INSERT only, never UPDATE) ----
         bill = Bill(
             account_id=acct.account_id,
             billing_month=result["billing_month"],
@@ -227,7 +343,7 @@ def scrape_account(self, scrape_job_id: int):
             changed_by=None,   # system action — not triggered by an admin
         ))
 
-        # ---- 7. Finalise and commit ----
+        # ---- 8. Finalise and commit ----
         job.status          = ScrapeJobStatus.SUCCESS
         attempt.status      = ScrapeAttemptStatus.SUCCESS
         attempt.finished_at = _now()

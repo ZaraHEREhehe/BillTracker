@@ -463,6 +463,9 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
                                   <InfoRow label="Label" value={acct.account_label}/>
                                 )}
                                 <InfoRow label="Billing" value={acct.billing_cycle}/>
+                                {acct.provider_gst_no && (
+                                  <InfoRow label="Provider GST No." value={acct.provider_gst_no} mono/>
+                                )}
                               </div>
 
                               {/* Recent bills */}

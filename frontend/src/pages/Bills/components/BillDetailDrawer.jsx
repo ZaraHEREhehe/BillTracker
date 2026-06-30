@@ -348,6 +348,9 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
               <Section title="Amounts">
                 <InfoRow label="GST"            value={`Rs. ${fmtAmount(bill.gst_amount)}`}        mono/>
                 <InfoRow label="Income Tax"      value={`Rs. ${fmtAmount(bill.income_tax_amount)}`} mono/>
+                {bill.total_tax != null && (
+                  <InfoRow label="Total Tax" value={`Rs. ${fmtAmount(bill.total_tax)}`} mono/>
+                )}
                 {bill.amount_after_due != null && (
                   <InfoRow label="After Due Date" value={`Rs. ${fmtAmount(bill.amount_after_due)}`} mono/>
                 )}
@@ -377,6 +380,9 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 <InfoRow label="Consumer No." value={bill.consumer_no} mono/>
                 <InfoRow label="Provider"     value={bill.provider_name}/>
                 <InfoRow label="Utility Type" value={bill.utility_type}/>
+                {bill.provider_gst_no && (
+                  <InfoRow label="Provider GST No." value={bill.provider_gst_no} mono/>
+                )}
               </Section>
 
               <div className="h-px bg-brand-shell mx-5"/>
