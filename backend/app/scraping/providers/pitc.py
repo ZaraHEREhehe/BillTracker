@@ -38,7 +38,7 @@ _M = r"(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)"
 # Compiled regexes for parse_bill_text
 # ---------------------------------------------------------------------------
 
-# The PITC date header spans two lines:
+# The PITC date header spans two lines (OLD format — GEPCO, LESCO, MEPCO etc.):
 #
 #   ... BILL MONTH  READING DATE  ISSUE DATE  DUE DATE
 #   ... (ED@)       MAY 26        19 MAY 26   20 MAY 26   25 MAY 26
@@ -61,43 +61,76 @@ _DATE_LINE_RE = re.compile(
     r"(\d{1,2}[\t ]+" + _M + r"[\t ]+\d{2})",        # group 3: due date (DD MMM YY)
 )
 
+# NEW vertical layout (IESCO 2025+): each date field is its own labeled block
+# with a Urdu translation line sandwiched between the label and the value:
+#
+#   BILL MONTH
+#   مہینہ بل
+#   JUN 26
+#   READING DATE
+#   تاریخ ریڈنگ
+#   17 JUN 26
+#   ISSUE DATE
+#   تاریخ اجراء
+#   18 JUN 26
+#   ⚠ DUE DATE
+#   مقررہ تاریخ
+#   29 JUN 26
+#
+# Each regex: LABEL line → skip Urdu line → capture value.
+# _DATE_LINE_RE is tried first in parse_bill_text; these three are the fallback.
+_BILL_MONTH_VERTICAL_RE = re.compile(
+    r"BILL\s+MONTH[^\n]*\n[^\n]*\n\s*(" + _M + r"[\t ]+\d{2})",
+    re.IGNORECASE,
+)
+_ISSUE_DATE_VERTICAL_RE = re.compile(
+    r"ISSUE\s+DATE[^\n]*\n[^\n]*\n\s*(\d{1,2}[\t ]+" + _M + r"[\t ]+\d{2})",
+    re.IGNORECASE,
+)
+# Negative lookbehinds exclude "PAYABLE WITHIN DUE DATE" and "PAYABLE AFTER DUE DATE".
+_DUE_DATE_VERTICAL_RE = re.compile(
+    r"(?<!WITHIN )(?<!AFTER )DUE\s+DATE[^\n]*\n[^\n]*\n\s*(\d{1,2}[\t ]+" + _M + r"[\t ]+\d{2})",
+    re.IGNORECASE,
+)
+
 # Amount payable within the due date.
 #
-# PITC DISCOs render this value in two different positions:
+# PITC DISCOs render this value in three different positions:
 #
 # Layout A — GEPCO: label and amount are adjacent cells in the same table row.
-# Playwright emits each row as one line with tab-separated cells, so the amount
-# lands on the SAME LINE as the label, separated only by a tab (or spaces).
 #
-#   BILL MONTH  DUE DATE   REFERENCE NO          PAYABLE WITHIN DUE DATE  141673
-#   MAY 26      22 JUN 26  30 12142 0003700 U    PAYABLE AFTER DUE DATE
-#   PAYABLE WITHIN DUE DATE  141673    ← also in the charge-breakdown section
-#   L.P.SURCHARGE
-#   5312                               ← LP surcharge is NOT the payable amount
-#   Till 25-JUN-26
-#   146985
+#   PAYABLE WITHIN DUE DATE  141673
 #
-# Layout B — IESCO, PESCO, MEPCO: amount is on its own line right after the label.
+# Layout B — old IESCO/PESCO/MEPCO: amount is on its own line right after the label.
 #
-#   BILL MONTH  DUE DATE   REFERENCE NO  PAYABLE WITHIN DUE DATE
+#   PAYABLE WITHIN DUE DATE
 #   71394
-#   MAY 26      10 JUN 26  14 14124 ...
 #
-# Key distinction: layout A uses [\t ]+ which matches tabs and spaces but NOT
-# newlines, keeping the match on the current line.  Layout B's [^\n]*\n crosses
-# exactly one newline.  Python's re engine tries left-to-right, so A fires first
-# when the amount is on the same line (GEPCO), preventing the LP-surcharge false
-# match that would occur if we relied on a "last number before TILL" strategy.
+# Layout C — new IESCO (2025+): a Urdu translation line sits between the label
+# and the amount (the label itself may also be split across two lines).
+#
+#   PAYABLE WITHIN
+#   DUE DATE
+#   مقررہ تاریخ تک واجب الادا
+#   156,295
+#
+# Python's re engine tries left-to-right, so A fires first when the amount is
+# on the same line (GEPCO).  B is tried next; it fails on C because the Urdu
+# line is not whitespace (\s* won't skip it).  C then captures correctly.
 #
 # Captured groups:
 #   group 1 — layout A (same-line, tab/space separated)
-#   group 2 — layout B (next-line)
+#   group 2 — layout B (next-line, no intervening content)
+#   group 3 — layout C (next-line after one intervening Urdu line)
 _AMOUNT_PAYABLE_RE = re.compile(
     # Layout A: amount on the same line, separated by tab(s) or space(s) — no newline
     r"PAYABLE\s+WITHIN\s+DUE\s+DATE[\t ]+([\d,]+(?:\.\d{1,2})?)"
     r"|"
-    # Layout B: amount on the next line after the label
-    r"PAYABLE\s+WITHIN\s+DUE\s+DATE[^\n]*\n\s*([\d,]+(?:\.\d{1,2})?)",
+    # Layout B: amount on the next line after the label (old IESCO/MEPCO/PESCO)
+    r"PAYABLE\s+WITHIN\s+DUE\s+DATE[^\n]*\n\s*([\d,]+(?:\.\d{1,2})?)"
+    r"|"
+    # Layout C: amount after label + one intervening line (new IESCO with Urdu translation)
+    r"PAYABLE\s+WITHIN\s+DUE\s+DATE[^\n]*\n[^\n]+\n\s*([\d,]+(?:\.\d{1,2})?)",
     re.IGNORECASE,
 )
 
@@ -129,14 +162,17 @@ _AMOUNT_AFTER_DUE_RE = re.compile(
 
 # Units consumed — label varies slightly across DISCOs.
 #
-# The value is on the SAME LINE, separated by whitespace:
+# Old format: label and value on the same line.
 #   UNITS CONSUMED    1301
 #
-# Bug fix: the old pattern had `[^\n]*` before the capture group, which greedily
-# consumed the digits before the group could match them.  Using `\s+` here means
-# "match the whitespace between the label and the number, then capture the number".
+# New IESCO format: colon-separated in the energy-details section.
+#   UNITS: 2614
+#
+# Two alternatives with separate capture groups so the caller can do group(1) or group(2).
 _UNITS_RE = re.compile(
-    r"(?:NET\s+UNITS|UNITS\s+CONSUMED|TOTAL\s+UNITS)\s+([\d,]+(?:\.\d{1,2})?)",
+    r"(?:NET\s+UNITS|UNITS\s+CONSUMED|TOTAL\s+UNITS)\s+([\d,]+(?:\.\d{1,2})?)"
+    r"|"
+    r"\bUNITS:\s*([\d,]+(?:\.\d{1,2})?)",
     re.IGNORECASE,
 )
 
@@ -149,35 +185,63 @@ _CONSUMER_NAME_RE = re.compile(
     re.IGNORECASE,
 )
 
-# GST amount from the GOVT CHARGES table column (e.g. "GST\t65814").
-# Negative lookahead (?!\s*#) excludes "IESCO GST # ..." and "GST # ..." lines
-# which contain a registration number, not an amount.
-# [\t ]+ restricts to the same line — avoids crossing newlines.
+# GST amount.
+#
+# Old format: tab-separated in the GOVT CHARGES table.
+#   GST\t65814
+#
+# New IESCO format: colon-separated in the taxes breakdown.
+#   GST: 21006
+#
+# Two exclusions via negative lookaheads:
+#   (?!\s*#)    — skips "GST # 700981300191" (consumer registration number)
+#   (?!\s+NO\b) — skips "IESCO GST NO: 26-00-2716-001-91" (provider registration)
+# [\t :] restricts to the same line and accepts tab (old) or colon (new).
 _GST_AMOUNT_RE = re.compile(
-    r"\bGST\b(?!\s*#)[\t ]+([\d,]+(?:\.\d{1,2})?)",
+    r"\bGST\b(?!\s*#)(?!\s+NO\b)[\t :]\s*([\d,]+(?:\.\d{1,2})?)",
     re.IGNORECASE,
 )
 
-# Income tax — always on the same line as the label.
+# Income tax.
+#
+# Old format: "INCOME TAX\t51324" (full label, tab-separated).
+# New IESCO format: "ITAX: 16074" (abbreviated label, colon-separated).
+# [\t :] accepts tab (old) or colon (new) as the separator.
 _INCOME_TAX_RE = re.compile(
-    r"INCOME\s+TAX[\t ]+([\d,]+(?:\.\d{1,2})?)",
+    r"(?:INCOME\s+TAX|ITAX)[\t :]\s*([\d,]+(?:\.\d{1,2})?)",
     re.IGNORECASE,
 )
 
-# Arrears — value is on the SAME LINE (tab/space separated).
-# [\t ]* (no newlines) ensures a blank ARREAR line returns None instead of
-# accidentally capturing the CURRENT BILL amount from the following line.
+# Arrears.
+#
+# Old format: "ARREAR\t12345" — label and value on the same line.
+# A blank old-format line ("ARREAR\t\n") returns None because [\t ]* matches
+# the tab but then the capture group requires digits, which aren't there.
+#
+# New IESCO format: vertical block with a Urdu translation line.
+#   Arrears
+#   بقایاجات
+#   2,516          ← or blank/absent when no arrears
+#
+# Two alternatives with separate capture groups so the caller can do group(1) or group(2).
 _ARREARS_RE = re.compile(
-    r"ARREAR[\t ]*([\d,]+(?:\.\d{1,2})?)",
+    # Old layout: same-line (no newline crossing)
+    r"ARREARS?[\t ]*([\d,]+(?:\.\d{1,2})?)"
+    r"|"
+    # New layout: label + Urdu line + value
+    r"ARREARS?[^\n]*\n[^\n]*\n\s*([\d,]+(?:\.\d{1,2})?)",
     re.IGNORECASE,
 )
 
-# Provider's own GST registration number — appears near the top of the bill as
-# "<DISCO> GST # 26-00-2716-001-91". A second "GST # <number>" later in the
-# document is the consumer's own registration, not the DISCO's, so .search()
-# (which stops at the first match) is what we want here.
+# Provider's own GST registration number.
+#
+# Old format: "IESCO GST # 26-00-2716-001-91"
+# New IESCO format: "IESCO GST NO: 26-00-2716-001-91"
+#
+# .search() stops at the first match, which is always the DISCO's own number
+# near the top of the bill (the consumer's STRN appears later as "STRN NO: ...").
 _PROVIDER_GST_NO_RE = re.compile(
-    r"GST\s*#\s*([\d\-]+)",
+    r"GST\s*(?:#|NO:?)\s*([\d\-]+)",
     re.IGNORECASE,
 )
 
@@ -275,6 +339,8 @@ def parse_bill_text(text: str) -> dict:
     normalised = re.sub(r" +", " ", text.upper())
 
     # ---- Dates ----
+    # Try the old tab-based horizontal table first (GEPCO, LESCO, MEPCO etc.).
+    # If that fails, fall back to the new vertical per-field layout (IESCO 2025+).
     m = _DATE_LINE_RE.search(normalised)
     if m:
         billing_month_str, issue_str, due_str = m.groups()
@@ -283,12 +349,26 @@ def parse_bill_text(text: str) -> dict:
             result["billing_month"], result["billing_year"] = my
         result["issue_date"] = _parse_dmy(issue_str)
         result["due_date"]   = _parse_dmy(due_str)
+    else:
+        m = _BILL_MONTH_VERTICAL_RE.search(normalised)
+        if m:
+            my = _parse_my(m.group(1))
+            if my:
+                result["billing_month"], result["billing_year"] = my
+
+        m = _ISSUE_DATE_VERTICAL_RE.search(normalised)
+        if m:
+            result["issue_date"] = _parse_dmy(m.group(1))
+
+        m = _DUE_DATE_VERTICAL_RE.search(normalised)
+        if m:
+            result["due_date"] = _parse_dmy(m.group(1))
 
     # ---- Amounts ----
     m = _AMOUNT_PAYABLE_RE.search(normalised)
     if m:
-        # One of the two layout groups will be None; pick whichever matched.
-        result["amount_payable"] = _parse_decimal(m.group(1) or m.group(2))
+        # Exactly one of the three layout groups will be non-None.
+        result["amount_payable"] = _parse_decimal(m.group(1) or m.group(2) or m.group(3))
 
     m = _AMOUNT_AFTER_DUE_RE.search(normalised)
     if m:
@@ -297,19 +377,35 @@ def parse_bill_text(text: str) -> dict:
     # ---- Units ----
     m = _UNITS_RE.search(normalised)
     if m:
-        result["units_consumed"] = _parse_decimal(m.group(1))
+        result["units_consumed"] = _parse_decimal(m.group(1) or m.group(2))
 
     # ---- Consumer name ----
-    # Collect consecutive lines after "NAME & ADDRESS" that contain no digits.
-    # The first digit-containing line marks the start of the address, so we stop
-    # there.  This captures 1–N name lines (e.g. company name + account holder).
+    # Skip Urdu-only lines (no ASCII letters) between the label and the name.
+    # For each name line, strip address suffixes that follow known keywords
+    # (PLOT, FLAT, HOUSE, SEC, BLOCK, STREET, H.NO) or a _____ separator —
+    # the new IESCO format puts name and full address on one line.
+    # Stop collecting when a line becomes empty after stripping or still has digits.
+    _ADDR_SUFFIX_RE = re.compile(
+        r",?\s*(?:_{3,}|(?:PLOT|FLAT|HOUSE|H\.?\s*NO|STREET|SECTOR|SEC|BLOCK)\b).*$",
+        re.IGNORECASE,
+    )
     m = _CONSUMER_NAME_RE.search(normalised)
     if m:
         name_lines = []
         for line in normalised[m.end():].splitlines():
             stripped = line.strip()
-            if not stripped or re.search(r"\d", stripped):
+            if not stripped:
                 break
+            if not re.search(r"[A-Z]", stripped):
+                continue  # Urdu/non-ASCII translation line — skip
+            clean = _ADDR_SUFFIX_RE.sub("", stripped).strip().rstrip(",").strip()
+            if clean != stripped:
+                # Address suffix was stripped — keep the name portion and stop.
+                if clean:
+                    name_lines.append(clean)
+                break
+            if re.search(r"\d", stripped):
+                break  # unmodified line still has digits — it's a pure address line
             name_lines.append(stripped)
         if name_lines:
             result["consumer_name"] = " ".join(name_lines)
@@ -324,10 +420,10 @@ def parse_bill_text(text: str) -> dict:
     if m:
         result["income_tax_amount"] = _parse_decimal(m.group(1))
 
-    # ---- Arrears (blank line → None; no cross-newline matching) ----
+    # ---- Arrears ----
     m = _ARREARS_RE.search(normalised)
     if m:
-        result["arrears"] = _parse_decimal(m.group(1))
+        result["arrears"] = _parse_decimal(m.group(1) or m.group(2))
 
     # ---- Provider GST registration number ----
     m = _PROVIDER_GST_NO_RE.search(normalised)
@@ -385,7 +481,7 @@ class PitcScraper(BaseScraper):
                 page = browser.new_page()
 
                 # Load the DISCO's bill portal homepage.
-                page.goto(self.portal_url, timeout=30_000)
+                page.goto(self.portal_url, timeout=40_000)
 
                 # Fill the reference number into the portal's search input.
                 # The PITC portal has a single visible text field on the page.
@@ -399,7 +495,7 @@ class PitcScraper(BaseScraper):
 
                 # Wait until the page is fully loaded (no pending network requests
                 # for 500 ms).  The bill renders as HTML, so networkidle is reliable.
-                page.wait_for_load_state("networkidle", timeout=20_000)
+                page.wait_for_load_state("networkidle", timeout=40_000)
 
                 # Extract all visible text from the page.  Because the bill is
                 # rendered as selectable HTML text (not an image), inner_text()
@@ -483,10 +579,50 @@ if __name__ == "__main__":
         "152297"
     )
 
+    # New IESCO format (2025+): vertical labeled blocks with Urdu translations.
+    sample_iesco_new = (
+        "IESCO GST NO: 26-00-2716-001-91\n"
+        "NAME & ADDRESS\n"
+        "نام و پتہ\n"
+        "Askari Bank Limited I-9, ______________________________, Plot 2-A Flat 01, Sec I-9/M Ibd\n"
+        "UNITS: 2614\n"
+        "BILL MONTH\n"
+        "مہینہ بل\n"
+        "JUN 26\n"
+        "READING DATE\n"
+        "تاریخ ریڈنگ\n"
+        "17 JUN 26\n"
+        "ISSUE DATE\n"
+        "تاریخ اجراء\n"
+        "18 JUN 26\n"
+        "⚠ DUE DATE\n"
+        "مقررہ تاریخ\n"
+        "29 JUN 26\n"
+        "PAYABLE WITHIN\n"
+        "DUE DATE\n"
+        "مقررہ تاریخ تک واجب الادا\n"
+        "156,295\n"
+        "PAYABLE\n"
+        "AFTER DUE\n"
+        "DATE\n"
+        "مقررہ تاریخ کے بعد واجب الادا\n"
+        "5,835\n"
+        "Till 02-JUL-26\n"
+        "162,130\n"
+        "After 02-JUL-26\n"
+        "167,965\n"
+        "----- TAXES = 37080 -----\n"
+        "GST: 21006\n"
+        "ITAX: 16074\n"
+        "Arrears\n"
+        "بقایاجات\n"
+    )
+
     for label, sample in [
-        ("IESCO real bill", sample_iesco),
-        ("IESCO multi-line", sample_multiline),
+        ("IESCO real bill (old format)", sample_iesco),
+        ("IESCO multi-line (old format)", sample_multiline),
         ("GEPCO tab-separated", sample_gepco),
+        ("IESCO new format (2025+)", sample_iesco_new),
     ]:
         print(f"\n--- {label} ---")
         result = parse_bill_text(sample)

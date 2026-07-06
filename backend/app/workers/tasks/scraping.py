@@ -183,7 +183,7 @@ def scrape_account(self, scrape_job_id: int):
       2. Mark the job RUNNING, increment attempt_count, open a ScrapeAttempt row.
       3. Call the provider's scraper to fetch and parse the bill page.
       4. On failure: record the error and set job status to RETRYING or FAILED.
-      5. On success: compute a SHA-256 fingerprint and skip if already stored.
+      5. Validate required fields; compute a SHA-256 fingerprint and skip if already stored.
       6. Insert the new Bill row and an initial UNPAID status history entry.
       7. Commit everything and return a summary dict.
 
@@ -239,25 +239,6 @@ def scrape_account(self, scrape_job_id: int):
             _on_failure(db, job, attempt, f"Parser returned None for: {missing}")
             db.commit()
             return {"job_id": scrape_job_id, "status": "FAILED", "error": f"Incomplete parse: {missing}"}
-
-        # ---- 4b. Enforce billing-cycle scoping ----
-        # This job exists for ONE specific billing cycle — the month/year it was
-        # created in (job.scheduled_for). If the portal hands back a bill for any
-        # other cycle (e.g. a stale/backlog bill still showing from last month),
-        # it is explicitly rejected here rather than stored — we never want to
-        # silently accept "whatever the portal happened to return". A mismatch is
-        # treated as a soft failure so retry_pending_jobs tries again tomorrow,
-        # the same as "bill not generated yet" (architecture §12, step 2).
-        expected_year, expected_month = job.scheduled_for.year, job.scheduled_for.month
-        if (result["billing_year"], result["billing_month"]) != (expected_year, expected_month):
-            _on_failure(
-                db, job, attempt,
-                f"Portal returned a bill for {result['billing_month']}/{result['billing_year']} "
-                f"but this job is scoped to {expected_month}/{expected_year} — "
-                f"rejecting (not this cycle's bill).",
-            )
-            db.commit()
-            return {"job_id": scrape_job_id, "status": "FAILED", "error": "Billing cycle mismatch"}
 
         # ---- 5. Pop non-bill metadata from the result ----
         # portal_status drives the initial BillStatusHistory entry below.

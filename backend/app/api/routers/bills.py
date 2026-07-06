@@ -91,6 +91,17 @@ class BillDetail(BaseModel):
     created_at: datetime
 
 
+class BulkMarkPaidRequest(BaseModel):
+    bill_ids: list[int]
+    note: str | None = None
+
+
+class BulkMarkPaidResponse(BaseModel):
+    succeeded: list[int]
+    already_paid: list[int]
+    failed: list[int]
+
+
 class StatusUpdateRequest(BaseModel):
     """
     Body for POST /bills/{bill_id}/status.
@@ -293,6 +304,78 @@ def list_bills(
     ]
 
     return BillsPage(items=items, total=total)
+
+
+@router.post("/bulk-mark-paid", response_model=BulkMarkPaidResponse, status_code=status.HTTP_200_OK)
+def bulk_mark_paid(
+    body: BulkMarkPaidRequest,
+    db: Session = Depends(get_db),
+    admin: AdminUser = Depends(get_current_admin),
+    _region_scope: int | None = Depends(get_region_scope),
+) -> BulkMarkPaidResponse:
+    """
+    Mark multiple bills as PAID in one request.
+
+    Each bill is processed independently — already-PAID bills are skipped (not an
+    error), bills outside the caller's region scope are recorded as failed.
+    Returns three lists: succeeded, already_paid, failed.
+    """
+    succeeded, already_paid, failed = [], [], []
+
+    for bill_id in body.bill_ids:
+        try:
+            bill = db.get(Bill, bill_id)
+            if bill is None:
+                failed.append(bill_id)
+                continue
+
+            if _region_scope is not None:
+                in_scope = db.execute(
+                    select(Bill.bill_id)
+                    .join(UtilityAccount, Bill.account_id == UtilityAccount.account_id)
+                    .join(Branch,         UtilityAccount.branch_id == Branch.branch_id)
+                    .join(Area,           Branch.area_id == Area.area_id)
+                    .where(Bill.bill_id == bill_id, Area.region_id == _region_scope)
+                ).one_or_none()
+                if in_scope is None:
+                    failed.append(bill_id)
+                    continue
+
+            latest = db.scalar(
+                select(BillStatusHistory)
+                .where(BillStatusHistory.bill_id == bill_id)
+                .order_by(BillStatusHistory.status_id.desc())
+                .limit(1)
+            )
+            if latest is not None and latest.status == BillStatus.PAID:
+                already_paid.append(bill_id)
+                continue
+
+            previous_status = latest.status.value if latest is not None else None
+            db.add(BillStatusHistory(
+                bill_id=bill_id,
+                status=BillStatus.PAID,
+                is_manual=True,
+                changed_by=admin.user_id,
+                note=body.note,
+            ))
+            write_audit(
+                db,
+                actor_id=admin.user_id,
+                action="BILL_MARK_PAID",
+                entity_type="bill",
+                entity_id=bill_id,
+                before={"status": previous_status},
+                after={"status": BillStatus.PAID.value, "note": body.note, "is_manual": True},
+            )
+            auto_resolve(db, alert_type=AlertType.OVERDUE_BILL, entity_type="bill",
+                         entity_id=bill_id, resolved_by=admin.user_id)
+            succeeded.append(bill_id)
+        except Exception:
+            failed.append(bill_id)
+
+    db.commit()
+    return BulkMarkPaidResponse(succeeded=succeeded, already_paid=already_paid, failed=failed)
 
 
 @router.get("/{bill_id}", response_model=BillDetail)

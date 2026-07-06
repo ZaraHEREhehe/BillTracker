@@ -10,6 +10,7 @@ import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
 import UserAvatarMenu from '../../components/UserAvatarMenu';
 import MarkPaidModal from '../../components/MarkPaidModal';
+import BulkMarkPaidModal from '../../components/BulkMarkPaidModal';
 import Toast from '../../components/Toast';
 import BillDetailDrawer from './components/BillDetailDrawer';
 
@@ -84,6 +85,9 @@ function SkeletonRow() {
   const widths = [130, 80, 90, 75, 65, 55, 55, 50, 70, 60, 55];
   return (
     <tr className="border-b border-brand-shell">
+      <td className="px-3 py-[12px]">
+        <div className="h-[14px] w-[14px] bg-brand-shell rounded animate-pulse"/>
+      </td>
       <td className="px-4 py-[12px]">
         <div className="h-[12px] w-[130px] bg-brand-shell rounded animate-pulse mb-[5px]"/>
         <div className="h-[10px] w-[85px] bg-brand-shell rounded animate-pulse"/>
@@ -183,6 +187,10 @@ export default function BillsPage() {
   const [searchInput, setSearchInput] = useState('');
   const searchTimer = useRef(null);
 
+  // ── Selection state (for bulk mark-paid) ─────────────────────────────────────
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [bulkModal,   setBulkModal]   = useState(false);
+
   // ── Modal / toast (for table-level mark-paid) ─────────────────────────────────
   const [modal, setModal] = useState(null);   // BillSummary | null
   const [toast, setToast] = useState(null);   // string | null
@@ -253,7 +261,10 @@ export default function BillsPage() {
     }
   }, []);
 
-  useEffect(() => { fetchBills(filters); }, [filters, fetchBills]);
+  useEffect(() => {
+    setSelectedIds(new Set()); // clear selection whenever filters/page changes
+    fetchBills(filters);
+  }, [filters, fetchBills]);
 
   // ── Filter handlers ───────────────────────────────────────────────────────────
 
@@ -300,6 +311,22 @@ export default function BillsPage() {
     ));
     setModal(null);
     setToast('Bill successfully marked as Paid');
+  }
+
+  // ── Bulk mark-paid success ────────────────────────────────────────────────────
+  function handleBulkPaidSuccess({ succeeded, already_paid, failed }) {
+    setBills(prev => prev.map(b =>
+      succeeded.includes(b.bill_id) ? { ...b, current_status: 'PAID' } : b
+    ));
+    setSelectedIds(new Set());
+    setBulkModal(false);
+    const n = succeeded.length;
+    const skipped = already_paid.length;
+    const parts = [];
+    if (n)       parts.push(`${n} bill${n !== 1 ? 's' : ''} marked as Paid`);
+    if (skipped) parts.push(`${skipped} already Paid`);
+    if (failed.length) parts.push(`${failed.length} failed`);
+    setToast(parts.join(' · '));
   }
 
   // ── Drawer status sync: called by BillDetailDrawer after mark-paid ────────────
@@ -472,9 +499,31 @@ export default function BillsPage() {
               className="flex-1 overflow-auto"
               style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}
             >
-              <table className="w-full border-collapse" style={{ minWidth: 1060 }}>
+              <table className="w-full border-collapse" style={{ minWidth: 1080 }}>
                 <thead>
                   <tr className="sticky top-0 z-10 bg-brand-shell border-b border-[rgba(102,126,234,.08)]">
+                    <th className="px-3 py-[10px] text-left" style={{ width: 36 }}>
+                      {(() => {
+                        const selectableBills = bills.filter(b => b.current_status !== 'PAID');
+                        const allSelected = selectableBills.length > 0 && selectableBills.every(b => selectedIds.has(b.bill_id));
+                        const someSelected = selectableBills.some(b => selectedIds.has(b.bill_id));
+                        return (
+                          <input
+                            type="checkbox"
+                            checked={allSelected}
+                            ref={el => { if (el) el.indeterminate = someSelected && !allSelected; }}
+                            onChange={() => {
+                              if (allSelected) {
+                                setSelectedIds(new Set());
+                              } else {
+                                setSelectedIds(new Set(selectableBills.map(b => b.bill_id)));
+                              }
+                            }}
+                            className="w-[14px] h-[14px] rounded cursor-pointer accent-[#667eea]"
+                          />
+                        );
+                      })()}
+                    </th>
                     <SortTh col="branch_name"    label="Branch"     sort={sort} onSort={handleSort} style={{ width: 190, paddingLeft: 16 }}/>
                     <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-left whitespace-nowrap" style={{ width: 110 }}>DISCO</th>
                     <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-left whitespace-nowrap" style={{ width: 115 }}>Consumer No.</th>
@@ -495,7 +544,7 @@ export default function BillsPage() {
 
                   ) : bills.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="py-[52px] text-center">
+                      <td colSpan={12} className="py-[52px] text-center">
                         <div
                           className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mx-auto mb-3"
                           style={{ background: 'rgba(102,126,234,.08)' }}
@@ -523,8 +572,22 @@ export default function BillsPage() {
                     <tr
                       key={bill.bill_id}
                       onClick={() => navigate(`/bills/${bill.bill_id}`)}
-                      className="border-b border-brand-shell cursor-pointer hover:bg-[rgba(102,126,234,.025)] transition-colors group"
+                      className={`border-b border-brand-shell cursor-pointer transition-colors group ${selectedIds.has(bill.bill_id) ? 'bg-[rgba(102,126,234,.05)]' : 'hover:bg-[rgba(102,126,234,.025)]'}`}
                     >
+                      <td className="px-3 py-[11px]" onClick={e => e.stopPropagation()}>
+                        {bill.current_status !== 'PAID' && (
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(bill.bill_id)}
+                            onChange={() => setSelectedIds(prev => {
+                              const next = new Set(prev);
+                              next.has(bill.bill_id) ? next.delete(bill.bill_id) : next.add(bill.bill_id);
+                              return next;
+                            })}
+                            className="w-[14px] h-[14px] rounded cursor-pointer accent-[#667eea]"
+                          />
+                        )}
+                      </td>
                       <td className="px-4 py-[11px]">
                         <div className="text-[12px] font-semibold text-brand-text group-hover:text-brand-blueDeep transition-colors leading-tight truncate max-w-[160px]">
                           {bill.branch_name}
@@ -590,6 +653,40 @@ export default function BillsPage() {
               onChange={newOffset => setFilters(f => ({ ...f, offset: newOffset }))}
             />
           </div>
+        {/* ── Bulk action bar ── */}
+        {selectedIds.size > 0 && (
+          <div
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-5 py-3 rounded-[18px] shadow-[0_8px_32px_rgba(0,0,0,.22)] z-50"
+            style={{ background: 'rgba(22,22,42,.96)', backdropFilter: 'blur(10px)' }}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="text-[12px] font-bold text-white px-[9px] py-[2px] rounded-full"
+                style={{ background: GRADIENT }}
+              >
+                {selectedIds.size}
+              </span>
+              <span className="text-[12px] text-white/80">
+                bill{selectedIds.size !== 1 ? 's' : ''} selected
+              </span>
+            </div>
+            <div className="w-px h-[20px] bg-white/20"/>
+            <button
+              onClick={() => setBulkModal(true)}
+              className="flex items-center gap-2 text-[12px] font-bold text-white px-4 py-[7px] rounded-[10px] transition-opacity hover:opacity-85"
+              style={{ background: GRADIENT }}
+            >
+              <i className="fa fa-check-double text-[10px]"/>
+              Mark as Paid
+            </button>
+            <button
+              onClick={() => setSelectedIds(new Set())}
+              className="w-[28px] h-[28px] rounded-[8px] flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <i className="fa fa-times text-[11px]"/>
+            </button>
+          </div>
+        )}
         </main>
 
       {/* Table-level mark-paid modal */}
@@ -598,6 +695,16 @@ export default function BillsPage() {
           bill={modal}
           onClose={() => setModal(null)}
           onSuccess={handleTablePaidSuccess}
+        />
+      )}
+
+      {/* Bulk mark-paid modal */}
+      {bulkModal && (
+        <BulkMarkPaidModal
+          count={selectedIds.size}
+          billIds={[...selectedIds]}
+          onClose={() => setBulkModal(false)}
+          onSuccess={handleBulkPaidSuccess}
         />
       )}
 

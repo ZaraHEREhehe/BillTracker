@@ -49,6 +49,20 @@ export async function getBillDetail(billId) {
 }
 
 /**
+ * Mark multiple bills as PAID in one request.
+ * POST /bills/bulk-mark-paid  { bill_ids: [...], note? }
+ * Returns { succeeded, already_paid, failed }
+ */
+export async function bulkMarkBillsPaid(billIds, note = null) {
+  const res = await request('/bills/bulk-mark-paid', {
+    method: 'POST',
+    body: JSON.stringify({ bill_ids: billIds, note }),
+  });
+  if (!res.ok) throw new Error(`Bulk mark paid failed (${res.status})`);
+  return res.json();
+}
+
+/**
  * Fetch status history for one bill, oldest-first.
  * GET /bills/{billId}/history → StatusHistoryEntry[]
  */
