@@ -90,6 +90,11 @@ class BranchSummary(BaseModel):
     overdue_count: int
 
 
+class BranchPage(BaseModel):
+    items: list[BranchSummary]
+    total: int
+
+
 class BranchDetail(BaseModel):
     """Full branch info including the complete geography chain."""
     branch_id: int
@@ -271,17 +276,21 @@ def _get_branch_detail(db: Session, branch_id: int) -> BranchDetail:
 # Endpoints
 # ---------------------------------------------------------------------------
 
-@router.get("/", response_model=list[BranchSummary])
+@router.get("/", response_model=BranchPage)
 def list_branches(
     is_active:    bool | None        = Query(default=None, description="Filter by active status"),
     region_id:    int | None         = Query(default=None, description="Filter by region"),
     area_id:      int | None         = Query(default=None, description="Filter by area"),
+    region_ids:   list[int]          = Query(default=[], description="Filter by multiple regions"),
+    area_ids:     list[int]          = Query(default=[], description="Filter by multiple areas"),
     banking_type: BankingType | None = Query(default=None, description="Filter by banking type (CONVENTIONAL or ISLAMIC)"),
     search:       str | None         = Query(default=None, description="Case-insensitive search on branch_name or branch_code"),
+    limit:        int                = Query(default=20,   ge=1, le=200),
+    offset:       int                = Query(default=0,    ge=0),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
     _region_scope: int | None = Depends(get_region_scope),
-) -> list[BranchSummary]:
+) -> BranchPage:
     """
     Return all branches with area, region, account count, and overdue bill count.
 
@@ -344,13 +353,21 @@ def list_branches(
         .order_by(Region.region_desc, Area.area_name, Branch.branch_code)
     )
 
-    effective_region_id = _region_scope if _region_scope is not None else region_id
-
     if is_active is not None:
         query = query.where(Branch.is_active == is_active)
-    if effective_region_id is not None:
-        query = query.where(Region.region_id == effective_region_id)
-    if area_id is not None:
+
+    # Region: _region_scope always wins, then list, then single value
+    if _region_scope is not None:
+        query = query.where(Region.region_id == _region_scope)
+    elif region_ids:
+        query = query.where(Region.region_id.in_(region_ids))
+    elif region_id is not None:
+        query = query.where(Region.region_id == region_id)
+
+    # Area: list takes precedence over single value
+    if area_ids:
+        query = query.where(Area.area_id.in_(area_ids))
+    elif area_id is not None:
         query = query.where(Area.area_id == area_id)
     if banking_type is not None:
         query = query.where(Branch.banking_type == banking_type)
@@ -360,25 +377,30 @@ def list_branches(
             or_(Branch.branch_name.ilike(term), Branch.branch_code.ilike(term))
         )
 
-    rows = db.execute(query).all()
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
 
-    return [
-        BranchSummary(
-            branch_id=b.branch_id,
-            branch_code=b.branch_code,
-            branch_name=b.branch_name,
-            banking_type=b.banking_type.value,
-            is_active=b.is_active,
-            area_id=a.area_id,
-            area_name=a.area_name,
-            region_id=r.region_id,
-            region_desc=r.region_desc,
-            created_at=b.created_at,
-            account_count=acnt or 0,
-            overdue_count=ov or 0,
-        )
-        for b, a, r, acnt, ov in rows
-    ]
+    rows = db.execute(query.offset(offset).limit(limit)).all()
+
+    return BranchPage(
+        total=total or 0,
+        items=[
+            BranchSummary(
+                branch_id=b.branch_id,
+                branch_code=b.branch_code,
+                branch_name=b.branch_name,
+                banking_type=b.banking_type.value,
+                is_active=b.is_active,
+                area_id=a.area_id,
+                area_name=a.area_name,
+                region_id=r.region_id,
+                region_desc=r.region_desc,
+                created_at=b.created_at,
+                account_count=acnt or 0,
+                overdue_count=ov or 0,
+            )
+            for b, a, r, acnt, ov in rows
+        ],
+    )
 
 
 @router.get("/{branch_id}", response_model=BranchDetail)

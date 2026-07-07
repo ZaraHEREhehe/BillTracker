@@ -16,7 +16,6 @@ const NAV_ITEMS = [
   { icon: 'fa-spider',              title: 'Scraping',   path: '/scraping', roles: ['SUPER_ADMIN', 'ADMIN'] },
   { icon: 'fa-chart-bar',            title: 'Reports',    path: '/reports'   },
   { icon: 'fa-bell',                title: 'Alerts',     path: '/alerts'    },
-  { icon: 'fa-users',               title: 'Users',      path: '/users',    roles: ['SUPER_ADMIN', 'ADMIN'] },
   { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs', roles: ['SUPER_ADMIN'] },
 ];
 
@@ -86,18 +85,22 @@ export default function Sidebar() {
       }}
     >
       {/* Logo */}
-      <svg
-        className="flex-shrink-0 mb-[24px]"
-        style={{ alignSelf: 'center', width: 44, height: 44, cursor: 'pointer' }}
-        viewBox="0 0 60 60"
-        fill="none"
+      <div
+        className="flex-shrink-0 mb-[20px] flex flex-col items-center cursor-pointer overflow-hidden w-full"
         onClick={() => navigate('/')}
+        title="Askari Bank"
       >
-        <polygon points="30,3 57,30 30,30"  fill="#667eea"/>
-        <polygon points="3,30 30,30 30,57"  fill="#9ca3af"/>
-        <polygon points="30,3 3,30 30,30"   fill="#7c3aed"/>
-        <polygon points="57,30 30,30 30,57" fill="#764ba2"/>
-      </svg>
+        <img
+          src="/logo.png"
+          alt="Askari Bank"
+          style={{
+            width: collapsed ? 36 : 120,
+            height: 'auto',
+            objectFit: 'contain',
+            transition: 'width 300ms cubic-bezier(0.65,0,0.35,1)',
+          }}
+        />
+      </div>
 
       {/* Nav items */}
       {visibleItems.map(({ icon, title, path }) => {

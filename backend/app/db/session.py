@@ -20,9 +20,12 @@ Base = declarative_base()
 
 
 def get_db():
-    """FastAPI dependency: yields a DB session and always closes it."""
+    """FastAPI dependency: yields a DB session, rolls back on error, always closes."""
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

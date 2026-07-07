@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import MultiSelect from '../../components/MultiSelect';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getBranches } from '../../api/branches';
@@ -119,6 +120,31 @@ function BranchRow({ branch, onClick }) {
 
 // ── Skeleton rows ─────────────────────────────────────────────────────────────
 
+function Pagination({ total, limit, offset, onChange }) {
+  const currentPage = Math.floor(offset / limit) + 1;
+  const totalPages  = Math.max(1, Math.ceil(total / limit));
+  const from = total === 0 ? 0 : offset + 1;
+  const to   = Math.min(offset + limit, total);
+  return (
+    <div className="flex items-center justify-between px-5 py-[10px] border-t border-brand-shell flex-shrink-0">
+      <span className="text-[11px] text-brand-textDim">
+        {total === 0 ? 'No results' : `${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()}`}
+      </span>
+      <div className="flex items-center gap-2">
+        <button disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}
+          className="h-[30px] px-[10px] rounded-[8px] text-[11px] font-medium border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+          <i className="fa fa-chevron-left text-[9px] mr-[5px]"/>Prev
+        </button>
+        <span className="text-[11px] text-brand-textDim tabular-nums px-1">{currentPage} / {totalPages}</span>
+        <button disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}
+          className="h-[30px] px-[10px] rounded-[8px] text-[11px] font-medium border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+          Next<i className="fa fa-chevron-right text-[9px] ml-[5px]"/>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SkeletonRows() {
   return Array.from({ length: 12 }, (_, i) => (
     <div key={i} className="flex items-center gap-3 px-5 py-[11px] border-b border-brand-shell">
@@ -194,6 +220,7 @@ export default function BranchesPage() {
 
   // ── Data ────────────────────────────────────────────────────────────────────
   const [branches,       setBranches]       = useState([]);
+  const [total,          setTotal]          = useState(0);
   const [areas,          setAreas]          = useState([]);
   const [loading,        setLoading]        = useState(true);
   const [error,          setError]          = useState(null);
@@ -203,14 +230,22 @@ export default function BranchesPage() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [toast,           setToast]           = useState(null);
 
-  // ── Filters ─────────────────────────────────────────────────────────────────
+  // ── Filters + pagination ─────────────────────────────────────────────────────
   const [filters, setFilters] = useState({
     is_active:    '',
     region_id:    isRU ? String(user?.region_id ?? '') : '',
     area_id:      '',
+    region_ids:   isRU && user?.region_id ? [user.region_id] : [],
+    area_ids:     [],
     banking_type: '',
     search:       '',
+    limit:        20,
+    offset:       0,
   });
+  const [selectedRegionIds,  setSelectedRegionIds]  = useState(
+    isRU && user?.region_id ? new Set([user.region_id]) : new Set()
+  );
+  const [selectedAreaIds,    setSelectedAreaIds]    = useState(new Set());
   const [searchInput, setSearchInput] = useState('');
   const searchTimer = useRef(null);
 
@@ -221,20 +256,19 @@ export default function BranchesPage() {
     return [...seen.entries()].map(([region_id, region_desc]) => ({ region_id, region_desc }));
   }, [areas]);
 
-  const visibleAreas = useMemo(
-    () => filters.region_id
-      ? areas.filter(a => a.region_id === Number(filters.region_id))
-      : areas,
-    [areas, filters.region_id],
-  );
+  const visibleAreas = useMemo(() => {
+    return selectedRegionIds.size > 0
+      ? areas.filter(a => selectedRegionIds.has(a.region_id))
+      : areas;
+  }, [areas, selectedRegionIds]);
 
   const lockedRegionDesc = useMemo(() => {
     if (!isRU) return null;
-    return areas.find(a => a.region_id === Number(filters.region_id))?.region_desc ?? null;
-  }, [isRU, areas, filters.region_id]);
+    return regions.find(r => selectedRegionIds.has(r.region_id))?.region_desc ?? null;
+  }, [isRU, regions, selectedRegionIds]);
 
   const hasActiveFilters = !!(
-    filters.is_active || filters.region_id || filters.area_id ||
+    filters.is_active || selectedRegionIds.size || selectedAreaIds.size ||
     filters.banking_type || searchInput
   );
 
@@ -247,6 +281,18 @@ export default function BranchesPage() {
     getAreas().then(setAreas).catch(() => {});
   }, []);
 
+  // ── Sync region/area multiselects into array filter fields ──────────────────
+  useEffect(() => {
+    setFilters(f => ({
+      ...f,
+      region_ids: [...selectedRegionIds],
+      area_ids:   [...selectedAreaIds],
+      region_id:  isRU ? String(user?.region_id ?? '') : '',
+      area_id:    '',
+      offset:     0,
+    }));
+  }, [selectedRegionIds, selectedAreaIds, isRU, user?.region_id]);
+
   // ── Fetch branches whenever filters change ───────────────────────────────────
   const fetchBranches = useCallback(async (f) => {
     setLoading(true);
@@ -254,12 +300,15 @@ export default function BranchesPage() {
     try {
       const data = await getBranches({
         is_active:    f.is_active    || undefined,
-        region_id:    f.region_id    || undefined,
-        area_id:      f.area_id      || undefined,
+        region_ids:   f.region_ids   ?? [],
+        area_ids:     f.area_ids     ?? [],
         banking_type: f.banking_type || undefined,
         search:       f.search       || undefined,
+        limit:        f.limit,
+        offset:       f.offset,
       });
-      setBranches(data);
+      setBranches(data.items);
+      setTotal(data.total);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -272,28 +321,47 @@ export default function BranchesPage() {
   // ── Filter handlers ──────────────────────────────────────────────────────────
 
   function setFilter(key, value) {
-    setFilters(f => ({ ...f, [key]: value }));
+    setFilters(f => ({ ...f, [key]: value, offset: 0 }));
   }
 
-  function handleRegionChange(e) {
-    setFilters(f => ({ ...f, region_id: e.target.value, area_id: '' }));
+  function handleRegionChange(newSet) {
+    setSelectedRegionIds(newSet);
+    // Drop area selections that no longer belong to selected regions
+    if (newSet.size > 0) {
+      const validIds = new Set(areas.filter(a => newSet.has(a.region_id)).map(a => a.area_id));
+      setSelectedAreaIds(prev => new Set([...prev].filter(id => validIds.has(id))));
+    } else {
+      setSelectedAreaIds(new Set());
+    }
   }
 
   function handleSearchChange(val) {
     setSearchInput(val);
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
-      setFilters(f => ({ ...f, search: val }));
+      setFilters(f => ({ ...f, search: val, offset: 0 }));
     }, 350);
   }
 
   function clearFilters() {
     setSearchInput('');
     clearTimeout(searchTimer.current);
-    setFilters({ is_active: '', region_id: '', area_id: '', banking_type: '', search: '' });
+    setSelectedRegionIds(isRU && user?.region_id ? new Set([user.region_id]) : new Set());
+    setSelectedAreaIds(new Set());
+    setFilters(f => ({
+      ...f,
+      is_active: '',
+      region_id: isRU ? String(user?.region_id ?? '') : '',
+      area_id: '',
+      region_ids: isRU && user?.region_id ? [user.region_id] : [],
+      area_ids: [],
+      banking_type: '',
+      search: '',
+      offset: 0,
+    }));
   }
 
-  // ── Group branches by region (server returns them sorted by region > area > code) ──
+  // ── Group branches by region for display ─────────────────────────────────────
   const grouped = useMemo(() => {
     const map = new Map();
     branches.forEach(b => {
@@ -364,7 +432,7 @@ export default function BranchesPage() {
                     className="text-[10px] font-bold text-white px-[9px] py-[3px] rounded-full"
                     style={{ background: GRADIENT }}
                   >
-                    {branches.length.toLocaleString()}
+                    {total.toLocaleString()}
                   </span>
                 )}
               </div>
@@ -399,7 +467,7 @@ export default function BranchesPage() {
           </div>
 
           {/* ── Filter bar ── */}
-          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 flex-wrap mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
             <ActiveToggle
               value={filters.is_active}
               onChange={v => setFilter('is_active', v)}
@@ -413,56 +481,57 @@ export default function BranchesPage() {
                 <span>{lockedRegionDesc ?? `Region ${filters.region_id}`}</span>
               </div>
             ) : (
-              <FilterSelect
-                value={filters.region_id}
+              <MultiSelect
+                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
+                selected={selectedRegionIds}
                 onChange={handleRegionChange}
                 placeholder="All Regions"
-                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
-                style={{ width: 130 }}
+                searchable
+                style={{ width: 148 }}
               />
             )}
-            <FilterSelect
-              value={filters.area_id}
-              onChange={e => setFilter('area_id', e.target.value)}
-              placeholder="All Areas"
+            <MultiSelect
               options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
-              style={{ width: 128 }}
+              selected={selectedAreaIds}
+              onChange={setSelectedAreaIds}
+              placeholder="All Areas"
+              searchable
+              style={{ width: 140 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <FilterSelect
-              value={filters.banking_type}
-              onChange={e => setFilter('banking_type', e.target.value)}
-              placeholder="All Types"
+            <MultiSelect
               options={[
                 { value: 'CONVENTIONAL', label: 'Conventional' },
                 { value: 'ISLAMIC',      label: 'Islamic'      },
               ]}
-              style={{ width: 128 }}
+              selected={new Set(filters.banking_type ? [filters.banking_type] : [])}
+              onChange={s => setFilter('banking_type', s.size === 1 ? [...s][0] : '')}
+              placeholder="All Types"
+              style={{ width: 130 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <div className="relative flex-shrink-0">
+            <div className="relative flex-1 min-w-[140px]">
               <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[10px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="text"
                 value={searchInput}
                 onChange={e => handleSearchChange(e.target.value)}
-                placeholder="Branch name or code"
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
-                style={{ width: 170 }}
+                placeholder="Search branch name or code"
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
               />
             </div>
 
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="ml-auto flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
+                className="flex-shrink-0 flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
               >
                 <i className="fa fa-times-circle text-[11px]"/>
-                Clear filters
+                Clear
               </button>
             )}
           </div>
@@ -488,7 +557,7 @@ export default function BranchesPage() {
 
             {/* Scrollable list */}
             <div
-              className="flex-1 overflow-auto"
+              className="flex-1 min-h-0 overflow-auto"
               style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}
             >
               {loading ? (
@@ -531,6 +600,12 @@ export default function BranchesPage() {
                 ))
               )}
             </div>
+            <Pagination
+              total={total}
+              limit={filters.limit}
+              offset={filters.offset}
+              onChange={off => setFilters(f => ({ ...f, offset: off }))}
+            />
           </div>
         </main>
 

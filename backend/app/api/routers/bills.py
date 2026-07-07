@@ -185,10 +185,16 @@ def list_bills(
     region_id:         int | None        = Query(default=None, description="Filter by region"),
     area_id:           int | None        = Query(default=None, description="Filter by area"),
     provider_id:       int | None        = Query(default=None, description="Filter by utility provider"),
+    region_ids:        list[int]         = Query(default=[], description="Filter by multiple regions"),
+    area_ids:          list[int]         = Query(default=[], description="Filter by multiple areas"),
+    provider_ids:      list[int]         = Query(default=[], description="Filter by multiple providers"),
+    statuses:          list[str]         = Query(default=[], description="Filter by multiple statuses"),
     billing_month:     int | None        = Query(default=None, ge=1, le=12),
     billing_year:      int | None        = Query(default=None, description="Exact billing year"),
     billing_year_from: int | None        = Query(default=None, description="Billing year >= value"),
     billing_year_to:   int | None        = Query(default=None, description="Billing year <= value"),
+    due_date_from:     date | None       = Query(default=None, description="Due date >= value"),
+    due_date_to:       date | None       = Query(default=None, description="Due date <= value"),
     bill_status:       BillStatus | None = Query(default=None, alias="status"),
     search:            str | None        = Query(default=None, max_length=100,
                                                  description="Search consumer_no or branch_name"),
@@ -223,21 +229,33 @@ def list_bills(
             .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id)
         )
 
-    # Region scope: Regional Users are locked to their region regardless of what was passed.
-    effective_region_id = _region_scope if _region_scope is not None else region_id
-
     # Build WHERE clauses once, apply to both count and items queries.
     where: list = []
     if account_id is not None:
         where.append(Bill.account_id == account_id)
     if branch_id is not None:
         where.append(Branch.branch_id == branch_id)
-    if effective_region_id is not None:
-        where.append(Region.region_id == effective_region_id)
-    if area_id is not None:
+
+    # Region: _region_scope always wins (locked RU), then list, then single value
+    if _region_scope is not None:
+        where.append(Region.region_id == _region_scope)
+    elif region_ids:
+        where.append(Region.region_id.in_(region_ids))
+    elif region_id is not None:
+        where.append(Region.region_id == region_id)
+
+    # Area: list takes precedence over single value
+    if area_ids:
+        where.append(Area.area_id.in_(area_ids))
+    elif area_id is not None:
         where.append(Area.area_id == area_id)
-    if provider_id is not None:
+
+    # Provider: list takes precedence over single value
+    if provider_ids:
+        where.append(UtilityProvider.provider_id.in_(provider_ids))
+    elif provider_id is not None:
         where.append(UtilityProvider.provider_id == provider_id)
+
     if billing_month is not None:
         where.append(Bill.billing_month == billing_month)
     if billing_year is not None:
@@ -246,10 +264,19 @@ def list_bills(
         where.append(Bill.billing_year >= billing_year_from)
     if billing_year_to is not None:
         where.append(Bill.billing_year <= billing_year_to)
-    if bill_status is not None:
-        # Filtering on the outer-joined table implicitly excludes NULL rows
-        # (bills with no status history), which is the correct behaviour.
+    if due_date_from is not None:
+        where.append(Bill.due_date >= due_date_from)
+    if due_date_to is not None:
+        where.append(Bill.due_date <= due_date_to)
+
+    # Status: list takes precedence over single value
+    if statuses:
+        valid_enums = [BillStatus(s) for s in statuses if s in {e.value for e in BillStatus}]
+        if valid_enums:
+            where.append(BillStatusHistory.status.in_(valid_enums))
+    elif bill_status is not None:
         where.append(BillStatusHistory.status == bill_status)
+
     if search:
         like = f"%{search}%"
         where.append(or_(

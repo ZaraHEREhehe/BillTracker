@@ -23,7 +23,12 @@ export async function login(username, password) {
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.detail ?? `Login failed (${response.status})`);
+    const detail = typeof data.detail === 'string'
+      ? data.detail
+      : Array.isArray(data.detail)
+        ? data.detail.map(e => e.msg || JSON.stringify(e)).join('; ')
+        : `Login failed (${response.status})`;
+    throw new Error(detail);
   }
 
   return response.json(); // { must_change_password }

@@ -22,7 +22,7 @@ Password policy:
 """
 import secrets
 import string
-from datetime import datetime, timezone
+from datetime import datetime
 
 import redis as _redis_module
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -77,14 +77,17 @@ router = APIRouter(tags=["users"])
 class AccessRequestCreate(BaseModel):
     full_name: str
     email: EmailStr
-    requested_role: str               # "ADMIN" | "REGIONAL_USER"
-    requested_region_id: int | None = None   # required when role = REGIONAL_USER
+    username: str
+    password: str
+    confirm_password: str
+    requested_region_id: int   # required — only REGIONAL_USER accounts can be requested
 
 
 class AccessRequestOut(BaseModel):
     request_id: int
     full_name: str
     email: str
+    requested_username: str | None
     requested_role: str
     requested_region_id: int | None
     requested_region_name: str | None
@@ -97,8 +100,8 @@ class AccessRequestOut(BaseModel):
 
 
 class ApproveRequest(BaseModel):
-    username: str
-    region_id: int | None = None   # override region (Super Admin can set for Admin too)
+    username: str | None = None   # overrides requested_username if provided
+    region_id: int | None = None
     notes: str | None = None
 
 
@@ -121,8 +124,10 @@ class UserOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ForceResetBody(BaseModel):
+    new_password: str
+
 class ForceResetResponse(BaseModel):
-    temp_password: str
     message: str
 
 
@@ -195,22 +200,37 @@ def submit_access_request(
     _check_access_request_rate_limit(
         request.client.host if request.client else "unknown"
     )
-    role_str = body.requested_role.upper()
-    if role_str not in ("ADMIN", "REGIONAL_USER"):
+
+    # Domain restriction
+    email_str = body.email.strip().lower()
+    if not email_str.endswith("@askaribank.com.pk"):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="requested_role must be ADMIN or REGIONAL_USER.",
+            detail="Only @askaribank.com.pk email addresses are allowed.",
         )
-    if role_str == "REGIONAL_USER" and not body.requested_region_id:
+
+    # Password confirmation
+    if body.password != body.confirm_password:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="A region is required for Regional User requests.",
+            detail="Passwords do not match.",
         )
+
+    # Username uniqueness (check existing users and pending requests)
+    username = body.username.strip()
+    if not username:
+        raise HTTPException(status_code=422, detail="Username is required.")
+    existing_user = db.scalar(select(AdminUser).where(AdminUser.username == username))
+    if existing_user:
+        raise HTTPException(status_code=409, detail=f"Username '{username}' is already taken.")
+
     req = AccessRequest(
         full_name=body.full_name.strip(),
-        email=body.email.strip(),
-        requested_role=UserRole(role_str),
+        email=email_str,
+        requested_role=UserRole.REGIONAL_USER,
         requested_region_id=body.requested_region_id,
+        requested_username=username,
+        requested_password_hash=hash_password(body.password),
     )
     db.add(req)
     db.commit()
@@ -255,6 +275,7 @@ def list_access_requests(
             request_id=r.request_id,
             full_name=r.full_name,
             email=r.email,
+            requested_username=r.requested_username,
             requested_role=r.requested_role.value,
             requested_region_id=r.requested_region_id,
             requested_region_name=region_name,
@@ -292,28 +313,33 @@ def approve_access_request(
             detail="You do not have permission to approve this role.",
         )
 
-    # Username uniqueness
-    username = body.username.strip()
+    # Username: use admin override if provided, else fall back to what the applicant requested
+    username = (body.username or "").strip() or (req.requested_username or "").strip()
     if not username:
         raise HTTPException(status_code=422, detail="Username is required.")
     existing = db.scalar(select(AdminUser).where(AdminUser.username == username))
     if existing:
         raise HTTPException(status_code=409, detail=f"Username '{username}' is already taken.")
 
-    temp_pw = _generate_temp_password()
     region_id = body.region_id or req.requested_region_id
 
     if req.requested_role == UserRole.REGIONAL_USER and not region_id:
         raise HTTPException(status_code=422, detail="Region is required for Regional User accounts.")
 
+    # Use the password the applicant set; fall back to a temp password for legacy requests
+    use_requested_pw = bool(req.requested_password_hash)
+    temp_pw = None if use_requested_pw else _generate_temp_password()
+    pw_hash = req.requested_password_hash if use_requested_pw else hash_password(temp_pw)
+
     new_user = AdminUser(
         username=username,
-        password_hash=hash_password(temp_pw),
+        password_hash=pw_hash,
         full_name=req.full_name,
         role=req.requested_role,
         region_id=region_id if req.requested_role == UserRole.REGIONAL_USER else None,
-        must_change_password=True,
+        must_change_password=not use_requested_pw,
         is_active=True,
+        gmail=req.email,
     )
     db.add(new_user)
     db.flush()  # get user_id
@@ -321,7 +347,7 @@ def approve_access_request(
     req.status = AccessRequestStatus.APPROVED
     req.approved_user_id = new_user.user_id
     req.reviewed_by = current_user.user_id
-    req.reviewed_at = datetime.now(timezone.utc)
+    req.reviewed_at = datetime.utcnow()
     req.notes = body.notes
 
     write_audit(
@@ -342,8 +368,8 @@ def approve_access_request(
     return {
         "user_id": new_user.user_id,
         "username": new_user.username,
-        "temp_password": temp_pw,
-        "detail": "Account created. User must change password on first login.",
+        "temp_password": temp_pw,  # None when applicant set their own password
+        "detail": "Account created." if use_requested_pw else "Account created. User must change password on first login.",
     }
 
 
@@ -365,7 +391,7 @@ def reject_access_request(
 
     req.status = AccessRequestStatus.REJECTED
     req.reviewed_by = current_user.user_id
-    req.reviewed_at = datetime.now(timezone.utc)
+    req.reviewed_at = datetime.utcnow()
     req.notes = body.notes
     write_audit(
         db,
@@ -402,13 +428,13 @@ def list_users(
 @router.post("/{user_id}/force-reset", response_model=ForceResetResponse)
 def force_reset_password(
     user_id: int,
+    body: ForceResetBody,
     current_user: AdminUser = Depends(require_admin_or_above),
     db: Session = Depends(get_db),
 ):
     """
-    Issue a temporary password for the target user.
-    Admin can reset Regional Users; Super Admin can reset anyone.
-    The temp password is returned ONCE and never stored in plaintext.
+    Admin sets a one-time password for the target user and shares it manually.
+    The user must change it on next login.
     """
     target: AdminUser | None = db.scalar(
         select(AdminUser).where(AdminUser.user_id == user_id)
@@ -416,15 +442,16 @@ def force_reset_password(
     if not target:
         raise HTTPException(status_code=404, detail="User not found.")
 
-    # Can't reset yourself via this endpoint — use /auth/change-password
     if target.user_id == current_user.user_id:
         raise HTTPException(status_code=400, detail="Use /auth/change-password to change your own password.")
 
     if not _can_manage(current_user, target.role):
         raise HTTPException(status_code=403, detail="You do not have permission to reset this user's password.")
 
-    temp_pw = _generate_temp_password()
-    target.password_hash = hash_password(temp_pw)
+    if not body.new_password:
+        raise HTTPException(status_code=422, detail="Password cannot be empty.")
+
+    target.password_hash = hash_password(body.new_password)
     target.must_change_password = True
 
     write_audit(
@@ -438,8 +465,7 @@ def force_reset_password(
     db.commit()
 
     return ForceResetResponse(
-        temp_password=temp_pw,
-        message=f"Temporary password issued for {target.username}. They must change it on next login.",
+        message=f"Password reset for {target.username}. They must change it on next login.",
     )
 
 

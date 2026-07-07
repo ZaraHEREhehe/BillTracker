@@ -1,71 +1,72 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getAreas } from '../../../api/areas';
 import { useAuth } from '../../../context/AuthContext';
+import MultiSelect from '../../../components/MultiSelect';
 
 /**
- * Cascading Region → Area filter pair.
+ * Cascading Region → Area multi-select filter pair.
  *
  * Props:
- *   selectedAreaId   — controlled area selection (int | null)
- *   onSelect         — called with (areaId: int | null) when area changes
- *   onRegionChange   — called with (regionId: int | null) when region changes
- *                      (also fires on mount with the initial region value so
- *                       the parent can read it for navigation link building)
+ *   selectedAreaIds    — Set<int>
+ *   selectedRegionIds  — Set<int>
+ *   onAreaChange       — (Set<int>) => void
+ *   onRegionChange     — (Set<int>) => void
  *
- * Role behaviour:
- *   Super Admin / Admin — full interactive Region + Area dropdowns
- *   Regional User       — region shown as non-interactive label locked to their
- *                         assigned region; Area dropdown scoped to that region
+ * Regional Users: region shown as locked label, area scoped to their region.
  */
-export default function AreaFilters({ selectedAreaId, onSelect, onRegionChange }) {
+export default function AreaFilters({ selectedAreaIds, selectedRegionIds, onAreaChange, onRegionChange }) {
   const { user, isRegionalUser } = useAuth();
   const isRU         = isRegionalUser();
   const userRegionId = user?.region_id ?? null;
 
-  const [areas,            setAreas]            = useState([]);
-  const [loading,          setLoading]          = useState(true);
-  const [error,            setError]            = useState(null);
-  const [selectedRegionId, setSelectedRegionId] = useState(isRU ? userRegionId : null);
+  const [areas,   setAreas]   = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error,   setError]   = useState(null);
 
-  // Fetch areas — backend now scopes to the user's region automatically for RUs
   useEffect(() => {
     getAreas()
       .then(data => { setAreas(data); setLoading(false); })
       .catch(e   => { setError(e.message); setLoading(false); });
   }, []);
 
-  // Tell the parent the initial region so it can build navigation URLs on mount
+  // Notify parent of initial region on mount for RU
   useEffect(() => {
-    if (onRegionChange) onRegionChange(selectedRegionId);
+    if (isRU && userRegionId && onRegionChange) {
+      onRegionChange(new Set([userRegionId]));
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const regions = useMemo(() => {
+  const regionOptions = useMemo(() => {
     const seen = new Map();
     areas.forEach(a => { if (!seen.has(a.region_id)) seen.set(a.region_id, a.region_desc); });
-    return [...seen.entries()].map(([region_id, region_desc]) => ({ region_id, region_desc }));
+    return [...seen.entries()].map(([value, label]) => ({ value, label }));
   }, [areas]);
 
-  const visibleAreas = useMemo(
-    () => selectedRegionId ? areas.filter(a => a.region_id === selectedRegionId) : areas,
-    [areas, selectedRegionId],
-  );
+  const areaOptions = useMemo(() => {
+    const filteredAreas = isRU
+      ? areas.filter(a => a.region_id === userRegionId)
+      : selectedRegionIds && selectedRegionIds.size > 0
+        ? areas.filter(a => selectedRegionIds.has(a.region_id))
+        : areas;
+    return filteredAreas.map(a => ({ value: a.area_id, label: a.area_name }));
+  }, [areas, selectedRegionIds, isRU, userRegionId]);
 
-  // For the locked label — derive desc from loaded areas once available
   const lockedRegionDesc = useMemo(() => {
     if (!isRU) return null;
     return areas.find(a => a.region_id === userRegionId)?.region_desc ?? null;
   }, [isRU, areas, userRegionId]);
 
-  function handleRegionChange(e) {
-    const rid = e.target.value ? Number(e.target.value) : null;
-    setSelectedRegionId(rid);
-    if (onRegionChange) onRegionChange(rid);
-    onSelect(null); // reset area
-  }
-
-  function handleAreaChange(e) {
-    onSelect(e.target.value ? Number(e.target.value) : null);
+  function handleRegionChange(newSet) {
+    if (onRegionChange) onRegionChange(newSet);
+    // Reset area selections that no longer belong to selected regions
+    if (onAreaChange && selectedAreaIds) {
+      const validAreaIds = new Set(
+        areas.filter(a => newSet.size === 0 || newSet.has(a.region_id)).map(a => a.area_id)
+      );
+      const filteredAreas = new Set([...selectedAreaIds].filter(id => validAreaIds.has(id)));
+      onAreaChange(filteredAreas);
+    }
   }
 
   if (error) return <span className="text-[11px] text-brand-bad">Areas unavailable</span>;
@@ -81,46 +82,30 @@ export default function AreaFilters({ selectedAreaId, onSelect, onRegionChange }
 
   return (
     <>
-      {/* Region selector — locked label for Regional Users, full dropdown for others */}
       {isRU ? (
         <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
           <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
           <span>{lockedRegionDesc ?? `Region ${userRegionId}`}</span>
         </div>
       ) : (
-        <FilterSelect
-          value={selectedRegionId ?? ''}
+        <MultiSelect
+          options={regionOptions}
+          selected={selectedRegionIds ?? new Set()}
           onChange={handleRegionChange}
           placeholder="All Regions"
-          options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
+          searchable
+          style={{ width: 148 }}
         />
       )}
 
-      {/* Area dropdown — always interactive, scoped to selected/locked region */}
-      <FilterSelect
-        value={selectedAreaId ?? ''}
-        onChange={handleAreaChange}
+      <MultiSelect
+        options={areaOptions}
+        selected={selectedAreaIds ?? new Set()}
+        onChange={onAreaChange}
         placeholder="All Areas"
-        options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
+        searchable
+        style={{ width: 138 }}
       />
     </>
-  );
-}
-
-function FilterSelect({ value, onChange, placeholder, options }) {
-  return (
-    <div className="relative flex-shrink-0">
-      <select
-        value={value}
-        onChange={onChange}
-        className="appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[13px] pr-[30px] py-[8px] text-brand-text text-[11px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
-      >
-        <option value="">{placeholder}</option>
-        {options.map(o => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-      <i className="fa fa-chevron-down absolute right-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
-    </div>
   );
 }

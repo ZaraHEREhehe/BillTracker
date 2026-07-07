@@ -52,6 +52,7 @@ class AdminUser(Base):
     must_change_password: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
+    gmail: Mapped[str | None] = mapped_column(String(180), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=text("CURRENT_TIMESTAMP")
     )
@@ -88,6 +89,8 @@ class AccessRequest(Base):
     reviewed_by: Mapped[int | None] = mapped_column(
         ForeignKey("admin_user.user_id"), nullable=True
     )
+    requested_username: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    requested_password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=text("CURRENT_TIMESTAMP")

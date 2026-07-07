@@ -17,9 +17,12 @@ export async function getScrapingSummary() {
  */
 export async function getScrapingJobs(params = {}) {
   const qs = new URLSearchParams();
-  const KEYS = ['status', 'provider_id', 'date_from', 'date_to', 'limit', 'offset'];
+  const KEYS = ['date_from', 'date_to', 'limit', 'offset'];
   KEYS.forEach(k => {
     if (params[k] != null && params[k] !== '') qs.set(k, params[k]);
+  });
+  ['statuses', 'provider_ids'].forEach(k => {
+    if (Array.isArray(params[k])) params[k].forEach(v => qs.append(k, v));
   });
   const res = await request(`/scraping/jobs?${qs.toString()}`);
   if (!res.ok) throw new Error(`Failed to load scraping jobs (${res.status})`);

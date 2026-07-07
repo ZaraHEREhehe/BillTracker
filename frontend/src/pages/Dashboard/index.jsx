@@ -21,9 +21,9 @@ export default function DashboardPage() {
   const { user }  = useAuth();
   const navigate  = useNavigate();
 
-  // ── Area / region filter ─────────────────────────────────────────────────
-  const [selectedAreaId,   setSelectedAreaId]   = useState(null);
-  const [selectedRegionId, setSelectedRegionId] = useState(null);
+  // ── Area / region filter (multi-select Sets) ─────────────────────────────
+  const [selectedAreaIds,   setSelectedAreaIds]   = useState(new Set());
+  const [selectedRegionIds, setSelectedRegionIds] = useState(new Set());
 
   // ── Data ─────────────────────────────────────────────────────────────────
   const [summary,      setSummary]      = useState(null);
@@ -33,14 +33,17 @@ export default function DashboardPage() {
   const [error,        setError]        = useState(null);
   const [activeBillId, setActiveBillId] = useState(null);
 
-  const fetchAll = useCallback(async (areaId) => {
+  const fetchAll = useCallback(async (areaIds, regionIds) => {
+    // Backend accepts single IDs; pass first selected or null for all
+    const areaId   = areaIds   && areaIds.size   === 1 ? [...areaIds][0]   : null;
+    const regionId = regionIds && regionIds.size  === 1 ? [...regionIds][0] : null;
     setLoading(true);
     setError(null);
     try {
       const [sum, dues, jobs] = await Promise.all([
-        getSummary(areaId),
-        getUpcomingDues(areaId),
-        getRecentJobs(areaId),
+        getSummary(areaId, regionId),
+        getUpcomingDues(areaId, regionId),
+        getRecentJobs(areaId, regionId),
       ]);
       setSummary(sum);
       setUpcomingDues(dues);
@@ -52,7 +55,7 @@ export default function DashboardPage() {
     }
   }, []);
 
-  useEffect(() => { fetchAll(selectedAreaId); }, [selectedAreaId, fetchAll]);
+  useEffect(() => { fetchAll(selectedAreaIds, selectedRegionIds); }, [selectedAreaIds, selectedRegionIds, fetchAll]);
 
   // ── Avatar initials ───────────────────────────────────────────────────────
   const initials = user?.full_name
@@ -62,8 +65,8 @@ export default function DashboardPage() {
   // ── Build Bills URL carrying current region/area filter context ─────────
   function billsUrl(status) {
     const p = new URLSearchParams({ status });
-    if (selectedRegionId) p.set('region_id', String(selectedRegionId));
-    if (selectedAreaId)   p.set('area_id',   String(selectedAreaId));
+    if (selectedRegionIds.size === 1) p.set('region_id', String([...selectedRegionIds][0]));
+    if (selectedAreaIds.size   === 1) p.set('area_id',   String([...selectedAreaIds][0]));
     return `/bills?${p.toString()}`;
   }
 
@@ -87,7 +90,7 @@ export default function DashboardPage() {
           {/* Error banner */}
           {error && (
             <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[11px]">
-              {error} — <button className="underline" onClick={() => fetchAll(selectedAreaId)}>Retry</button>
+              {error} — <button className="underline" onClick={() => fetchAll(selectedAreaIds, selectedRegionIds)}>Retry</button>
             </div>
           )}
 
@@ -101,9 +104,10 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2 flex-wrap">
               {/* Cascading area filters */}
               <AreaFilters
-                selectedAreaId={selectedAreaId}
-                onSelect={setSelectedAreaId}
-                onRegionChange={setSelectedRegionId}
+                selectedAreaIds={selectedAreaIds}
+                selectedRegionIds={selectedRegionIds}
+                onAreaChange={setSelectedAreaIds}
+                onRegionChange={setSelectedRegionIds}
               />
 
               {/* Branch search typeahead — navigates to /branches/:id */}
@@ -121,7 +125,11 @@ export default function DashboardPage() {
 
           {/* ── TOP ROW: chart + metric cards ── */}
           <div className="grid gap-[20px] flex-1 min-h-0" style={{ gridTemplateColumns: '1.85fr 1fr' }}>
-            <ExpenditureChart areaId={selectedAreaId} summary={summary} loadingSummary={loading}/>
+            <ExpenditureChart
+              areaId={selectedAreaIds.size === 1 ? [...selectedAreaIds][0] : null}
+              regionId={selectedRegionIds.size === 1 ? [...selectedRegionIds][0] : null}
+              summary={summary} loadingSummary={loading}
+            />
 
             <div className="flex flex-col gap-[36px] justify-center h-full px-6">
               <MetricCard
@@ -148,7 +156,10 @@ export default function DashboardPage() {
           </div>
 
           {/* ── BOTTOM ROW: top 3 branches by financial exposure ── */}
-          <BranchExposureCards areaId={selectedAreaId}/>
+          <BranchExposureCards
+            areaId={selectedAreaIds.size === 1 ? [...selectedAreaIds][0] : null}
+            regionId={selectedRegionIds.size === 1 ? [...selectedRegionIds][0] : null}
+          />
         </main>
 
         {/* ── RIGHT PANEL ── */}

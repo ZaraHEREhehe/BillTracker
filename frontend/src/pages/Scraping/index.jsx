@@ -15,6 +15,7 @@ import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
 import UserAvatarMenu from '../../components/UserAvatarMenu';
+import MultiSelect from '../../components/MultiSelect';
 import { useAuth } from '../../context/AuthContext';
 
 // ---------------------------------------------------------------------------
@@ -289,10 +290,10 @@ export default function ScrapingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Filters
-  const [statusFilter,   setStatusFilter]   = useState(searchParams.get('status')      ?? '');
-  const [providerFilter, setProviderFilter] = useState(searchParams.get('provider_id') ?? '');
-  const [dateFrom,       setDateFrom]       = useState(searchParams.get('from')        ?? '');
-  const [dateTo,         setDateTo]         = useState(searchParams.get('to')          ?? '');
+  const [selectedStatuses,    setSelectedStatuses]    = useState(() => new Set(searchParams.getAll('status')));
+  const [selectedProviderIds, setSelectedProviderIds] = useState(() => new Set(searchParams.getAll('provider_id')));
+  const [dateFrom,            setDateFrom]            = useState(searchParams.get('from') ?? '');
+  const [dateTo,              setDateTo]              = useState(searchParams.get('to')   ?? '');
 
   // Data
   const [summary,  setSummary]  = useState(null);
@@ -331,12 +332,12 @@ export default function ScrapingPage() {
     setError(null);
     try {
       const params = {
-        limit:  PAGE_SIZE,
-        offset: off,
-        ...(statusFilter   && { status:      statusFilter   }),
-        ...(providerFilter && { provider_id: providerFilter }),
-        ...(dateFrom       && { date_from:   dateFrom       }),
-        ...(dateTo         && { date_to:     dateTo         }),
+        limit:        PAGE_SIZE,
+        offset:       off,
+        statuses:     [...selectedStatuses],
+        provider_ids: [...selectedProviderIds].map(Number),
+        ...(dateFrom && { date_from: dateFrom }),
+        ...(dateTo   && { date_to:   dateTo   }),
       };
       const data = await getScrapingJobs(params);
       setJobs(data.items ?? []);
@@ -347,21 +348,21 @@ export default function ScrapingPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, providerFilter, dateFrom, dateTo]);
+  }, [selectedStatuses, selectedProviderIds, dateFrom, dateTo]);
 
   useEffect(() => { load(0); }, [load]);
 
   // Sync filters to URL
   useEffect(() => {
-    const p = {};
-    if (statusFilter)   p.status      = statusFilter;
-    if (providerFilter) p.provider_id = providerFilter;
-    if (dateFrom)       p.from        = dateFrom;
-    if (dateTo)         p.to          = dateTo;
+    const p = new URLSearchParams();
+    [...selectedStatuses].forEach(s => p.append('status', s));
+    [...selectedProviderIds].forEach(id => p.append('provider_id', id));
+    if (dateFrom) p.set('from', dateFrom);
+    if (dateTo)   p.set('to', dateTo);
     setSearchParams(p, { replace: true });
-  }, [statusFilter, providerFilter, dateFrom, dateTo, setSearchParams]);
+  }, [selectedStatuses, selectedProviderIds, dateFrom, dateTo, setSearchParams]);
 
-  const hasFilters = !!(statusFilter || providerFilter || dateFrom || dateTo);
+  const hasFilters = !!(selectedStatuses.size || selectedProviderIds.size || dateFrom || dateTo);
   const hasMore = offset + PAGE_SIZE < total;
   const hasPrev = offset > 0;
 
@@ -423,52 +424,52 @@ export default function ScrapingPage() {
         </div>
 
         {/* ── Filters ── */}
-        <div
-          className="flex items-center gap-[10px] flex-wrap flex-shrink-0"
-          style={{ padding: '14px 28px' }}
-        >
-          <FilterSelect
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            placeholder="All Statuses"
-            style={{ width: 150 }}
-            options={STATUS_FILTER_OPTIONS}
-          />
-          <FilterSelect
-            value={providerFilter}
-            onChange={e => setProviderFilter(e.target.value)}
-            placeholder="All Providers"
-            style={{ width: 180 }}
-            options={providers.map(p => ({ value: String(p.provider_id), label: p.provider_name }))}
-          />
-
-          <div className="flex items-center gap-[6px]">
-            <span className="text-[11px] text-brand-textFaint flex-shrink-0">From</span>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={e => setDateFrom(e.target.value)}
-              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
-              style={{ width: 140 }}
+        <div className="flex-shrink-0" style={{ padding: '14px 28px' }}>
+          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 shadow-[0_2px_8px_rgba(26,26,46,.04)] flex-wrap">
+            <MultiSelect
+              options={STATUS_FILTER_OPTIONS}
+              selected={selectedStatuses}
+              onChange={setSelectedStatuses}
+              placeholder="All Statuses"
+              style={{ width: 160 }}
             />
-            <span className="text-[11px] text-brand-textFaint flex-shrink-0">To</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={e => setDateTo(e.target.value)}
-              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
-              style={{ width: 140 }}
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+            <MultiSelect
+              options={providers.map(p => ({ value: String(p.provider_id), label: p.provider_name }))}
+              selected={selectedProviderIds}
+              onChange={setSelectedProviderIds}
+              placeholder="All Providers"
+              searchable
+              style={{ width: 190 }}
             />
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+            <div className="flex items-center gap-[6px]">
+              <span className="text-[11px] text-brand-textFaint flex-shrink-0">From</span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={e => setDateFrom(e.target.value)}
+                className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
+                style={{ width: 140 }}
+              />
+              <span className="text-[11px] text-brand-textFaint flex-shrink-0">To</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={e => setDateTo(e.target.value)}
+                className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
+                style={{ width: 140 }}
+              />
+            </div>
+            {hasFilters && (
+              <button
+                onClick={() => { setSelectedStatuses(new Set()); setSelectedProviderIds(new Set()); setDateFrom(''); setDateTo(''); }}
+                className="flex-shrink-0 text-[10px] text-brand-textFaint hover:text-brand-bad transition-colors ml-auto"
+              >
+                <i className="fa fa-times mr-[4px]"/>Clear filters
+              </button>
+            )}
           </div>
-
-          {hasFilters && (
-            <button
-              onClick={() => { setStatusFilter(''); setProviderFilter(''); setDateFrom(''); setDateTo(''); }}
-              className="text-[10px] text-brand-textFaint hover:text-brand-bad transition-colors"
-            >
-              <i className="fa fa-times mr-[4px]"/>Clear filters
-            </button>
-          )}
         </div>
 
         {/* ── Content ── */}

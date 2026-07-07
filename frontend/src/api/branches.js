@@ -5,11 +5,11 @@ import { request } from './client';
  * Used by the Dashboard typeahead (active branches only, capped at 8).
  */
 export async function searchBranches(query, limit = 8) {
-  const params = new URLSearchParams({ search: query, is_active: 'true' });
+  const params = new URLSearchParams({ search: query, is_active: 'true', limit: String(limit) });
   const res = await request(`/branches/?${params}`);
   if (!res.ok) throw new Error(`Branch search failed (${res.status})`);
   const data = await res.json();
-  return data.slice(0, limit);
+  return data.items ?? data;
 }
 
 /**
@@ -20,10 +20,13 @@ export async function searchBranches(query, limit = 8) {
 export async function getBranches(params = {}) {
   const qs = new URLSearchParams();
   if (params.is_active != null && params.is_active !== '') qs.set('is_active', params.is_active);
-  if (params.region_id) qs.set('region_id', params.region_id);
-  if (params.area_id)   qs.set('area_id',   params.area_id);
   if (params.banking_type) qs.set('banking_type', params.banking_type);
   if (params.search)    qs.set('search',    params.search);
+  if (params.limit  != null) qs.set('limit',  String(params.limit));
+  if (params.offset != null) qs.set('offset', String(params.offset));
+  // Array params for multi-select region/area filters
+  if (Array.isArray(params.region_ids)) params.region_ids.forEach(id => qs.append('region_ids', id));
+  if (Array.isArray(params.area_ids))   params.area_ids.forEach(id => qs.append('area_ids', id));
   const res = await request(`/branches/?${qs.toString()}`);
   if (!res.ok) throw new Error(`Failed to load branches (${res.status})`);
   return res.json();

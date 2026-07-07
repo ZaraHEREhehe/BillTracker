@@ -8,12 +8,17 @@ import { request } from './client';
 export async function getBills(params = {}) {
   const qs = new URLSearchParams();
   const KEYS = [
-    'status', 'account_id', 'branch_id', 'region_id', 'area_id', 'provider_id',
+    'account_id', 'branch_id',
     'billing_month', 'billing_year', 'billing_year_from', 'billing_year_to',
+    'due_date_from', 'due_date_to',
     'search', 'sort_by', 'sort_dir', 'limit', 'offset',
   ];
   KEYS.forEach(k => {
     if (params[k] != null && params[k] !== '') qs.set(k, params[k]);
+  });
+  // Array params — sent as repeated ?key=v1&key=v2 for multi-select filters
+  ['provider_ids', 'region_ids', 'area_ids', 'statuses'].forEach(k => {
+    if (Array.isArray(params[k])) params[k].forEach(v => qs.append(k, v));
   });
   const res = await request(`/bills/?${qs.toString()}`);
   if (!res.ok) throw new Error(`Failed to load bills (${res.status})`);

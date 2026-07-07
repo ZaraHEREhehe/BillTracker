@@ -246,12 +246,14 @@ def get_scraping_summary(
 
 @router.get("/jobs", response_model=ScrapeJobsPage)
 def list_scrape_jobs(
-    job_status:  ScrapeJobStatus | None = Query(default=None, alias="status"),
-    provider_id: int | None             = Query(default=None),
-    date_from:   datetime | None        = Query(default=None),
-    date_to:     datetime | None        = Query(default=None),
-    limit:       int                    = Query(default=50, ge=1, le=200),
-    offset:      int                    = Query(default=0, ge=0),
+    job_status:   ScrapeJobStatus | None  = Query(default=None, alias="status"),
+    provider_id:  int | None              = Query(default=None),
+    statuses:     list[ScrapeJobStatus]   = Query(default=[]),
+    provider_ids: list[int]               = Query(default=[]),
+    date_from:    datetime | None         = Query(default=None),
+    date_to:      datetime | None         = Query(default=None),
+    limit:        int                     = Query(default=50, ge=1, le=200),
+    offset:       int                     = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
 ) -> ScrapeJobsPage:
@@ -268,10 +270,18 @@ def list_scrape_jobs(
     )
 
     where = []
-    if job_status   is not None: where.append(ScrapeJob.status      == job_status)
-    if provider_id  is not None: where.append(ScrapeJob.provider_id == provider_id)
-    if date_from    is not None: where.append(ScrapeJob.updated_at  >= date_from)
-    if date_to      is not None: where.append(ScrapeJob.updated_at  <= date_to)
+    if statuses:
+        where.append(ScrapeJob.status.in_(statuses))
+    elif job_status is not None:
+        where.append(ScrapeJob.status == job_status)
+
+    if provider_ids:
+        where.append(ScrapeJob.provider_id.in_(provider_ids))
+    elif provider_id is not None:
+        where.append(ScrapeJob.provider_id == provider_id)
+
+    if date_from is not None: where.append(ScrapeJob.updated_at >= date_from)
+    if date_to   is not None: where.append(ScrapeJob.updated_at <= date_to)
 
     count_q = select(func.count(ScrapeJob.job_id)).outerjoin(
         UtilityProvider, ScrapeJob.provider_id == UtilityProvider.provider_id

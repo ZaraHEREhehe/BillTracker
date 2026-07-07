@@ -12,6 +12,7 @@ import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
 import UserAvatarMenu from '../../components/UserAvatarMenu';
+import MultiSelect from '../../components/MultiSelect';
 import { useAuth } from '../../context/AuthContext';
 
 // ---------------------------------------------------------------------------
@@ -254,12 +255,16 @@ export default function AlertsPage() {
   const navigate  = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Filters — read initial values from URL so browser back/forward works.
-  const [severity,   setSeverity]   = useState(searchParams.get('severity')   ?? '');
-  const [alertStatus,setAlertStatus]= useState(searchParams.get('status')     ?? '');
-  const [alertType,  setAlertType]  = useState(searchParams.get('alert_type') ?? '');
-  const [dateFrom,   setDateFrom]   = useState(searchParams.get('from')       ?? '');
-  const [dateTo,     setDateTo]     = useState(searchParams.get('to')         ?? '');
+  // Filters — multi-select Sets + date range
+  const [selectedSeverities, setSelectedSeverities] = useState(new Set());
+  const [selectedStatuses2,  setSelectedStatuses2]  = useState(new Set());
+  const [selectedTypes,      setSelectedTypes]      = useState(new Set());
+  const [dateFrom,   setDateFrom]   = useState(searchParams.get('from') ?? '');
+  const [dateTo,     setDateTo]     = useState(searchParams.get('to')   ?? '');
+  // Single-value derived from sets (backend accepts one at a time for now)
+  const severity    = selectedSeverities.size === 1 ? [...selectedSeverities][0] : '';
+  const alertStatus = selectedStatuses2.size  === 1 ? [...selectedStatuses2][0]  : '';
+  const alertType   = selectedTypes.size      === 1 ? [...selectedTypes][0]      : '';
 
   const [alerts,  setAlerts]  = useState([]);
   const [total,   setTotal]   = useState(0);
@@ -293,7 +298,7 @@ export default function AlertsPage() {
     } finally {
       setLoading(false);
     }
-  }, [severity, alertStatus, alertType, dateFrom, dateTo]);
+  }, [severity, alertStatus, alertType, dateFrom, dateTo]);  // eslint-disable-line
 
   useEffect(() => { load(0); }, [load]);
 
@@ -306,7 +311,7 @@ export default function AlertsPage() {
     if (dateFrom)    p.from        = dateFrom;
     if (dateTo)      p.to          = dateTo;
     setSearchParams(p, { replace: true });
-  }, [severity, alertStatus, alertType, dateFrom, dateTo, setSearchParams]);
+  }, [severity, alertStatus, alertType, dateFrom, dateTo, setSearchParams]);  // eslint-disable-line
 
   const handleAcknowledge = async (alertId) => {
     // Optimistic update.
@@ -375,67 +380,76 @@ export default function AlertsPage() {
 
         {/* ── Filters ── */}
         <div
-          className="flex items-center gap-[10px] flex-wrap flex-shrink-0"
+          className="flex items-center gap-[10px] flex-shrink-0"
           style={{ padding: '14px 28px' }}
         >
-          <FilterSelect
-            value={severity}
-            onChange={e => setSeverity(e.target.value)}
-            placeholder="All Severities"
-            style={{ width: 140 }}
+          <MultiSelect
             options={[
               { value: 'CRITICAL', label: 'Critical' },
               { value: 'WARNING',  label: 'Warning'  },
               { value: 'INFO',     label: 'Info'      },
             ]}
+            selected={selectedSeverities}
+            onChange={setSelectedSeverities}
+            placeholder="All Severities"
+            style={{ width: 148 }}
           />
-          <FilterSelect
-            value={alertStatus}
-            onChange={e => setAlertStatus(e.target.value)}
-            placeholder="All Statuses"
-            style={{ width: 150 }}
+          <MultiSelect
             options={[
               { value: 'OPEN',         label: 'Open'         },
               { value: 'ACKNOWLEDGED', label: 'Acknowledged' },
               { value: 'RESOLVED',     label: 'Resolved'     },
             ]}
+            selected={selectedStatuses2}
+            onChange={setSelectedStatuses2}
+            placeholder="All Statuses"
+            style={{ width: 148 }}
           />
-          <FilterSelect
-            value={alertType}
-            onChange={e => setAlertType(e.target.value)}
-            placeholder="All Types"
-            style={{ width: 160 }}
+          <MultiSelect
             options={Object.entries(TYPE_LABELS).map(([v, l]) => ({ value: v, label: l }))}
+            selected={selectedTypes}
+            onChange={setSelectedTypes}
+            placeholder="All Types"
+            searchable
+            style={{ width: 160 }}
           />
 
+          <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
           {/* Date range */}
-          <div className="flex items-center gap-[6px]">
-            <span className="text-[11px] text-brand-textFaint flex-shrink-0">From</span>
+          <div className="flex items-center gap-[6px] flex-shrink-0">
+            <span className="text-[11px] text-brand-textFaint">From</span>
             <input
               type="date"
               value={dateFrom}
               onChange={e => setDateFrom(e.target.value)}
-              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
+              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
               style={{ width: 140 }}
             />
-            <span className="text-[11px] text-brand-textFaint flex-shrink-0">To</span>
+            <span className="text-[11px] text-brand-textFaint">To</span>
             <input
               type="date"
               value={dateTo}
               onChange={e => setDateTo(e.target.value)}
-              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
+              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
               style={{ width: 140 }}
             />
           </div>
 
-          {(severity || alertStatus || alertType || dateFrom || dateTo) && (
+          {(selectedSeverities.size || selectedStatuses2.size || selectedTypes.size || dateFrom || dateTo) ? (
             <button
-              onClick={() => { setSeverity(''); setAlertStatus(''); setAlertType(''); setDateFrom(''); setDateTo(''); }}
-              className="text-[10px] text-brand-textFaint hover:text-brand-bad transition-colors"
+              onClick={() => {
+                setSelectedSeverities(new Set());
+                setSelectedStatuses2(new Set());
+                setSelectedTypes(new Set());
+                setDateFrom('');
+                setDateTo('');
+              }}
+              className="flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap flex-shrink-0"
             >
-              <i className="fa fa-times mr-[4px]"/>Clear filters
+              <i className="fa fa-times-circle text-[11px]"/>Clear
             </button>
-          )}
+          ) : null}
         </div>
 
         {/* ── Content ── */}
@@ -467,7 +481,7 @@ export default function AlertsPage() {
               <div>
                 <div className="text-[15px] font-extrabold text-brand-text mb-1">No alerts found</div>
                 <div className="text-[12px] text-brand-textDim">
-                  {(severity || alertStatus || alertType || dateFrom || dateTo)
+                  {(selectedSeverities.size || selectedStatuses2.size || selectedTypes.size || dateFrom || dateTo)
                     ? 'Try clearing the filters.'
                     : 'Everything looks healthy — no active alerts.'}
                 </div>

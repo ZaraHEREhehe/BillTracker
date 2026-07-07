@@ -14,6 +14,7 @@ import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
 import UserAvatarMenu from '../../components/UserAvatarMenu';
+import MultiSelect from '../../components/MultiSelect';
 import { getAreas } from '../../api/areas';
 import { getProviders } from '../../api/providers';
 import { generateDiscoBillsReport, generateDiscoSummaryReport, getReportHistory } from '../../api/reports';
@@ -119,28 +120,35 @@ function DownloadButton({ format, loading, onClick }) {
   );
 }
 
-// Cascading Region → Area filter pair (mirrors Dashboard's AreaFilters but
-// returns raw region_id / area_id rather than navigating).
-function RegionAreaFilter({ regionId, areaId, onRegionChange, onAreaChange, areas, locked }) {
+function RegionAreaFilter({ regionIds, areaIds, onRegionChange, onAreaChange, areas }) {
   const { user, isRegionalUser } = useAuth();
   const isRU         = isRegionalUser();
   const userRegionId = user?.region_id ?? null;
 
-  const regions = useMemo(() => {
+  const regionOptions = useMemo(() => {
     const seen = new Map();
     areas.forEach(a => { if (!seen.has(a.region_id)) seen.set(a.region_id, a.region_desc); });
-    return [...seen.entries()].map(([rid, desc]) => ({ value: rid, label: desc }));
+    return [...seen.entries()].map(([value, label]) => ({ value, label }));
   }, [areas]);
 
-  const visibleAreas = useMemo(
-    () => regionId ? areas.filter(a => a.region_id === regionId) : areas,
-    [areas, regionId],
-  );
+  const areaOptions = useMemo(() => {
+    const filtered = isRU
+      ? areas.filter(a => a.region_id === userRegionId)
+      : regionIds && regionIds.size > 0
+        ? areas.filter(a => regionIds.has(a.region_id))
+        : areas;
+    return filtered.map(a => ({ value: a.area_id, label: a.area_name }));
+  }, [areas, regionIds, isRU, userRegionId]);
 
   const lockedDesc = useMemo(
     () => isRU ? (areas.find(a => a.region_id === userRegionId)?.region_desc ?? `Region ${userRegionId}`) : null,
     [isRU, areas, userRegionId],
   );
+
+  function handleRegionChange(newSet) {
+    onRegionChange(newSet);
+    onAreaChange(new Set()); // reset areas
+  }
 
   return (
     <>
@@ -150,20 +158,22 @@ function RegionAreaFilter({ regionId, areaId, onRegionChange, onAreaChange, area
           <span>{lockedDesc}</span>
         </div>
       ) : (
-        <FilterSelect
-          value={regionId ?? ''}
-          onChange={e => { onRegionChange(e.target.value ? Number(e.target.value) : null); onAreaChange(null); }}
+        <MultiSelect
+          options={regionOptions}
+          selected={regionIds ?? new Set()}
+          onChange={handleRegionChange}
           placeholder="All Regions"
-          options={regions}
-          style={{ width: 150 }}
+          searchable
+          style={{ width: 155 }}
         />
       )}
-      <FilterSelect
-        value={areaId ?? ''}
-        onChange={e => onAreaChange(e.target.value ? Number(e.target.value) : null)}
+      <MultiSelect
+        options={areaOptions}
+        selected={areaIds ?? new Set()}
+        onChange={onAreaChange}
         placeholder="All Areas"
-        options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
-        style={{ width: 140 }}
+        searchable
+        style={{ width: 145 }}
       />
     </>
   );
@@ -177,28 +187,28 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
   const { user, isRegionalUser } = useAuth();
   const isRU = isRegionalUser();
 
-  const [regionId,    setRegionId]    = useState(isRU ? (user?.region_id ?? null) : null);
-  const [areaId,      setAreaId]      = useState(null);
-  const [discoIds,    setDiscoIds]    = useState([]);
+  const [regionIds,   setRegionIds]   = useState(isRU && user?.region_id ? new Set([user.region_id]) : new Set());
+  const [areaIds,     setAreaIds]     = useState(new Set());
+  const [discoIds,    setDiscoIds]    = useState(new Set());
   const [dateFrom,    setDateFrom]    = useState('');
   const [dateTo,      setDateTo]      = useState('');
   const [loadingXlsx, setLoadingXlsx] = useState(false);
   const [loadingCsv,  setLoadingCsv]  = useState(false);
   const [error,       setError]       = useState(null);
 
-  function toggleDisco(id) {
-    setDiscoIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-  }
+  const discoOptions = providers.map(p => ({ value: p.provider_id, label: p.provider_name }));
 
   async function handleDownload(format) {
     const setter = format === 'XLSX' ? setLoadingXlsx : setLoadingCsv;
     setter(true);
     setError(null);
     try {
+      const regionId = regionIds.size === 1 ? [...regionIds][0] : null;
+      const areaId   = areaIds.size   === 1 ? [...areaIds][0]   : null;
       const blob = await generateDiscoBillsReport({
         region_id:  regionId,
         area_id:    areaId,
-        disco_ids:  discoIds,
+        disco_ids:  [...discoIds],
         date_from:  dateFrom || null,
         date_to:    dateTo   || null,
         format,
@@ -244,61 +254,31 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
           </label>
           <div className="flex items-center gap-[8px] flex-wrap">
             <RegionAreaFilter
-              regionId={regionId}
-              areaId={areaId}
-              onRegionChange={setRegionId}
-              onAreaChange={setAreaId}
+              regionIds={regionIds}
+              areaIds={areaIds}
+              onRegionChange={setRegionIds}
+              onAreaChange={setAreaIds}
               areas={areas}
             />
           </div>
         </div>
 
-        {/* DISCO multi-select */}
+        {/* DISCO multi-select dropdown */}
         <div>
           <label className="text-[10px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
             DISCO
-            {discoIds.length > 0 && (
-              <button
-                onClick={() => setDiscoIds([])}
-                className="ml-[7px] font-normal normal-case text-brand-blueDeep hover:underline"
-              >
-                Clear {discoIds.length} selected
-              </button>
-            )}
-            {discoIds.length === 0 && (
+            {discoIds.size === 0 && (
               <span className="ml-[5px] font-normal normal-case text-brand-textFaint">all selected by default</span>
             )}
           </label>
-          <div className="flex flex-wrap gap-[5px]">
-            {providers.map(p => {
-              const selected = discoIds.includes(p.provider_id);
-              return (
-                <button
-                  key={p.provider_id}
-                  onClick={() => toggleDisco(p.provider_id)}
-                  title={p.provider_name}
-                  className="text-[10px] font-semibold px-[8px] py-[3px] rounded-full border transition-colors max-w-[110px]"
-                  style={selected ? {
-                    background: 'rgba(102,126,234,.12)',
-                    color: '#667eea',
-                    borderColor: 'rgba(102,126,234,.35)',
-                  } : {
-                    background: 'transparent',
-                    color: '#5C6B78',
-                    borderColor: '#E4EAEF',
-                  }}
-                >
-                  <span className="flex items-center gap-[4px]">
-                    {selected && <i className="fa fa-check text-[8px] flex-shrink-0"/>}
-                    <span className="truncate">{p.provider_name}</span>
-                  </span>
-                </button>
-              );
-            })}
-            {providers.length === 0 && (
-              <span className="text-[10px] text-brand-textFaint">No providers loaded</span>
-            )}
-          </div>
+          <MultiSelect
+            options={discoOptions}
+            selected={discoIds}
+            onChange={setDiscoIds}
+            placeholder="All DISCOs"
+            searchable
+            style={{ width: '100%' }}
+          />
         </div>
 
         {/* Date range */}
@@ -333,8 +313,8 @@ function DiscoSummaryCard({ areas, onGenerated }) {
   const { user, isRegionalUser } = useAuth();
   const isRU = isRegionalUser();
 
-  const [regionId,    setRegionId]    = useState(isRU ? (user?.region_id ?? null) : null);
-  const [areaId,      setAreaId]      = useState(null);
+  const [regionIds,   setRegionIds]   = useState(isRU && user?.region_id ? new Set([user.region_id]) : new Set());
+  const [areaIds,     setAreaIds]     = useState(new Set());
   const [dateFrom,    setDateFrom]    = useState('');
   const [dateTo,      setDateTo]      = useState('');
   const [loadingXlsx, setLoadingXlsx] = useState(false);
@@ -346,6 +326,8 @@ function DiscoSummaryCard({ areas, onGenerated }) {
     setter(true);
     setError(null);
     try {
+      const regionId = regionIds.size === 1 ? [...regionIds][0] : null;
+      const areaId   = areaIds.size   === 1 ? [...areaIds][0]   : null;
       const blob = await generateDiscoSummaryReport({
         region_id:  regionId,
         area_id:    areaId,
@@ -394,10 +376,10 @@ function DiscoSummaryCard({ areas, onGenerated }) {
           </label>
           <div className="flex items-center gap-[8px] flex-wrap">
             <RegionAreaFilter
-              regionId={regionId}
-              areaId={areaId}
-              onRegionChange={setRegionId}
-              onAreaChange={setAreaId}
+              regionIds={regionIds}
+              areaIds={areaIds}
+              onRegionChange={setRegionIds}
+              onAreaChange={setAreaIds}
               areas={areas}
             />
           </div>

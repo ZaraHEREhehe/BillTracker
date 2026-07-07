@@ -45,8 +45,11 @@ export async function listUsers() {
   return res.json();
 }
 
-export async function forceResetPassword(userId) {
-  const res = await request(`/users/${userId}/force-reset`, { method: 'POST' });
+export async function forceResetPassword(userId, newPassword) {
+  const res = await request(`/users/${userId}/force-reset`, {
+    method: 'POST',
+    body: JSON.stringify({ new_password: newPassword }),
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail ?? `Reset failed (${res.status})`);
   return data;

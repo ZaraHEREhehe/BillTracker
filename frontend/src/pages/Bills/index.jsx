@@ -13,6 +13,7 @@ import MarkPaidModal from '../../components/MarkPaidModal';
 import BulkMarkPaidModal from '../../components/BulkMarkPaidModal';
 import Toast from '../../components/Toast';
 import BillDetailDrawer from './components/BillDetailDrawer';
+import MultiSelect from '../../components/MultiSelect';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -170,19 +171,31 @@ export default function BillsPage() {
 
   // ── Filter / sort / page state ────────────────────────────────────────────────
   const [filters, setFilters] = useState({
-    status:             initialStatus,
-    account_id:         initialAccountId,
-    region_id:          initialRegionId,
-    area_id:            initialAreaId,
-    provider_id:        '',
-    billing_year_from:  '',
-    billing_year_to:    '',
-    search:             '',
-    sort_by:            'billing_year',
-    sort_dir:           'desc',
-    limit:              50,
-    offset:             0,
+    account_id:    initialAccountId,
+    due_date_from: '',
+    due_date_to:   '',
+    search:        '',
+    sort_by:       'billing_year',
+    sort_dir:      'desc',
+    limit:         20,
+    offset:        0,
+    // Array filters synced from multi-select Sets
+    region_ids:    initialRegionId ? [Number(initialRegionId)] : [],
+    area_ids:      initialAreaId   ? [Number(initialAreaId)]   : [],
+    statuses:      initialStatus   ? [initialStatus]           : [],
+    provider_ids:  [],
   });
+  // Multi-select sets (override corresponding single-value filter keys)
+  const [selectedRegionIds,   setSelectedRegionIds]   = useState(
+    initialRegionId ? new Set([Number(initialRegionId)]) : new Set()
+  );
+  const [selectedAreaIds,     setSelectedAreaIds]     = useState(
+    initialAreaId ? new Set([Number(initialAreaId)]) : new Set()
+  );
+  const [selectedStatuses,    setSelectedStatuses]    = useState(
+    initialStatus ? new Set([initialStatus]) : new Set()
+  );
+  const [selectedProviderIds, setSelectedProviderIds] = useState(new Set());
   // Separate local state for the search input so we can debounce before hitting the API.
   const [searchInput, setSearchInput] = useState('');
   const searchTimer = useRef(null);
@@ -203,21 +216,22 @@ export default function BillsPage() {
   }, [areas]);
 
   const visibleAreas = useMemo(
-    () => filters.region_id
-      ? areas.filter(a => a.region_id === Number(filters.region_id))
+    () => selectedRegionIds.size > 0
+      ? areas.filter(a => selectedRegionIds.has(a.region_id))
       : areas,
-    [areas, filters.region_id],
+    [areas, selectedRegionIds],
   );
 
   // Label shown in place of the region dropdown for Regional Users
   const lockedRegionDesc = useMemo(() => {
     if (!isRU) return null;
-    return areas.find(a => a.region_id === Number(filters.region_id))?.region_desc ?? null;
-  }, [isRU, areas, filters.region_id]);
+    const rid = user?.region_id ?? null;
+    return areas.find(a => a.region_id === rid)?.region_desc ?? null;
+  }, [isRU, areas, user?.region_id]);
 
   const hasActiveFilters = !!(
-    filters.status || filters.account_id || filters.region_id || filters.area_id ||
-    filters.provider_id || filters.billing_year_from || filters.billing_year_to || searchInput
+    selectedStatuses.size || filters.account_id || selectedRegionIds.size || selectedAreaIds.size ||
+    selectedProviderIds.size || filters.due_date_from || filters.due_date_to || searchInput
   );
 
   const sort = { by: filters.sort_by, dir: filters.sort_dir };
@@ -233,24 +247,36 @@ export default function BillsPage() {
       .catch(() => {});
   }, []);
 
+  // ── Sync multi-select sets into filters ──────────────────────────────────────
+  useEffect(() => {
+    setFilters(f => ({
+      ...f,
+      region_ids:   [...selectedRegionIds],
+      area_ids:     [...selectedAreaIds],
+      statuses:     [...selectedStatuses],
+      provider_ids: [...selectedProviderIds],
+      offset:       0,
+    }));
+  }, [selectedRegionIds, selectedAreaIds, selectedStatuses, selectedProviderIds]);
+
   // ── Load bills whenever filters change ───────────────────────────────────────
   const fetchBills = useCallback(async (f) => {
     setLoading(true);
     setError(null);
     try {
       const data = await getBills({
-        status:             f.status             || undefined,
-        account_id:         f.account_id         || undefined,
-        region_id:          f.region_id          || undefined,
-        area_id:            f.area_id            || undefined,
-        provider_id:        f.provider_id        || undefined,
-        billing_year_from:  f.billing_year_from  || undefined,
-        billing_year_to:    f.billing_year_to    || undefined,
-        search:             f.search             || undefined,
-        sort_by:            f.sort_by,
-        sort_dir:           f.sort_dir,
-        limit:              f.limit,
-        offset:             f.offset,
+        account_id:    f.account_id    || undefined,
+        region_ids:    f.region_ids,
+        area_ids:      f.area_ids,
+        statuses:      f.statuses,
+        provider_ids:  f.provider_ids,
+        due_date_from: f.due_date_from || undefined,
+        due_date_to:   f.due_date_to   || undefined,
+        search:        f.search        || undefined,
+        sort_by:       f.sort_by,
+        sort_dir:      f.sort_dir,
+        limit:         f.limit,
+        offset:        f.offset,
       });
       setBills(data.items);
       setTotal(data.total);
@@ -272,8 +298,9 @@ export default function BillsPage() {
     setFilters(f => ({ ...f, [key]: value, offset: 0 }));
   }
 
-  function handleRegionChange(e) {
-    setFilters(f => ({ ...f, region_id: e.target.value, area_id: '', offset: 0 }));
+  function handleRegionChange(newSet) {
+    setSelectedRegionIds(newSet);
+    setSelectedAreaIds(new Set()); // reset areas when region changes
   }
 
   function handleSearchChange(val) {
@@ -288,10 +315,15 @@ export default function BillsPage() {
   function clearFilters() {
     setSearchInput('');
     clearTimeout(searchTimer.current);
+    setSelectedRegionIds(new Set());
+    setSelectedAreaIds(new Set());
+    setSelectedStatuses(new Set());
+    setSelectedProviderIds(new Set());
     setFilters(f => ({
       ...f,
-      status: '', account_id: '', region_id: '', area_id: '', provider_id: '',
-      billing_year_from: '', billing_year_to: '', search: '', offset: 0,
+      account_id: '',
+      region_ids: [], area_ids: [], statuses: [], provider_ids: [],
+      due_date_from: '', due_date_to: '', search: '', offset: 0,
     }));
   }
 
@@ -389,7 +421,7 @@ export default function BillsPage() {
           </div>
 
           {/* ── Filter bar ── */}
-          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 flex-wrap mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
             {/* Dismissible chip shown when deep-linked from Accounts page */}
             {filters.account_id && (
               <div className="flex items-center gap-[6px] bg-[rgba(102,126,234,.1)] border border-[rgba(102,126,234,.2)] rounded-full pl-[10px] pr-[6px] py-[4px] flex-shrink-0">
@@ -405,16 +437,16 @@ export default function BillsPage() {
                 </button>
               </div>
             )}
-            <FilterSelect
-              value={filters.status}
-              onChange={e => setFilter('status', e.target.value)}
-              placeholder="All Statuses"
+            <MultiSelect
               options={[
                 { value: 'UNPAID',  label: 'Unpaid'  },
                 { value: 'OVERDUE', label: 'Overdue' },
                 { value: 'PAID',    label: 'Paid'    },
               ]}
-              style={{ width: 128 }}
+              selected={selectedStatuses}
+              onChange={setSelectedStatuses}
+              placeholder="All Statuses"
+              style={{ width: 140 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
@@ -422,73 +454,81 @@ export default function BillsPage() {
             {isRU ? (
               <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
                 <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
-                <span>{lockedRegionDesc ?? `Region ${filters.region_id}`}</span>
+                <span>{lockedRegionDesc ?? `Region ${user?.region_id}`}</span>
               </div>
             ) : (
-              <FilterSelect
-                value={filters.region_id}
+              <MultiSelect
+                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
+                selected={selectedRegionIds}
                 onChange={handleRegionChange}
                 placeholder="All Regions"
-                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
-                style={{ width: 130 }}
+                searchable
+                style={{ width: 148 }}
               />
             )}
-            <FilterSelect
-              value={filters.area_id}
-              onChange={e => setFilter('area_id', e.target.value)}
-              placeholder="All Areas"
+            <MultiSelect
               options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
-              style={{ width: 128 }}
+              selected={selectedAreaIds}
+              onChange={setSelectedAreaIds}
+              placeholder="All Areas"
+              searchable
+              style={{ width: 140 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <FilterSelect
-              value={filters.provider_id}
-              onChange={e => setFilter('provider_id', e.target.value)}
-              placeholder="All Providers"
+            <MultiSelect
               options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
-              style={{ width: 142 }}
+              selected={selectedProviderIds}
+              onChange={setSelectedProviderIds}
+              placeholder="All DISCOs"
+              searchable
+              style={{ width: 148 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <FilterSelect
-              value={filters.billing_year_from}
-              onChange={e => setFilter('billing_year_from', e.target.value)}
-              placeholder="From year"
-              options={YEAR_OPTIONS.map(y => ({ value: y, label: String(y) }))}
-              style={{ width: 105 }}
-            />
-            <FilterSelect
-              value={filters.billing_year_to}
-              onChange={e => setFilter('billing_year_to', e.target.value)}
-              placeholder="To year"
-              options={YEAR_OPTIONS.map(y => ({ value: y, label: String(y) }))}
-              style={{ width: 98 }}
-            />
+            <div className="flex items-center gap-[6px] flex-shrink-0">
+              <span className="text-[10px] text-brand-textFaint">From</span>
+              <input
+                type="date"
+                value={filters.due_date_from}
+                onChange={e => setFilter('due_date_from', e.target.value)}
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
+                style={{ width: 138 }}
+              />
+            </div>
+            <div className="flex items-center gap-[6px] flex-shrink-0">
+              <span className="text-[10px] text-brand-textFaint">To</span>
+              <input
+                type="date"
+                value={filters.due_date_to}
+                onChange={e => setFilter('due_date_to', e.target.value)}
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
+                style={{ width: 138 }}
+              />
+            </div>
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <div className="relative flex-shrink-0">
+            <div className="relative flex-1 min-w-[140px]">
               <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[10px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="text"
                 value={searchInput}
                 onChange={e => handleSearchChange(e.target.value)}
-                placeholder="Branch or consumer no."
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
-                style={{ width: 178 }}
+                placeholder="Search branch or consumer no."
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
               />
             </div>
 
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="ml-auto flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
+                className="flex-shrink-0 flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
               >
                 <i className="fa fa-times-circle text-[11px]"/>
-                Clear filters
+                Clear
               </button>
             )}
           </div>

@@ -298,6 +298,7 @@ _STATIC_SORT_COLS = {
 def list_accounts(
     branch_id:             int | None          = Query(default=None, description="Filter by branch"),
     provider_id:           int | None          = Query(default=None, description="Filter by provider"),
+    provider_ids:          list[int]           = Query(default=[], description="Filter by multiple providers"),
     is_active:             bool | None         = Query(default=None, description="Filter by active status"),
     billing_cycle:         BillingCycle | None = Query(default=None, description="Filter by billing cycle"),
     scrape_health:         str | None          = Query(default=None, description="NEVER / SUCCESS / FAILED / RETRYING / RUNNING"),
@@ -374,7 +375,9 @@ def list_accounts(
 
     if branch_id is not None:
         where.append(UtilityAccount.branch_id == branch_id)
-    if provider_id is not None:
+    if provider_ids:
+        where.append(UtilityAccount.provider_id.in_(provider_ids))
+    elif provider_id is not None:
         where.append(UtilityAccount.provider_id == provider_id)
     if is_active is not None:
         where.append(UtilityAccount.is_active == is_active)

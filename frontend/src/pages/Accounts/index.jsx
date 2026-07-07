@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getAccounts } from '../../api/accounts';
+import MultiSelect from '../../components/MultiSelect';
 import { getProviders } from '../../api/providers';
 import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
@@ -177,6 +178,7 @@ export default function AccountsPage() {
     branch_id:             '',
     branch_name:           '',   // display-only (not sent to API)
     provider_id:           '',
+    provider_ids:          [],
     is_active:             '',
     billing_cycle:         '',
     scrape_health:         '',
@@ -185,10 +187,11 @@ export default function AccountsPage() {
     search:                '',
     sort_by:               'branch_name',
     sort_dir:              'asc',
-    limit:                 50,
+    limit:                 20,
     offset:                0,
   });
-  const [searchInput, setSearchInput] = useState('');
+  const [searchInput,       setSearchInput]       = useState('');
+  const [selectedProviderIds, setSelectedProviderIds] = useState(new Set());
   const searchTimer = useRef(null);
 
   // ── Edit modal ─────────────────────────────────────────────────────────────
@@ -197,7 +200,7 @@ export default function AccountsPage() {
   const [showBulkUpload,  setShowBulkUpload]   = useState(false);
 
   const hasActiveFilters = !!(
-    filters.branch_id || filters.provider_id || filters.is_active ||
+    filters.branch_id || selectedProviderIds.size || filters.is_active ||
     filters.billing_cycle || filters.scrape_health || filters.has_bills ||
     filters.recently_changed_days || searchInput
   );
@@ -220,7 +223,7 @@ export default function AccountsPage() {
     try {
       const data = await getAccounts({
         branch_id:             f.branch_id             || undefined,
-        provider_id:           f.provider_id           || undefined,
+        provider_ids:          f.provider_ids          ?? [],
         is_active:             f.is_active !== ''      ? f.is_active : undefined,
         billing_cycle:         f.billing_cycle         || undefined,
         scrape_health:         f.scrape_health         || undefined,
@@ -241,6 +244,10 @@ export default function AccountsPage() {
     }
   }, []);
 
+  useEffect(() => {
+    setFilters(f => ({ ...f, provider_ids: [...selectedProviderIds], provider_id: '', offset: 0 }));
+  }, [selectedProviderIds]);
+
   useEffect(() => { fetchAccounts(filters); }, [filters, fetchAccounts]);
 
   // ── Filter helpers ─────────────────────────────────────────────────────────
@@ -260,9 +267,10 @@ export default function AccountsPage() {
   function clearFilters() {
     setSearchInput('');
     clearTimeout(searchTimer.current);
+    setSelectedProviderIds(new Set());
     setFilters(f => ({
       ...f,
-      branch_id: '', branch_name: '', provider_id: '', is_active: '',
+      branch_id: '', branch_name: '', provider_id: '', provider_ids: [], is_active: '',
       billing_cycle: '', scrape_health: '', has_bills: '',
       recently_changed_days: '', search: '', offset: 0,
     }));
@@ -368,7 +376,7 @@ export default function AccountsPage() {
           </div>
 
           {/* ── Filter bar ── */}
-          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 flex-wrap mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
 
             {/* Branch typeahead */}
             <BranchSelector
@@ -379,11 +387,12 @@ export default function AccountsPage() {
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <FilterSelect
-              value={filters.provider_id}
-              onChange={e => setFilter('provider_id', e.target.value)}
-              placeholder="All Providers"
+            <MultiSelect
               options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
+              selected={selectedProviderIds}
+              onChange={setSelectedProviderIds}
+              placeholder="All DISCOs"
+              searchable
               style={{ width: 148 }}
             />
 
@@ -412,7 +421,7 @@ export default function AccountsPage() {
                 { value: 'RUNNING',  label: 'Running'  },
                 { value: 'NEVER',    label: 'Never run'},
               ]}
-              style={{ width: 130 }}
+              style={{ width: 122 }}
             />
 
             <FilterSelect
@@ -423,18 +432,7 @@ export default function AccountsPage() {
                 { value: 'true',  label: 'Has bills'  },
                 { value: 'false', label: 'No bills'   },
               ]}
-              style={{ width: 100 }}
-            />
-
-            <FilterSelect
-              value={filters.recently_changed_days}
-              onChange={e => setFilter('recently_changed_days', e.target.value)}
-              placeholder="Changed"
-              options={[
-                { value: '7',  label: 'Last 7 days'  },
-                { value: '30', label: 'Last 30 days' },
-              ]}
-              style={{ width: 112 }}
+              style={{ width: 98 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
@@ -459,26 +457,25 @@ export default function AccountsPage() {
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            {/* Search */}
-            <div className="relative flex-shrink-0">
+            {/* Search — grows to fill remaining space */}
+            <div className="relative flex-1 min-w-[140px]">
               <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[10px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="text"
                 value={searchInput}
                 onChange={e => handleSearchChange(e.target.value)}
-                placeholder="Consumer / reference no."
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
-                style={{ width: 190 }}
+                placeholder="Search consumer / reference no."
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
               />
             </div>
 
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="ml-auto flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
+                className="flex-shrink-0 flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
               >
                 <i className="fa fa-times-circle text-[11px]"/>
-                Clear filters
+                Clear
               </button>
             )}
           </div>

@@ -8,6 +8,7 @@
  *   initials — 1–2 letter string shown in the badge
  */
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { resetData } from '../api/admin';
@@ -272,7 +273,8 @@ function ResetModal({ onClose }) {
 // ---------------------------------------------------------------------------
 
 export default function UserAvatarMenu({ initials }) {
-  const { user, isSuperAdmin } = useAuth();
+  const { user, isSuperAdmin, isAdmin, isAdminOrAbove } = useAuth();
+  const navigate = useNavigate();
   const [open,       setOpen]       = useState(false);
   const [showReset,  setShowReset]  = useState(false);
   const menuRef = useRef(null);
@@ -311,6 +313,17 @@ export default function UserAvatarMenu({ initials }) {
                 {role.replace(/_/g, ' ')}
               </div>
             </div>
+
+            {/* Admin / Super Admin — User Management */}
+            {isAdminOrAbove() && (
+              <button
+                onClick={() => { setOpen(false); navigate('/users'); }}
+                className="w-full flex items-center gap-[10px] px-[14px] py-[10px] text-[11px] font-semibold text-brand-textDim hover:bg-brand-shell hover:text-brand-text transition-colors text-left"
+              >
+                <i className="fa fa-users text-[11px] w-[14px] text-center flex-shrink-0"/>
+                User Management
+              </button>
+            )}
 
             {/* Super Admin only — Reset System Data */}
             {isSuperAdmin() && (

@@ -15,6 +15,7 @@ import { computeDiff, fmtDiffValue } from './diff';
 import Sidebar from '../Dashboard/components/Sidebar';
 import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
+import MultiSelect from '../../components/MultiSelect';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
@@ -318,6 +319,12 @@ export default function AuditLogsPage() {
     offset:      0,
   });
 
+  // Multi-select sets for entity_type and action
+  const [selectedEntityTypes, setSelectedEntityTypes] = useState(
+    initEntityType ? new Set([initEntityType]) : new Set()
+  );
+  const [selectedActions, setSelectedActions] = useState(new Set());
+
   const [logs,    setLogs]    = useState([]);
   const [total,   setTotal]   = useState(0);
   const [loading, setLoading] = useState(true);
@@ -351,11 +358,23 @@ export default function AuditLogsPage() {
 
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
+  // Sync multi-select sets → single filter fields (backend takes one value)
+  useEffect(() => {
+    setFilters(f => ({
+      ...f,
+      entity_type: selectedEntityTypes.size === 1 ? [...selectedEntityTypes][0] : '',
+      action:      selectedActions.size      === 1 ? [...selectedActions][0]      : '',
+      offset: 0,
+    }));
+  }, [selectedEntityTypes, selectedActions]);
+
   function setFilter(key, value) {
     setFilters(f => ({ ...f, [key]: value, offset: 0 }));
   }
 
   function clearFilters() {
+    setSelectedEntityTypes(new Set());
+    setSelectedActions(new Set());
     setFilters({
       entity_type: '', action: '', actor_id: '', entity_id: '',
       date_from: '', date_to: '', search: '', limit: 50, offset: 0,
@@ -363,7 +382,7 @@ export default function AuditLogsPage() {
   }
 
   const hasActiveFilters = !!(
-    filters.entity_type || filters.action || filters.actor_id ||
+    selectedEntityTypes.size || selectedActions.size || filters.actor_id ||
     filters.entity_id || filters.date_from || filters.date_to || filters.search
   );
 
@@ -403,20 +422,21 @@ export default function AuditLogsPage() {
           {/* ── Filter bar ── */}
           <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 flex-wrap flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
 
-            <FilterSelect
-              value={filters.entity_type}
-              onChange={e => setFilter('entity_type', e.target.value)}
-              placeholder="Entity Type"
+            <MultiSelect
               options={entityTypes.map(et => ({ value: et, label: fmtEntityType(et) }))}
+              selected={selectedEntityTypes}
+              onChange={setSelectedEntityTypes}
+              placeholder="Entity Type"
               style={{ width: 130 }}
             />
 
-            <FilterSelect
-              value={filters.action}
-              onChange={e => setFilter('action', e.target.value)}
-              placeholder="Action"
+            <MultiSelect
               options={actions.map(a => ({ value: a, label: fmtAction(a) }))}
-              style={{ width: 148 }}
+              selected={selectedActions}
+              onChange={setSelectedActions}
+              placeholder="Action"
+              searchable
+              style={{ width: 160 }}
             />
 
             <FilterSelect
@@ -494,13 +514,13 @@ export default function AuditLogsPage() {
           </div>
 
           {/* ── Deep-link context banner ── */}
-          {isDeepLinked && (filters.entity_type || filters.entity_id) && (
+          {isDeepLinked && (selectedEntityTypes.size > 0 || filters.entity_id) && (
             <div className="flex items-center gap-[8px] bg-[rgba(102,126,234,.06)] border border-[rgba(102,126,234,.15)] rounded-[12px] px-[12px] py-[8px] flex-shrink-0">
               <i className="fa fa-filter text-[10px] text-brand-blueDeep flex-shrink-0"/>
               <span className="text-[11px] text-brand-textDim">
                 Showing change history for{' '}
                 <strong className="text-brand-text font-semibold">
-                  {fmtEntityType(filters.entity_type)} #{filters.entity_id}
+                  {fmtEntityType([...selectedEntityTypes][0] ?? filters.entity_type)} #{filters.entity_id}
                 </strong>
               </span>
               <button
