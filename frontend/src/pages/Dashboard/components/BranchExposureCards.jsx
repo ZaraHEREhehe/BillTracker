@@ -97,7 +97,7 @@ function BranchCard({ item, index, onClick }) {
  * Same backend endpoint as TopExposureChart — just limit=3, different presentation.
  * Click a card → navigate to /branches/{branch_id}.
  */
-export default function BranchExposureCards({ areaId, regionId }) {
+export default function BranchExposureCards({ areaIds, regionIds }) {
   const navigate = useNavigate();
   const [data,    setData]    = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,12 +108,12 @@ export default function BranchExposureCards({ areaId, regionId }) {
     setLoading(true);
     setError(null);
 
-    getTopExposure(areaId, regionId, 3)
+    getTopExposure([...areaIds], [...regionIds], 3)
       .then(rows => { if (!cancelled) { setData(rows); setLoading(false); } })
       .catch(e  => { if (!cancelled) { setError(e.message); setLoading(false); } });
 
     return () => { cancelled = true; };
-  }, [areaId, regionId]);
+  }, [areaIds, regionIds]);
 
   return (
     <div className="flex flex-col gap-[14px] flex-shrink-0">

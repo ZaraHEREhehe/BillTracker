@@ -34,16 +34,15 @@ export default function DashboardPage() {
   const [activeBillId, setActiveBillId] = useState(null);
 
   const fetchAll = useCallback(async (areaIds, regionIds) => {
-    // Backend accepts single IDs; pass first selected or null for all
-    const areaId   = areaIds   && areaIds.size   === 1 ? [...areaIds][0]   : null;
-    const regionId = regionIds && regionIds.size  === 1 ? [...regionIds][0] : null;
+    const aIds = [...(areaIds  ?? [])];
+    const rIds = [...(regionIds ?? [])];
     setLoading(true);
     setError(null);
     try {
       const [sum, dues, jobs] = await Promise.all([
-        getSummary(areaId, regionId),
-        getUpcomingDues(areaId, regionId),
-        getRecentJobs(areaId, regionId),
+        getSummary(aIds, rIds),
+        getUpcomingDues(aIds, rIds),
+        getRecentJobs(aIds, rIds),
       ]);
       setSummary(sum);
       setUpcomingDues(dues);
@@ -126,8 +125,8 @@ export default function DashboardPage() {
           {/* ── TOP ROW: chart + metric cards ── */}
           <div className="grid gap-[20px] flex-1 min-h-0" style={{ gridTemplateColumns: '1.85fr 1fr' }}>
             <ExpenditureChart
-              areaId={selectedAreaIds.size === 1 ? [...selectedAreaIds][0] : null}
-              regionId={selectedRegionIds.size === 1 ? [...selectedRegionIds][0] : null}
+              areaIds={selectedAreaIds}
+              regionIds={selectedRegionIds}
               summary={summary} loadingSummary={loading}
             />
 
@@ -157,8 +156,8 @@ export default function DashboardPage() {
 
           {/* ── BOTTOM ROW: top 3 branches by financial exposure ── */}
           <BranchExposureCards
-            areaId={selectedAreaIds.size === 1 ? [...selectedAreaIds][0] : null}
-            regionId={selectedRegionIds.size === 1 ? [...selectedRegionIds][0] : null}
+            areaIds={selectedAreaIds}
+            regionIds={selectedRegionIds}
           />
         </main>
 

@@ -4,7 +4,7 @@ import { fmtRs } from '../utils';
 
 const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-export default function ExpenditureChart({ areaId, regionId, summary, loadingSummary }) {
+export default function ExpenditureChart({ areaIds, regionIds, summary, loadingSummary }) {
   const canvasRef = useRef(null);
   const chartRef  = useRef(null);
   const [months,  setMonths]  = useState(6);
@@ -16,12 +16,12 @@ export default function ExpenditureChart({ areaId, regionId, summary, loadingSum
     setLoading(true);
     setError(null);
 
-    getExpenditure(areaId, regionId, months)
+    getExpenditure([...areaIds], [...regionIds], months)
       .then(data => { if (!cancelled) { setLoading(false); buildChart(data); } })
       .catch(e   => { if (!cancelled) { setLoading(false); setError(e.message); } });
 
     return () => { cancelled = true; };
-  }, [areaId, regionId, months]);
+  }, [areaIds, regionIds, months]);
 
   // Destroy chart + remove mouseleave listener on unmount
   useEffect(() => () => {

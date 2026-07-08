@@ -174,6 +174,155 @@ function SimpleRow({ row, state }) {
   );
 }
 
+// ── Template download ─────────────────────────────────────────────────────────
+
+const ACCOUNT_COLS = [
+  { name: 'Consumer No.',  required: true  },
+  { name: 'NTN',           required: false, note: 'one of NTN or Provider required' },
+  { name: 'Provider',      required: false, note: 'provider name or NTN' },
+  { name: 'Branch Code',   required: false },
+  { name: 'Reference No.', required: false },
+  { name: 'Billing Cycle', required: false },
+  { name: 'Active',        required: false },
+];
+
+const ACCOUNT_SAMPLES = [
+  ['12345678901', '1234567-8', 'LESCO',  'AK-LHR-001', 'REF-2024-001', 'MONTHLY',   'TRUE'],
+  ['98765432100', '8765432-1', 'MEPCO',  'AK-KHI-002', 'REF-2024-002', 'BIMONTHLY', 'TRUE'],
+  ['11223344556', '1122334-5', 'IESCO',  'AK-ISB-003', 'REF-2024-003', 'QUARTERLY', 'TRUE'],
+];
+
+function downloadAccountTemplate() {
+  const cells = ACCOUNT_COLS.map(c => `<Cell><Data ss:Type="String">${c.name}</Data></Cell>`).join('');
+  const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Accounts"><Table><Row>${cells}</Row></Table></Worksheet></Workbook>`;
+  const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'accounts_template.xls'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function SampleTable() {
+  const [refBusy, setRefBusy] = useState(false);
+
+  async function downloadRef() {
+    setRefBusy(true);
+    try {
+      const providers = await getProviders().catch(() => []);
+      const x = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cell = v => `<Cell><Data ss:Type="String">${x(v)}</Data></Cell>`;
+      const headerRow = `<Row>${cell('Provider Name')}${cell('NTN')}${cell('Utility Type')}</Row>`;
+      const dataRows = providers.map(p => `<Row>${cell(p.provider_name)}${cell(p.ntn ?? '')}${cell(p.utility_type)}</Row>`).join('');
+      const sheet = `<Worksheet ss:Name="DISCOs and NTN"><Table>${headerRow}${dataRows}</Table></Worksheet>`;
+      const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet}</Workbook>`;
+      const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'reference_discos_ntn.xls'; a.click();
+      URL.revokeObjectURL(url);
+    } catch {}
+    setRefBusy(false);
+  }
+
+  return (
+    <div className="rounded-xl overflow-hidden" style={{ border: '1px solid #d0d7de' }}>
+      {/* Toolbar */}
+      <div
+        className="flex items-center justify-between px-3 py-[8px] border-b"
+        style={{ background: '#f6f8fa', borderColor: '#d0d7de' }}
+      >
+        <span className="text-[11px] font-semibold" style={{ color: '#57606a' }}>
+          Sample — <span style={{ color: '#cf222e' }}>*</span> required · Provider matched by NTN first, then name
+        </span>
+        <div className="flex gap-[6px]">
+          <button
+            type="button"
+            onClick={downloadRef}
+            disabled={refBusy}
+            title="Download all DISCOs with their NTN numbers from DB"
+            className="flex items-center gap-[5px] h-[26px] px-[10px] rounded-[7px] border text-[10px] font-semibold transition-colors disabled:opacity-60"
+            style={{ borderColor: '#d0d7de', color: '#57606a', background: '#fff' }}
+            onMouseEnter={e => { e.currentTarget.style.background = '#eaeef2'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = '#fff'; }}
+          >
+            {refBusy
+              ? <i className="fa fa-spinner fa-spin" style={{ fontSize: 9 }}/>
+              : <i className="fa fa-bolt" style={{ fontSize: 9 }}/>
+            }
+            DISCOs &amp; NTN
+          </button>
+          <button
+            type="button"
+            onClick={downloadAccountTemplate}
+            className="flex items-center gap-[5px] h-[26px] px-[10px] rounded-[7px] border text-[10px] font-semibold transition-colors"
+            style={{ borderColor: 'rgba(99,102,241,.35)', color: '#6366f1', background: 'rgba(99,102,241,.05)' }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(99,102,241,.1)'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(99,102,241,.05)'; }}
+          >
+            <i className="fa fa-download" style={{ fontSize: 9 }}/>
+            Template
+          </button>
+        </div>
+      </div>
+
+      {/* Spreadsheet grid */}
+      <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 580 }}>
+          <thead>
+            <tr>
+              <th style={{ width: 30, background: '#f2f3f5', border: '1px solid #d0d7de', padding: '5px 8px', textAlign: 'center', fontSize: 10, color: '#9ca3af', fontWeight: 500 }}/>
+              {ACCOUNT_COLS.map(c => (
+                <th
+                  key={c.name}
+                  title={c.note}
+                  style={{
+                    background: '#f2f3f5',
+                    border: '1px solid #d0d7de',
+                    padding: '5px 10px',
+                    textAlign: 'left',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    color: c.required ? '#c0392b' : '#57606a',
+                  }}
+                >
+                  {c.name}{c.required ? ' *' : ''}
+                  {c.note && <i className="fa fa-info-circle" style={{ marginLeft: 4, fontSize: 8, opacity: 0.6 }}/>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ACCOUNT_SAMPLES.map((rowData, ri) => (
+              <tr key={ri}>
+                <td style={{ background: '#f6f8fa', border: '1px solid #e5e7eb', padding: '4px 8px', textAlign: 'center', fontSize: 10, color: '#9ca3af' }}>
+                  {ri + 1}
+                </td>
+                {rowData.map((val, ci) => (
+                  <td
+                    key={ci}
+                    style={{
+                      border: '1px solid #e5e7eb',
+                      padding: '5px 10px',
+                      fontSize: 11,
+                      fontFamily: '"Consolas","Courier New",monospace',
+                      color: '#24292f',
+                      whiteSpace: 'nowrap',
+                      background: ri % 2 === 1 ? '#f9fafb' : '#fff',
+                    }}
+                  >
+                    {val}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 // ── Drop zone ─────────────────────────────────────────────────────────────────
 
 function DropZone({ onFile }) {
@@ -633,19 +782,7 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
                 </div>
               ) : <DropZone onFile={handleFile}/>}
 
-              <div
-                className="rounded-2xl px-5 py-4 border"
-                style={{ background: 'rgba(99,102,241,.04)', borderColor: 'rgba(99,102,241,.12)' }}
-              >
-                <div className="text-[12px] font-bold text-brand-textDim mb-2">Expected columns</div>
-                <div className="text-[11px] text-brand-textFaint space-y-[5px]">
-                  <div><span className="text-red-500 font-bold">Required:</span> Consumer No., and one of: NTN or Provider (name)</div>
-                  <div><span className="font-semibold text-brand-textDim">Optional:</span> Branch Code, Reference No., Billing Cycle, Active</div>
-                  <div className="pt-1 text-[10px] opacity-75">
-                    Provider is matched by NTN first, then by name. Column names are case-insensitive. Nothing is saved until you confirm.
-                  </div>
-                </div>
-              </div>
+              <SampleTable/>
             </div>
           )}
 

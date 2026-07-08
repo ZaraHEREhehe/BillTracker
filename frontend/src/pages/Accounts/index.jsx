@@ -7,9 +7,10 @@
  * by branch, health, or last-bill date without jumping to branch drill-down.
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getAccounts } from '../../api/accounts';
+import { getBills } from '../../api/bills';
 import MultiSelect from '../../components/MultiSelect';
 import { getProviders } from '../../api/providers';
 import Sidebar from '../Dashboard/components/Sidebar';
@@ -17,6 +18,8 @@ import NotesPanel from '../../components/NotesPanel';
 import AlertsPanel from '../../components/AlertsPanel';
 import UserAvatarMenu from '../../components/UserAvatarMenu';
 import AccountEditModal from '../Branches/components/AccountEditModal';
+import BranchDetailDrawer from '../Branches/components/BranchDetailDrawer';
+import BillDetailDrawer from '../Bills/components/BillDetailDrawer';
 import ScrapeHealthPill from './components/ScrapeHealthPill';
 import BranchSelector from './components/BranchSelector';
 import AddAccountModal from './components/AddAccountModal';
@@ -159,13 +162,163 @@ function ProviderBadge({ provider_id, provider_name }) {
 
 const CYCLE_LABEL = { MONTHLY: 'Monthly', BIMONTHLY: 'Bi-Monthly', QUARTERLY: 'Quarterly' };
 
+const BILL_STATUS_CFG = {
+  PAID:    { label: 'Paid',    color: '#2FA86A', bg: 'rgba(47,168,106,.12)'  },
+  UNPAID:  { label: 'Unpaid',  color: '#667eea', bg: 'rgba(102,126,234,.12)' },
+  OVERDUE: { label: 'Overdue', color: '#DE4B45', bg: 'rgba(222,75,69,.12)'   },
+};
+
+const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// ── Account bills side-drawer ─────────────────────────────────────────────────
+
+function AccountBillsModal({ account, onClose }) {
+  const [bills,        setBills]        = useState([]);
+  const [total,        setTotal]        = useState(0);
+  const [loading,      setLoading]      = useState(true);
+  const [error,        setError]        = useState(null);
+  const [offset,       setOffset]       = useState(0);
+  const [activeBillId, setActiveBillId] = useState(null);
+  const limit = 20;
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setError(null);
+    getBills({ account_id: account.account_id, limit, offset, sort_by: 'billing_year', sort_dir: 'desc' })
+      .then(data => { if (!cancelled) { setBills(data.items); setTotal(data.total); setLoading(false); } })
+      .catch(e  => { if (!cancelled) { setError(e.message); setLoading(false); } });
+    return () => { cancelled = true; };
+  }, [account.account_id, offset]);
+
+  const totalPages  = Math.max(1, Math.ceil(total / limit));
+  const currentPage = Math.floor(offset / limit) + 1;
+
+  return createPortal(
+    <>
+      <div
+        className="fixed inset-0"
+        style={{ zIndex: 60, background: 'rgba(8,8,24,.45)', backdropFilter: 'blur(3px)' }}
+        onClick={onClose}
+      />
+      <div
+        className="fixed top-0 right-0 h-screen bg-brand-card flex flex-col overflow-hidden"
+        style={{ zIndex: 61, width: 480, boxShadow: '-8px 0 40px rgba(0,0,0,.18)', borderLeft: '1px solid rgba(102,126,234,.1)' }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between px-5 py-4 flex-shrink-0" style={{ background: GRADIENT }}>
+          <div className="min-w-0">
+            <div className="text-white/60 text-[9px] font-semibold uppercase tracking-[1px]">Account Bills</div>
+            <div className="text-white text-[14px] font-bold mt-[3px] font-mono truncate">{account.consumer_no}</div>
+            <div className="text-white/70 text-[11px] mt-[2px] truncate">{account.branch_name} · {account.provider_name}</div>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white hover:bg-white/25 transition-colors flex-shrink-0 ml-3 mt-[2px]"
+          >
+            <i className="fa fa-times text-[12px]"/>
+          </button>
+        </div>
+
+        {/* Bill list */}
+        <div className="flex-1 overflow-y-auto px-4 py-3" style={{ scrollbarWidth: 'thin' }}>
+          {error && (
+            <div className="text-[11px] text-brand-bad py-4 text-center">{error}</div>
+          )}
+          {loading && !error && (
+            <div className="space-y-2 pt-1">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="flex items-center justify-between px-3 py-[10px] rounded-xl bg-brand-shell animate-pulse">
+                  <div className="h-[10px] w-[60px] bg-brand-border rounded"/>
+                  <div className="flex items-center gap-2">
+                    <div className="h-[10px] w-[80px] bg-brand-border rounded"/>
+                    <div className="h-[18px] w-[50px] bg-brand-border rounded-full"/>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {!loading && !error && bills.length === 0 && (
+            <div className="text-[12px] text-brand-textFaint text-center py-10">No bills found for this account</div>
+          )}
+          {!loading && !error && bills.map(bill => {
+            const cfg = BILL_STATUS_CFG[bill.current_status] ?? { label: bill.current_status, color: '#9ca3af', bg: 'rgba(156,163,175,.12)' };
+            return (
+              <div
+                key={bill.bill_id}
+                onClick={() => setActiveBillId(bill.bill_id)}
+                className="flex items-center justify-between px-3 py-[10px] rounded-xl mb-1 cursor-pointer hover:bg-[rgba(102,126,234,.05)] border border-transparent hover:border-[rgba(102,126,234,.12)] transition-all group"
+              >
+                <div>
+                  <div className="text-[12px] font-semibold text-brand-text">
+                    {MONTH_NAMES[(bill.billing_month ?? 1) - 1]} {bill.billing_year}
+                  </div>
+                  {bill.due_date && (
+                    <div className="text-[10px] text-brand-textFaint mt-[1px]">Due {bill.due_date}</div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold tabular-nums text-brand-text">
+                    Rs.{Number(bill.amount_payable ?? 0).toLocaleString()}
+                  </span>
+                  <span
+                    className="text-[9px] font-bold px-[8px] py-[3px] rounded-full"
+                    style={{ background: cfg.bg, color: cfg.color }}
+                  >
+                    {cfg.label}
+                  </span>
+                  <i className="fa fa-chevron-right text-[8px] text-brand-textFaint group-hover:text-brand-blueDeep transition-colors"/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Pagination footer */}
+        {total > limit && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-brand-shell flex-shrink-0">
+            <span className="text-[11px] text-brand-textFaint">{total} total · page {currentPage}/{totalPages}</span>
+            <div className="flex gap-2">
+              <button
+                disabled={offset === 0}
+                onClick={() => setOffset(o => Math.max(0, o - limit))}
+                className="h-[28px] px-3 rounded-[8px] text-[10px] border border-brand-border text-brand-textDim disabled:opacity-40 hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
+              >
+                <i className="fa fa-chevron-left"/>
+              </button>
+              <button
+                disabled={offset + limit >= total}
+                onClick={() => setOffset(o => o + limit)}
+                className="h-[28px] px-3 rounded-[8px] text-[10px] border border-brand-border text-brand-textDim disabled:opacity-40 hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
+              >
+                <i className="fa fa-chevron-right"/>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {activeBillId && (
+        <BillDetailDrawer
+          billId={activeBillId}
+          elevated
+          onClose={() => setActiveBillId(null)}
+          onStatusChange={() => {
+            getBills({ account_id: account.account_id, limit, offset, sort_by: 'billing_year', sort_dir: 'desc' })
+              .then(data => { setBills(data.items); setTotal(data.total); })
+              .catch(() => {});
+          }}
+        />
+      )}
+    </>,
+    document.body,
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function AccountsPage() {
   const { user, isSuperAdmin }   = useAuth();
-  const navigate   = useNavigate();
-  const [searchParams] = useSearchParams();
-
   // ── Data ──────────────────────────────────────────────────────────────────
   const [accounts,  setAccounts]  = useState([]);
   const [total,     setTotal]     = useState(0);
@@ -195,9 +348,11 @@ export default function AccountsPage() {
   const searchTimer = useRef(null);
 
   // ── Edit modal ─────────────────────────────────────────────────────────────
-  const [editing,         setEditing]         = useState(null);   // AccountSummary | null
-  const [showAddModal,    setShowAddModal]     = useState(false);
-  const [showBulkUpload,  setShowBulkUpload]   = useState(false);
+  const [editing,          setEditing]          = useState(null);   // AccountSummary | null
+  const [showAddModal,     setShowAddModal]      = useState(false);
+  const [showBulkUpload,   setShowBulkUpload]    = useState(false);
+  const [viewBranchId,     setViewBranchId]      = useState(null);  // opens BranchDetailDrawer
+  const [viewAccountBills, setViewAccountBills]  = useState(null);  // opens AccountBillsModal
 
   const hasActiveFilters = !!(
     filters.branch_id || selectedProviderIds.size || filters.is_active ||
@@ -610,7 +765,7 @@ export default function AccountsPage() {
                       <td className="px-4 py-[10px] text-right">
                         <div className="flex items-center justify-end gap-[6px]">
                           <button
-                            onClick={() => navigate(`/branches/${acct.branch_id}`)}
+                            onClick={() => setViewBranchId(acct.branch_id)}
                             title="View branch"
                             className="h-[28px] px-[8px] rounded-[8px] text-[10px] font-semibold border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center gap-[5px]"
                           >
@@ -618,7 +773,7 @@ export default function AccountsPage() {
                             Branch
                           </button>
                           <button
-                            onClick={() => navigate(`/bills?account_id=${acct.account_id}`)}
+                            onClick={() => setViewAccountBills(acct)}
                             title="View bills for this account"
                             className="h-[28px] px-[8px] rounded-[8px] text-[10px] font-semibold border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center gap-[5px]"
                           >
@@ -671,6 +826,21 @@ export default function AccountsPage() {
         <AccountsBulkUploadModal
           onClose={() => setShowBulkUpload(false)}
           onImportDone={() => fetchAccounts(filters)}
+        />
+      )}
+
+      {viewBranchId && (
+        <BranchDetailDrawer
+          branchId={viewBranchId}
+          onClose={() => setViewBranchId(null)}
+          onBranchUpdate={() => {}}
+        />
+      )}
+
+      {viewAccountBills && (
+        <AccountBillsModal
+          account={viewAccountBills}
+          onClose={() => setViewAccountBills(null)}
         />
       )}
     </div>

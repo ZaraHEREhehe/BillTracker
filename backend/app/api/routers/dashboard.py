@@ -49,15 +49,20 @@ def _latest_status_sq():
     )
 
 
-def _area_filter(query, area_id: int | None, region_id: int | None = None):
+def _area_filter(query, area_id: int | None, region_id: int | None = None,
+                 area_ids: list[int] | None = None, region_ids: list[int] | None = None):
     """
-    Apply optional area_id / mandatory region_id WHERE clauses.
+    Apply optional area / region WHERE clauses.
+    List params (area_ids, region_ids) take precedence over single values.
     Assumes Area is already joined in the query.
-    region_id is set for Regional Users and is always enforced (H-06).
     """
-    if area_id is not None:
+    if area_ids:
+        query = query.where(Area.area_id.in_(area_ids))
+    elif area_id is not None:
         query = query.where(Area.area_id == area_id)
-    if region_id is not None:
+    if region_ids:
+        query = query.where(Area.region_id.in_(region_ids))
+    elif region_id is not None:
         query = query.where(Area.region_id == region_id)
     return query
 
@@ -137,8 +142,10 @@ class TopExposureItem(BaseModel):
 
 @router.get("/summary", response_model=DashboardSummary)
 def get_summary(
-    area_id:   int | None = Query(default=None, description="Scope to one area"),
-    region_id: int | None = Query(default=None, description="Scope to one region"),
+    area_id:    int | None = Query(default=None, description="Scope to one area"),
+    region_id:  int | None = Query(default=None, description="Scope to one region"),
+    region_ids: list[int]  = Query(default=[]),
+    area_ids:   list[int]  = Query(default=[]),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
     _region_scope: int | None = Depends(get_region_scope),
@@ -192,7 +199,9 @@ def get_summary(
             .outerjoin(latest_sq, Bill.bill_id == latest_sq.c.bill_id)
             .outerjoin(BillStatusHistory, BillStatusHistory.status_id == latest_sq.c.max_status_id),
             area_id,
-            region_id=_region_scope if _region_scope is not None else region_id,
+            region_id=region_id,
+            area_ids=area_ids,
+            region_ids=[_region_scope] if _region_scope is not None else region_ids,
         )
     ).one()
 
@@ -216,9 +225,11 @@ def get_summary(
 
 @router.get("/expenditure", response_model=list[ExpenditurePoint])
 def get_expenditure(
-    area_id:   int | None = Query(default=None),
-    region_id: int | None = Query(default=None),
-    months:    int        = Query(default=6, ge=1, le=24, description="How many months back"),
+    area_id:    int | None = Query(default=None),
+    region_id:  int | None = Query(default=None),
+    region_ids: list[int]  = Query(default=[]),
+    area_ids:   list[int]  = Query(default=[]),
+    months:     int        = Query(default=6, ge=1, le=24, description="How many months back"),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
     _region_scope: int | None = Depends(get_region_scope),
@@ -268,7 +279,9 @@ def get_expenditure(
             .group_by(Bill.billing_year, Bill.billing_month)
             .order_by(Bill.billing_year, Bill.billing_month),
             area_id,
-            region_id=_region_scope if _region_scope is not None else region_id,
+            region_id=region_id,
+            area_ids=area_ids,
+            region_ids=[_region_scope] if _region_scope is not None else region_ids,
         )
     ).all()
 
@@ -288,8 +301,10 @@ def get_expenditure(
 
 @router.get("/branches", response_model=list[BranchSummaryOut])
 def get_branches(
-    area_id:   int | None = Query(default=None),
-    region_id: int | None = Query(default=None),
+    area_id:    int | None = Query(default=None),
+    region_id:  int | None = Query(default=None),
+    region_ids: list[int]  = Query(default=[]),
+    area_ids:   list[int]  = Query(default=[]),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
     _region_scope: int | None = Depends(get_region_scope),
@@ -330,7 +345,9 @@ def get_branches(
             .group_by(Branch.branch_id, Branch.branch_name, Area.area_name)
             .order_by(Branch.branch_name),
             area_id,
-            region_id=_region_scope if _region_scope is not None else region_id,
+            region_id=region_id,
+            area_ids=area_ids,
+            region_ids=[_region_scope] if _region_scope is not None else region_ids,
         )
     ).all()
 
@@ -355,9 +372,11 @@ def get_branches(
 
 @router.get("/upcoming-dues", response_model=list[UpcomingDueItem])
 def get_upcoming_dues(
-    area_id:   int | None = Query(default=None),
-    region_id: int | None = Query(default=None),
-    limit:     int        = Query(default=8, ge=1, le=50),
+    area_id:    int | None = Query(default=None),
+    region_id:  int | None = Query(default=None),
+    region_ids: list[int]  = Query(default=[]),
+    area_ids:   list[int]  = Query(default=[]),
+    limit:      int        = Query(default=8, ge=1, le=50),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
     _region_scope: int | None = Depends(get_region_scope),
@@ -383,7 +402,9 @@ def get_upcoming_dues(
             .order_by(Bill.due_date.asc())
             .limit(limit),
             area_id,
-            region_id=_region_scope if _region_scope is not None else region_id,
+            region_id=region_id,
+            area_ids=area_ids,
+            region_ids=[_region_scope] if _region_scope is not None else region_ids,
         )
     ).all()
 
@@ -403,9 +424,11 @@ def get_upcoming_dues(
 
 @router.get("/recent-jobs", response_model=list[RecentJobItem])
 def get_recent_jobs(
-    area_id:   int | None = Query(default=None),
-    region_id: int | None = Query(default=None),
-    limit:     int        = Query(default=8, ge=1, le=50),
+    area_id:    int | None = Query(default=None),
+    region_id:  int | None = Query(default=None),
+    region_ids: list[int]  = Query(default=[]),
+    area_ids:   list[int]  = Query(default=[]),
+    limit:      int        = Query(default=8, ge=1, le=50),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
     _region_scope: int | None = Depends(get_region_scope),
@@ -425,7 +448,9 @@ def get_recent_jobs(
             .order_by(ScrapeJob.updated_at.desc())
             .limit(limit),
             area_id,
-            region_id=_region_scope if _region_scope is not None else region_id,
+            region_id=region_id,
+            area_ids=area_ids,
+            region_ids=[_region_scope] if _region_scope is not None else region_ids,
         )
     ).all()
 
@@ -445,9 +470,11 @@ def get_recent_jobs(
 
 @router.get("/top-exposure", response_model=list[TopExposureItem])
 def get_top_exposure(
-    area_id:   int | None = Query(default=None, description="Scope to one area"),
-    region_id: int | None = Query(default=None, description="Scope to one region"),
-    limit:     int        = Query(default=5, ge=1, le=20),
+    area_id:    int | None = Query(default=None, description="Scope to one area"),
+    region_id:  int | None = Query(default=None, description="Scope to one region"),
+    region_ids: list[int]  = Query(default=[]),
+    area_ids:   list[int]  = Query(default=[]),
+    limit:      int        = Query(default=5, ge=1, le=20),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(get_current_admin),
     _region_scope: int | None = Depends(get_region_scope),
@@ -491,7 +518,9 @@ def get_top_exposure(
             .order_by((expense_expr + arrears_expr).desc())
             .limit(limit),
             area_id,
-            region_id=_region_scope if _region_scope is not None else region_id,
+            region_id=region_id,
+            area_ids=area_ids,
+            region_ids=[_region_scope] if _region_scope is not None else region_ids,
         )
     ).all()
 
