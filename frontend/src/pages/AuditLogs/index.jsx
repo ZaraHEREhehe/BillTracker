@@ -12,10 +12,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getAuditLogs, getAuditDistinctValues, getAuditActors } from '../../api/auditLogs';
 import { computeDiff, fmtDiffValue } from './diff';
-import Sidebar from '../Dashboard/components/Sidebar';
-import NotesPanel from '../../components/NotesPanel';
-import AlertsPanel from '../../components/AlertsPanel';
 import MultiSelect from '../../components/MultiSelect';
+import useColumnOrder from '../../components/table/useColumnOrder';
+import DraggableTableHead, { orderColumns } from '../../components/table/DraggableTableHead';
+import Pagination from '../../components/table/Pagination';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
@@ -87,7 +87,7 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
       <select
         value={value}
         onChange={onChange}
-        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[11px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
+        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[10px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
       >
         <option value="">{placeholder}</option>
         {options.map(o => (
@@ -106,7 +106,7 @@ function DiffView({ entry }) {
 
   if (changes.length === 0) {
     return (
-      <div className="px-[60px] pb-[10px] text-[11px] text-brand-textFaint italic">
+      <div className="px-[60px] pb-[10px] text-[10px] text-brand-textFaint italic">
         No field changes recorded for this event.
       </div>
     );
@@ -119,7 +119,7 @@ function DiffView({ entry }) {
       </div>
       <div className="space-y-[6px]">
         {changes.map(({ field, before, after }) => (
-          <div key={field} className="flex items-start gap-[10px] text-[11px]">
+          <div key={field} className="flex items-start gap-[10px] text-[10px]">
             <span
               className="text-brand-textFaint flex-shrink-0 font-medium"
               style={{ minWidth: 130 }}
@@ -129,7 +129,7 @@ function DiffView({ entry }) {
             <div className="flex items-center gap-[8px] flex-wrap">
               {before !== null ? (
                 <span
-                  className="px-[7px] py-[2px] rounded-[5px] font-mono text-[10px]"
+                  className="px-[7px] py-[2px] rounded-[5px] font-mono text-[9px]"
                   style={{
                     background: 'rgba(222,75,69,.08)',
                     color: '#DE4B45',
@@ -139,18 +139,18 @@ function DiffView({ entry }) {
                   {fmtDiffValue(before)}
                 </span>
               ) : (
-                <span className="text-[10px] text-brand-textFaint italic">—</span>
+                <span className="text-[9px] text-brand-textFaint italic">—</span>
               )}
               <i className="fa fa-long-arrow-alt-right text-[9px] text-brand-textFaint flex-shrink-0"/>
               {after !== null ? (
                 <span
-                  className="px-[7px] py-[2px] rounded-[5px] font-mono text-[10px]"
+                  className="px-[7px] py-[2px] rounded-[5px] font-mono text-[9px]"
                   style={{ background: 'rgba(47,168,106,.08)', color: '#2FA86A' }}
                 >
                   {fmtDiffValue(after)}
                 </span>
               ) : (
-                <span className="text-[10px] text-brand-textFaint italic">—</span>
+                <span className="text-[9px] text-brand-textFaint italic">—</span>
               )}
             </div>
           </div>
@@ -160,141 +160,153 @@ function DiffView({ entry }) {
   );
 }
 
-// ── Single audit entry row ────────────────────────────────────────────────────
+// ── Column definitions (drag-reorderable; header + body both driven by this) ──
 
-function AuditEntryRow({ entry, isLast }) {
-  const [expanded, setExpanded] = useState(false);
-  const actionSty  = actionStyle(entry.action);
-  const hasDiff    = entry.before_json || entry.after_json;
-  const diffCount  = hasDiff ? computeDiff(entry.before_json, entry.after_json).length : 0;
-  const isSystem   = entry.actor_id === null;
-
-  return (
-    <div className={!isLast ? 'border-b border-brand-shell' : ''}>
-      {/* Main row */}
+const AUDIT_COLUMNS = [
+  {
+    id: 'actor', label: 'Actor', sortable: false,
+    render: entry => (
       <div
-        className={`flex items-center gap-[12px] px-4 py-[10px] transition-colors ${hasDiff ? 'cursor-pointer hover:bg-[rgba(102,126,234,.02)]' : ''}`}
-        onClick={() => hasDiff && setExpanded(e => !e)}
+        className="w-[32px] h-[32px] rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-bold leading-none"
+        style={
+          entry.actor_id === null
+            ? { background: 'rgba(156,163,175,.15)', color: '#9ca3af' }
+            : { background: GRADIENT, color: '#fff' }
+        }
+        title={entry.actor_name}
       >
-        {/* Actor avatar */}
-        <div
-          className="w-[32px] h-[32px] rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold leading-none"
-          style={
-            isSystem
-              ? { background: 'rgba(156,163,175,.15)', color: '#9ca3af' }
-              : { background: GRADIENT, color: '#fff' }
-          }
-          title={entry.actor_name}
-        >
-          {actorInitials(entry.actor_name)}
-        </div>
-
-        {/* Action pill */}
+        {actorInitials(entry.actor_name)}
+      </div>
+    ),
+  },
+  {
+    id: 'action', label: 'Action', sortable: false,
+    render: entry => {
+      const actionSty = actionStyle(entry.action);
+      return (
         <span
-          className="text-[10px] font-bold rounded-full px-[9px] py-[3px] whitespace-nowrap flex-shrink-0"
+          className="text-[9px] font-bold rounded-full px-[9px] py-[3px] whitespace-nowrap"
           style={{ background: actionSty.bg, color: actionSty.color }}
         >
           {fmtAction(entry.action)}
         </span>
-
-        {/* Entity info */}
-        <div className="flex items-center gap-[6px] flex-1 min-w-0">
-          <span className="text-[11px] text-brand-textFaint flex-shrink-0">
-            {fmtEntityType(entry.entity_type)}
-          </span>
-          <span className="text-[11px] font-semibold text-brand-text font-mono flex-shrink-0">
-            #{entry.entity_id}
-          </span>
-          <span className="text-[11px] text-brand-textFaint truncate">
-            by {entry.actor_name}
-          </span>
-        </div>
-
-        {/* Changed field count badge */}
-        {diffCount > 0 && (
-          <span className="text-[10px] text-brand-textFaint whitespace-nowrap flex-shrink-0">
-            {diffCount} field{diffCount !== 1 ? 's' : ''} changed
-          </span>
-        )}
-
-        {/* Timestamp */}
-        <span
-          className="text-[11px] text-brand-textFaint whitespace-nowrap flex-shrink-0 tabular-nums"
-          title={fmtAbsolute(entry.created_at)}
-        >
-          {fmtTimeAgo(entry.created_at)}
+      );
+    },
+  },
+  {
+    id: 'entity', label: 'Entity', sortable: false,
+    render: entry => (
+      <div className="flex items-center gap-[6px] min-w-0">
+        <span className="text-[10px] text-brand-textFaint flex-shrink-0">
+          {fmtEntityType(entry.entity_type)}
         </span>
-
-        {/* Expand chevron */}
-        {hasDiff ? (
-          <i
-            className="fa fa-chevron-down text-[9px] text-brand-textFaint transition-transform flex-shrink-0"
-            style={{ transform: expanded ? 'rotate(180deg)' : '' }}
-          />
-        ) : (
-          <div className="w-[13px] flex-shrink-0"/>
-        )}
+        <span className="text-[10px] font-semibold text-brand-text font-mono flex-shrink-0">
+          #{entry.entity_id}
+        </span>
+        <span className="text-[10px] text-brand-textFaint truncate">
+          by {entry.actor_name}
+        </span>
       </div>
+    ),
+  },
+  {
+    id: 'changes', label: 'Changes', sortable: false,
+    render: entry => {
+      const hasDiff   = entry.before_json || entry.after_json;
+      const diffCount = hasDiff ? computeDiff(entry.before_json, entry.after_json).length : 0;
+      return diffCount > 0 ? (
+        <span className="text-[9px] text-brand-textFaint whitespace-nowrap">
+          {diffCount} field{diffCount !== 1 ? 's' : ''} changed
+        </span>
+      ) : null;
+    },
+  },
+  {
+    id: 'when', label: 'When', sortable: false, align: 'right',
+    render: entry => (
+      <span
+        className="text-[10px] text-brand-textFaint whitespace-nowrap tabular-nums"
+        title={fmtAbsolute(entry.created_at)}
+      >
+        {fmtTimeAgo(entry.created_at)}
+      </span>
+    ),
+  },
+  {
+    id: 'expand', label: '', sortable: false, width: 32,
+    render: (entry, { expanded, hasDiff }) => hasDiff ? (
+      <i
+        className="fa fa-chevron-down text-[9px] text-brand-textFaint transition-transform"
+        style={{ transform: expanded ? 'rotate(180deg)' : '' }}
+      />
+    ) : null,
+  },
+];
+
+// ── Single audit entry row ────────────────────────────────────────────────────
+
+function AuditEntryRow({ entry, isLast, columns }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasDiff   = entry.before_json || entry.after_json;
+  const rowBorder = !isLast ? 'border-b border-brand-shell' : '';
+
+  return (
+    <>
+      {/* Main row */}
+      <tr
+        className={`${rowBorder} transition-colors ${hasDiff ? 'cursor-pointer hover:bg-[rgba(102,126,234,.02)]' : ''}`}
+        onClick={() => hasDiff && setExpanded(e => !e)}
+      >
+        {columns.map(col => (
+          <td
+            key={col.id}
+            className={`px-[14px] py-[10px] ${col.align === 'right' ? 'text-right' : 'text-left'}`}
+          >
+            {col.render(entry, { expanded, hasDiff })}
+          </td>
+        ))}
+      </tr>
 
       {/* Expanded diff panel — animate in */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateRows: expanded ? '1fr' : '0fr',
-          transition: 'grid-template-rows 200ms ease',
-        }}
-      >
-        <div style={{ overflow: 'hidden' }}>
-          {hasDiff && <DiffView entry={entry}/>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Pagination ────────────────────────────────────────────────────────────────
-
-function Pagination({ total, limit, offset, onChange }) {
-  const totalPages  = Math.max(1, Math.ceil(total / limit));
-  const currentPage = Math.floor(offset / limit) + 1;
-  return (
-    <div className="flex items-center justify-between px-4 py-[10px] border-t border-brand-shell text-[11px] text-brand-textFaint flex-shrink-0">
-      <span>{total.toLocaleString()} entr{total === 1 ? 'y' : 'ies'}</span>
-      <div className="flex items-center gap-[6px]">
-        <button
-          onClick={() => onChange(Math.max(0, offset - limit))}
-          disabled={offset === 0}
-          className="h-[28px] px-[10px] rounded-[8px] border border-brand-border disabled:opacity-40 hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:cursor-not-allowed"
-        >
-          <i className="fa fa-chevron-left text-[9px]"/>
-        </button>
-        <span className="px-2 tabular-nums">Page {currentPage} of {totalPages}</span>
-        <button
-          onClick={() => onChange(offset + limit)}
-          disabled={offset + limit >= total}
-          className="h-[28px] px-[10px] rounded-[8px] border border-brand-border disabled:opacity-40 hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:cursor-not-allowed"
-        >
-          <i className="fa fa-chevron-right text-[9px]"/>
-        </button>
-      </div>
-    </div>
+      {hasDiff && (
+        <tr className={rowBorder}>
+          <td colSpan={columns.length} className="p-0">
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateRows: expanded ? '1fr' : '0fr',
+                transition: 'grid-template-rows 200ms ease',
+              }}
+            >
+              <div style={{ overflow: 'hidden' }}>
+                <DiffView entry={entry}/>
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 
 // ── Skeleton row ──────────────────────────────────────────────────────────────
 
-function SkeletonRow() {
+function SkeletonRow({ colSpan }) {
   return (
-    <div className="flex items-center gap-[12px] px-4 py-[10px] border-b border-brand-shell">
-      <div className="w-[32px] h-[32px] rounded-full bg-brand-shell animate-pulse flex-shrink-0"/>
-      <div className="w-[90px] h-[20px] rounded-full bg-brand-shell animate-pulse flex-shrink-0"/>
-      <div className="flex flex-1 gap-[8px]">
-        <div className="w-[50px] h-[13px] rounded bg-brand-shell animate-pulse"/>
-        <div className="w-[28px] h-[13px] rounded bg-brand-shell animate-pulse"/>
-        <div className="w-[90px] h-[13px] rounded bg-brand-shell animate-pulse"/>
-      </div>
-      <div className="w-[55px] h-[13px] rounded bg-brand-shell animate-pulse flex-shrink-0"/>
-    </div>
+    <tr className="border-b border-brand-shell">
+      <td colSpan={colSpan} className="px-4 py-[10px]">
+        <div className="flex items-center gap-[12px]">
+          <div className="w-[32px] h-[32px] rounded-full bg-brand-shell animate-pulse flex-shrink-0"/>
+          <div className="w-[90px] h-[20px] rounded-full bg-brand-shell animate-pulse flex-shrink-0"/>
+          <div className="flex flex-1 gap-[8px]">
+            <div className="w-[50px] h-[13px] rounded bg-brand-shell animate-pulse"/>
+            <div className="w-[28px] h-[13px] rounded bg-brand-shell animate-pulse"/>
+            <div className="w-[90px] h-[13px] rounded bg-brand-shell animate-pulse"/>
+          </div>
+          <div className="w-[55px] h-[13px] rounded bg-brand-shell animate-pulse flex-shrink-0"/>
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -315,7 +327,7 @@ export default function AuditLogsPage() {
     date_from:   '',
     date_to:     '',
     search:      '',
-    limit:       50,
+    limit:       25,
     offset:      0,
   });
 
@@ -377,7 +389,7 @@ export default function AuditLogsPage() {
     setSelectedActions(new Set());
     setFilters({
       entity_type: '', action: '', actor_id: '', entity_id: '',
-      date_from: '', date_to: '', search: '', limit: 50, offset: 0,
+      date_from: '', date_to: '', search: '', limit: 25, offset: 0,
     });
   }
 
@@ -388,26 +400,25 @@ export default function AuditLogsPage() {
 
   const isDeepLinked = !!(initEntityType && initEntityId);
 
-  return (
-    <div className="flex h-screen bg-brand-shell overflow-hidden">
-      <Sidebar/>
+  const [columnOrder, moveColumn] = useColumnOrder('audit-logs-table-columns', AUDIT_COLUMNS.map(c => c.id));
+  const orderedColumns = orderColumns(columnOrder, AUDIT_COLUMNS);
 
-      <div className="flex flex-1 min-w-0 overflow-hidden">
-        <main className="flex-1 min-w-0 flex flex-col overflow-hidden p-5 gap-3">
+  return (
+    <main className="flex flex-col gap-3" style={{ padding: '20px 22px 18px' }}>
 
           {/* ── Page header ── */}
-          <div className="flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
+              <h1 className="text-[19px] font-extrabold text-brand-text tracking-[-0.4px]">
                 Audit Logs
               </h1>
-              <p className="text-[11px] text-brand-textFaint mt-[2px]">
+              <p className="text-[10px] text-brand-textFaint mt-[2px]">
                 Complete change history — who edited what and when
               </p>
             </div>
             {/* Super Admin badge — visible reminder until RBAC is enforced */}
             <div
-              className="flex items-center gap-[6px] text-[10px] font-semibold rounded-full px-[10px] py-[4px]"
+              className="flex items-center gap-[6px] text-[9px] font-semibold rounded-full px-[10px] py-[4px]"
               style={{
                 background: 'rgba(222,75,69,.08)',
                 color: '#DE4B45',
@@ -457,7 +468,7 @@ export default function AuditLogsPage() {
                 value={filters.entity_id}
                 onChange={e => setFilter('entity_id', e.target.value)}
                 placeholder="Entity ID"
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
                 style={{ width: 100 }}
               />
             </div>
@@ -471,18 +482,18 @@ export default function AuditLogsPage() {
                 type="date"
                 value={filters.date_from}
                 onChange={e => setFilter('date_from', e.target.value)}
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[11px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
                 style={{ width: 145 }}
               />
             </div>
-            <span className="text-[10px] text-brand-textFaint flex-shrink-0">to</span>
+            <span className="text-[9px] text-brand-textFaint flex-shrink-0">to</span>
             <div className="relative flex-shrink-0">
               <i className="fa fa-calendar absolute left-[9px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="date"
                 value={filters.date_to}
                 onChange={e => setFilter('date_to', e.target.value)}
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[11px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
                 style={{ width: 145 }}
               />
             </div>
@@ -497,7 +508,7 @@ export default function AuditLogsPage() {
                 value={filters.search}
                 onChange={e => setFilter('search', e.target.value)}
                 placeholder="Search action or entity ID…"
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
                 style={{ width: 210 }}
               />
             </div>
@@ -505,9 +516,9 @@ export default function AuditLogsPage() {
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="ml-auto flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap flex-shrink-0"
+                className="ml-auto flex items-center gap-[5px] text-[10px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap flex-shrink-0"
               >
-                <i className="fa fa-times-circle text-[11px]"/>
+                <i className="fa fa-times-circle text-[10px]"/>
                 Clear filters
               </button>
             )}
@@ -516,8 +527,8 @@ export default function AuditLogsPage() {
           {/* ── Deep-link context banner ── */}
           {isDeepLinked && (selectedEntityTypes.size > 0 || filters.entity_id) && (
             <div className="flex items-center gap-[8px] bg-[rgba(102,126,234,.06)] border border-[rgba(102,126,234,.15)] rounded-[12px] px-[12px] py-[8px] flex-shrink-0">
-              <i className="fa fa-filter text-[10px] text-brand-blueDeep flex-shrink-0"/>
-              <span className="text-[11px] text-brand-textDim">
+              <i className="fa fa-filter text-[9px] text-brand-blueDeep flex-shrink-0"/>
+              <span className="text-[10px] text-brand-textDim">
                 Showing change history for{' '}
                 <strong className="text-brand-text font-semibold">
                   {fmtEntityType([...selectedEntityTypes][0] ?? filters.entity_type)} #{filters.entity_id}
@@ -525,7 +536,7 @@ export default function AuditLogsPage() {
               </span>
               <button
                 onClick={clearFilters}
-                className="ml-auto text-[11px] text-brand-textFaint hover:text-brand-bad transition-colors"
+                className="ml-auto text-[10px] text-brand-textFaint hover:text-brand-bad transition-colors"
                 title="Clear filter"
               >
                 <i className="fa fa-times"/>
@@ -534,65 +545,76 @@ export default function AuditLogsPage() {
           )}
 
           {/* ── Log list ── */}
-          <div className="flex-1 min-h-0 overflow-hidden bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] flex flex-col">
-            <div
-              className="flex-1 overflow-y-auto"
-              style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}
-            >
-              {loading ? (
-                Array.from({ length: 14 }, (_, i) => <SkeletonRow key={i}/>)
+          <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
+            <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}>
+              <table className="w-full border-collapse">
+                <DraggableTableHead
+                  columns={AUDIT_COLUMNS}
+                  order={columnOrder}
+                  onReorder={moveColumn}
+                />
+                <tbody>
+                  {loading ? (
+                    Array.from({ length: 14 }, (_, i) => <SkeletonRow key={i} colSpan={orderedColumns.length}/>)
 
-              ) : error ? (
-                <div className="flex flex-col items-center justify-center py-[64px] text-center">
-                  <div
-                    className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mx-auto mb-3"
-                    style={{ background: 'rgba(222,75,69,.08)' }}
-                  >
-                    <i className="fa fa-exclamation-triangle text-[20px] text-brand-bad"/>
-                  </div>
-                  <div className="text-[13px] font-semibold text-brand-text mb-1">Failed to load audit logs</div>
-                  <div className="text-[11px] text-brand-textFaint mb-4">{error}</div>
-                  <button
-                    onClick={fetchLogs}
-                    className="text-[11px] font-semibold text-brand-blueDeep hover:underline"
-                  >
-                    <i className="fa fa-redo text-[10px] mr-1"/>Retry
-                  </button>
-                </div>
+                  ) : error ? (
+                    <tr>
+                      <td colSpan={orderedColumns.length} className="py-[64px] text-center">
+                        <div
+                          className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mx-auto mb-3"
+                          style={{ background: 'rgba(222,75,69,.08)' }}
+                        >
+                          <i className="fa fa-exclamation-triangle text-[19px] text-brand-bad"/>
+                        </div>
+                        <div className="text-[12px] font-semibold text-brand-text mb-1">Failed to load audit logs</div>
+                        <div className="text-[10px] text-brand-textFaint mb-4">{error}</div>
+                        <button
+                          onClick={fetchLogs}
+                          className="text-[10px] font-semibold text-brand-blueDeep hover:underline"
+                        >
+                          <i className="fa fa-redo text-[9px] mr-1"/>Retry
+                        </button>
+                      </td>
+                    </tr>
 
-              ) : logs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-[64px] text-center">
-                  <div
-                    className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mx-auto mb-3"
-                    style={{ background: 'rgba(102,126,234,.08)' }}
-                  >
-                    <i className="fa fa-history text-[20px] text-brand-blueDeep"/>
-                  </div>
-                  <div className="text-[13px] font-semibold text-brand-text mb-1">No audit history found</div>
-                  <div className="text-[11px] text-brand-textFaint">
-                    {hasActiveFilters
-                      ? 'No events match these filters.'
-                      : 'No audit events have been recorded yet.'}
-                  </div>
-                  {hasActiveFilters && (
-                    <button
-                      onClick={clearFilters}
-                      className="mt-[10px] text-[11px] font-medium text-brand-blueDeep hover:underline"
-                    >
-                      Clear all filters
-                    </button>
+                  ) : logs.length === 0 ? (
+                    <tr>
+                      <td colSpan={orderedColumns.length} className="py-[64px] text-center">
+                        <div
+                          className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mx-auto mb-3"
+                          style={{ background: 'rgba(102,126,234,.08)' }}
+                        >
+                          <i className="fa fa-history text-[19px] text-brand-blueDeep"/>
+                        </div>
+                        <div className="text-[12px] font-semibold text-brand-text mb-1">No audit history found</div>
+                        <div className="text-[10px] text-brand-textFaint">
+                          {hasActiveFilters
+                            ? 'No events match these filters.'
+                            : 'No audit events have been recorded yet.'}
+                        </div>
+                        {hasActiveFilters && (
+                          <button
+                            onClick={clearFilters}
+                            className="mt-[10px] text-[10px] font-medium text-brand-blueDeep hover:underline"
+                          >
+                            Clear all filters
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+
+                  ) : (
+                    logs.map((entry, i) => (
+                      <AuditEntryRow
+                        key={entry.audit_id}
+                        entry={entry}
+                        isLast={i === logs.length - 1}
+                        columns={orderedColumns}
+                      />
+                    ))
                   )}
-                </div>
-
-              ) : (
-                logs.map((entry, i) => (
-                  <AuditEntryRow
-                    key={entry.audit_id}
-                    entry={entry}
-                    isLast={i === logs.length - 1}
-                  />
-                ))
-              )}
+                </tbody>
+              </table>
             </div>
 
             <Pagination
@@ -603,11 +625,6 @@ export default function AuditLogsPage() {
             />
           </div>
 
-        </main>
-
-        <NotesPanel/>
-        <AlertsPanel/>
-      </div>
-    </div>
+    </main>
   );
 }

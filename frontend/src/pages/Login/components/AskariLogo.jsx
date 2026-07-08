@@ -10,7 +10,7 @@ export default function AskariLogo() {
         <polygon points="57,30 30,30 30,57" fill="rgba(255,255,255,0.62)" />
       </svg>
       <div className="text-center leading-none select-none">
-        <span className="block text-white font-bold text-[13px] tracking-[2px]">ASKARI BANK</span>
+        <span className="block text-white font-bold text-[12px] tracking-[2px]">ASKARI BANK</span>
         <span className="block text-white/55 text-[8.5px] tracking-[2.5px] mt-0.5">LIMITED</span>
       </div>
     </div>

@@ -208,15 +208,14 @@ export default function TopExposureChart({ areaId }) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-[13px] font-bold text-brand-text">Top 5 Branches by Exposure</span>
-          <span className="text-[10px] text-brand-textFaint ml-[8px]">Unpaid + overdue bills</span>
+          <span className="text-[12px] font-bold text-brand-text">Top 5 Branches by Exposure</span>
         </div>
         <div className="flex items-center gap-[6px]">
-          <span className="inline-flex items-center gap-[5px] text-[10px] text-brand-textFaint">
+          <span className="inline-flex items-center gap-[5px] text-[9px] text-brand-textFaint">
             <span className="inline-block w-[10px] h-[10px] rounded-[2px]" style={{ background: COLOR_EXPENSE }}/>
             Expense
           </span>
-          <span className="inline-flex items-center gap-[5px] text-[10px] text-brand-textFaint">
+          <span className="inline-flex items-center gap-[5px] text-[9px] text-brand-textFaint">
             <span className="inline-block w-[10px] h-[10px] rounded-[2px]" style={{ background: COLOR_ARREARS }}/>
             Arrears
           </span>
@@ -232,7 +231,7 @@ export default function TopExposureChart({ areaId }) {
         )}
 
         {error && !loading && (
-          <div className="absolute inset-0 flex items-center justify-center text-[11px] text-brand-bad text-center px-4">
+          <div className="absolute inset-0 flex items-center justify-center text-[10px] text-brand-bad text-center px-4">
             {error}
           </div>
         )}
@@ -243,10 +242,10 @@ export default function TopExposureChart({ areaId }) {
               className="w-[36px] h-[36px] rounded-[11px] flex items-center justify-center"
               style={{ background: 'rgba(102,126,234,.07)' }}
             >
-              <i className="fa fa-chart-bar text-[16px] text-brand-blueDeep"/>
+              <i className="fa fa-chart-bar text-[15px] text-brand-blueDeep"/>
             </div>
-            <div className="text-[12px] font-semibold text-brand-text">No exposure data for this selection</div>
-            <div className="text-[10px] text-brand-textFaint">No unpaid or overdue bills in this area</div>
+            <div className="text-[11px] font-semibold text-brand-text">No exposure data for this selection</div>
+            <div className="text-[9px] text-brand-textFaint">No unpaid or overdue bills in this area</div>
           </div>
         )}
 

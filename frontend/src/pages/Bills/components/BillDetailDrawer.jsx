@@ -20,7 +20,7 @@ function StatusPill({ status, dark = false }) {
   if (dark) {
     return (
       <span
-        className="inline-flex items-center gap-[5px] text-[10px] font-bold rounded-full px-[9px] py-[3px]"
+        className="inline-flex items-center gap-[5px] text-[9px] font-bold rounded-full px-[9px] py-[3px]"
         style={{ background: 'rgba(255,255,255,.18)', color: '#fff', border: '1px solid rgba(255,255,255,.28)' }}
       >
         <span className="w-[5px] h-[5px] rounded-full flex-shrink-0" style={{ background: cfg.color }}/>
@@ -30,7 +30,7 @@ function StatusPill({ status, dark = false }) {
   }
   return (
     <span
-      className="inline-flex items-center gap-[5px] text-[10px] font-bold rounded-full px-[9px] py-[3px]"
+      className="inline-flex items-center gap-[5px] text-[9px] font-bold rounded-full px-[9px] py-[3px]"
       style={{ background: cfg.bg, color: cfg.color }}
     >
       <span className="w-[5px] h-[5px] rounded-full flex-shrink-0" style={{ background: cfg.color }}/>
@@ -47,7 +47,7 @@ function InfoRow({ label, value, mono = false, accent = null }) {
         {label}
       </span>
       <span
-        className={`text-[12px] font-medium text-right ${mono ? 'font-mono tabular-nums' : ''}`}
+        className={`text-[11px] font-medium text-right ${mono ? 'font-mono tabular-nums' : ''}`}
         style={{ color: accent ?? '#1a1a2e' }}
       >
         {value ?? '—'}
@@ -202,9 +202,9 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
             onClick={close}
             className="absolute top-4 right-4 w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
           >
-            <i className="fa fa-times text-[12px]"/>
+            <i className="fa fa-times text-[11px]"/>
           </button>
-          <div className="text-[17px] font-extrabold text-white pr-8">{title}</div>
+          <div className="text-[16px] font-extrabold text-white pr-8">{title}</div>
         </div>
         <div className="flex-1 flex items-center justify-center p-8">
           <div className="text-center max-w-[220px]">
@@ -212,19 +212,19 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
               className="w-[48px] h-[48px] rounded-[15px] mx-auto mb-3 flex items-center justify-center"
               style={{ background: notFound ? 'rgba(222,75,69,.1)' : 'rgba(102,126,234,.08)' }}
             >
-              <i className={`text-[20px] ${notFound ? 'fa fa-exclamation-triangle text-brand-bad' : 'fa fa-wifi text-brand-blueDeep'}`}/>
+              <i className={`text-[19px] ${notFound ? 'fa fa-exclamation-triangle text-brand-bad' : 'fa fa-wifi text-brand-blueDeep'}`}/>
             </div>
-            <div className="text-[12px] font-semibold text-brand-text mb-1">{title}</div>
-            <p className="text-[11px] text-brand-textFaint mb-4 leading-relaxed">{body}</p>
+            <div className="text-[11px] font-semibold text-brand-text mb-1">{title}</div>
+            <p className="text-[10px] text-brand-textFaint mb-4 leading-relaxed">{body}</p>
             {!notFound && (
               <button
                 onClick={fetchData}
-                className="text-[11px] font-semibold text-brand-blueDeep hover:underline"
+                className="text-[10px] font-semibold text-brand-blueDeep hover:underline"
               >
-                <i className="fa fa-redo text-[10px] mr-1"/>Retry
+                <i className="fa fa-redo text-[9px] mr-1"/>Retry
               </button>
             )}
-            <button onClick={close} className="block mx-auto mt-2 text-[11px] text-brand-textFaint hover:text-brand-text hover:underline transition-colors">
+            <button onClick={close} className="block mx-auto mt-2 text-[10px] text-brand-textFaint hover:text-brand-text hover:underline transition-colors">
               <i className="fa fa-arrow-left text-[9px] mr-1"/>Back to Bills
             </button>
           </div>
@@ -274,23 +274,23 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 className="absolute top-4 right-4 w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
                 aria-label="Close"
               >
-                <i className="fa fa-times text-[12px]"/>
+                <i className="fa fa-times text-[11px]"/>
               </button>
 
               {/* Branch code + utility type on one dim line above the name */}
-              <div className="text-[11px] font-semibold text-white/55 mb-[3px] tracking-[0.3px]">
+              <div className="text-[10px] font-semibold text-white/55 mb-[3px] tracking-[0.3px]">
                 {bill.branch_code} · {bill.utility_type}
               </div>
 
               {/* Branch name — the primary identification */}
-              <div className="text-[19px] font-extrabold text-white tracking-[-0.3px] leading-snug pr-8 mb-3">
+              <div className="text-[18px] font-extrabold text-white tracking-[-0.3px] leading-snug pr-8 mb-3">
                 {bill.branch_name}
               </div>
 
               {/* DISCO badge + Status pill in the gradient context */}
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className="text-[10px] font-bold rounded-full px-[9px] py-[3px]"
+                  className="text-[9px] font-bold rounded-full px-[9px] py-[3px]"
                   style={{ background: 'rgba(255,255,255,.15)', color: 'rgba(255,255,255,.9)', border: '1px solid rgba(255,255,255,.22)' }}
                 >
                   {bill.provider_name}
@@ -305,7 +305,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 Total Bill Amount
               </div>
               <div
-                className="text-[30px] font-extrabold text-brand-text leading-none font-mono"
+                className="text-[29px] font-extrabold text-brand-text leading-none font-mono"
                 style={{ fontVariantNumeric: 'tabular-nums' }}
               >
                 Rs.{fmtAmount(bill.amount_payable)}
@@ -315,7 +315,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 {bill.current_expense != null && (
                   <div>
                     <div className="text-[8px] text-brand-textFaint uppercase tracking-[0.5px] mb-[2px]">Current Exp.</div>
-                    <div className="text-[12px] font-semibold text-brand-textDim font-mono tabular-nums">
+                    <div className="text-[11px] font-semibold text-brand-textDim font-mono tabular-nums">
                       Rs.{fmtAmount(bill.current_expense)}
                     </div>
                   </div>
@@ -323,7 +323,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 {bill.arrears != null && (
                   <div>
                     <div className="text-[8px] text-brand-textFaint uppercase tracking-[0.5px] mb-[2px]">Arrears</div>
-                    <div className="text-[12px] font-semibold font-mono tabular-nums" style={{ color: '#DE4B45' }}>
+                    <div className="text-[11px] font-semibold font-mono tabular-nums" style={{ color: '#DE4B45' }}>
                       Rs.{fmtAmount(bill.arrears)}
                     </div>
                   </div>
@@ -331,7 +331,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 {bill.units_consumed != null && (
                   <div>
                     <div className="text-[8px] text-brand-textFaint uppercase tracking-[0.5px] mb-[2px]">Units</div>
-                    <div className="text-[12px] font-semibold text-brand-textDim font-mono tabular-nums">
+                    <div className="text-[11px] font-semibold text-brand-textDim font-mono tabular-nums">
                       {Number(bill.units_consumed).toLocaleString('en-PK', { maximumFractionDigits: 0 })}
                     </div>
                   </div>
@@ -394,7 +394,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 </div>
 
                 {history.length === 0 ? (
-                  <p className="text-[11px] text-brand-textFaint">No status history recorded yet.</p>
+                  <p className="text-[10px] text-brand-textFaint">No status history recorded yet.</p>
                 ) : (
                   <div className="relative">
                     {/* Continuous vertical line connecting all dots */}
@@ -417,7 +417,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                             <div className="flex-1 min-w-0">
                               {/* Status label + manual/system badge side by side */}
                               <div className="flex items-center gap-2 flex-wrap mb-[3px]">
-                                <span className="text-[11px] font-bold" style={{ color: cfg.color }}>
+                                <span className="text-[10px] font-bold" style={{ color: cfg.color }}>
                                   {cfg.label}
                                 </span>
                                 {entry.is_manual ? (
@@ -433,14 +433,14 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
 
                               {/* Who made the manual change */}
                               {entry.is_manual && entry.changed_by_name && (
-                                <div className="text-[10px] text-brand-textDim mb-[2px]">
+                                <div className="text-[9px] text-brand-textDim mb-[2px]">
                                   by {entry.changed_by_name}
                                 </div>
                               )}
 
                               {/* Optional note */}
                               {entry.note && (
-                                <div className="text-[10px] text-brand-textDim italic mb-[2px]">
+                                <div className="text-[9px] text-brand-textDim italic mb-[2px]">
                                   "{entry.note}"
                                 </div>
                               )}
@@ -466,7 +466,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
               <div className="flex-shrink-0 px-5 py-4 border-t border-brand-shell">
                 <button
                   onClick={() => setShowModal(true)}
-                  className="w-full h-[44px] rounded-[14px] text-[13px] font-bold text-white hover:opacity-90 active:opacity-80 transition-opacity flex items-center justify-center gap-2"
+                  className="w-full h-[44px] rounded-[14px] text-[12px] font-bold text-white hover:opacity-90 active:opacity-80 transition-opacity flex items-center justify-center gap-2"
                   style={{ background: GRADIENT, boxShadow: '0 4px 16px rgba(102,126,234,.35)' }}
                 >
                   <i className="fa fa-check-circle"/>

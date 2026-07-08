@@ -35,8 +35,8 @@ export default function SignInForm({ onToggle }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col items-center px-10 py-10">
-      <h2 className="text-[26px] font-bold text-gray-900 tracking-tight text-center">Login</h2>
-      <p className="text-[13px] text-gray-400 mt-1 text-center">Bill Tracker Portal</p>
+      <h2 className="text-[25px] font-bold text-gray-900 tracking-tight text-center">Login</h2>
+      <p className="text-[12px] text-gray-400 mt-1 text-center">Bill Tracker Portal</p>
 
       {error && (
         <div className="mt-5 w-full rounded-xl bg-red-50 border border-red-200 text-red-600 px-4 py-3 text-sm">
@@ -45,7 +45,7 @@ export default function SignInForm({ onToggle }) {
       )}
 
       <div className="mt-6 w-full flex flex-col gap-1.5">
-        <label className="text-[13px] font-semibold text-gray-700">Username</label>
+        <label className="text-[12px] font-semibold text-gray-700">Username</label>
         <input
           type="text"
           value={username}
@@ -53,7 +53,7 @@ export default function SignInForm({ onToggle }) {
           placeholder="Enter your username"
           autoComplete="username"
           disabled={loading}
-          className="w-full px-4 py-[13px] rounded-xl text-[14px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
+          className="w-full px-4 py-[13px] rounded-xl text-[13px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
           style={{ background: '#f0f2f5', border: '1.5px solid transparent' }}
           onFocus={e => (e.target.style.borderColor = '#667eea')}
           onBlur={e => (e.target.style.borderColor = 'transparent')}
@@ -61,7 +61,7 @@ export default function SignInForm({ onToggle }) {
       </div>
 
       <div className="mt-4 w-full flex flex-col gap-1.5">
-        <label className="text-[13px] font-semibold text-gray-700">Password</label>
+        <label className="text-[12px] font-semibold text-gray-700">Password</label>
         <input
           type="password"
           value={password}
@@ -69,7 +69,7 @@ export default function SignInForm({ onToggle }) {
           placeholder="Enter your password"
           autoComplete="current-password"
           disabled={loading}
-          className="w-full px-4 py-[13px] rounded-xl text-[14px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
+          className="w-full px-4 py-[13px] rounded-xl text-[13px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
           style={{ background: '#f0f2f5', border: '1.5px solid transparent' }}
           onFocus={e => (e.target.style.borderColor = '#667eea')}
           onBlur={e => (e.target.style.borderColor = 'transparent')}
@@ -79,14 +79,14 @@ export default function SignInForm({ onToggle }) {
       <button
         type="submit"
         disabled={loading || !canSubmit}
-        className="mt-7 w-full py-[13px] rounded-xl text-white text-[14px] font-bold tracking-wide disabled:opacity-50 transition-opacity hover:opacity-90 flex items-center justify-center gap-2"
+        className="mt-7 w-full py-[13px] rounded-xl text-white text-[13px] font-bold tracking-wide disabled:opacity-50 transition-opacity hover:opacity-90 flex items-center justify-center gap-2"
         style={{ background: GRADIENT }}
       >
         {loading && <Spinner />}
         {loading ? 'Signing in…' : 'Sign In'}
       </button>
 
-      <p className="mt-5 text-[13px] text-gray-400 text-center">
+      <p className="mt-5 text-[12px] text-gray-400 text-center">
         Don&apos;t have an account?{' '}
         <button
           type="button"

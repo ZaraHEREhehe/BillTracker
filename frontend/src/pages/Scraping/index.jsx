@@ -11,12 +11,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getScrapingSummary, getScrapingJobs, retryJob } from '../../api/scraping';
 import { getProviders } from '../../api/providers';
-import Sidebar from '../Dashboard/components/Sidebar';
-import NotesPanel from '../../components/NotesPanel';
-import AlertsPanel from '../../components/AlertsPanel';
-import UserAvatarMenu from '../../components/UserAvatarMenu';
 import MultiSelect from '../../components/MultiSelect';
-import { useAuth } from '../../context/AuthContext';
+import useColumnOrder from '../../components/table/useColumnOrder';
+import DraggableTableHead, { orderColumns } from '../../components/table/DraggableTableHead';
+import Pagination from '../../components/table/Pagination';
 
 // ---------------------------------------------------------------------------
 // Design tokens / config
@@ -50,7 +48,7 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'SKIPPED',  label: 'Skipped'  },
 ];
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -66,7 +64,12 @@ function timeAgo(isoStr) {
   if (hours < 24)   return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 7)     return `${days}d ago`;
-  return new Date(isoStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const weeks = Math.floor(days / 7);
+  if (weeks < 4)    return `${weeks}w ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12)  return `${months}mo ago`;
+  const years = Math.floor(days / 365);
+  return `${years}y ago`;
 }
 
 function fmtAbsolute(isoStr) {
@@ -87,7 +90,7 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
       <select
         value={value}
         onChange={onChange}
-        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[11px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
+        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[10px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
       >
         <option value="">{placeholder}</option>
         {options.map(o => (
@@ -107,14 +110,14 @@ function SummaryCard({ label, icon, color, colorBg, value, loading }) {
     >
       <div className="flex items-center gap-[8px]">
         <div
-          className="w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-[13px] flex-shrink-0"
+          className="w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-[12px] flex-shrink-0"
           style={{ background: colorBg, color }}
         >
           <i className={`fa ${icon}`}/>
         </div>
-        <span className="text-[11px] text-brand-textDim font-medium">{label}</span>
+        <span className="text-[10px] text-brand-textDim font-medium">{label}</span>
       </div>
-      <div className="text-[28px] font-extrabold tracking-[-0.5px]" style={{ color }}>
+      <div className="text-[27px] font-extrabold tracking-[-0.5px]" style={{ color }}>
         {loading ? (
           <div className="w-[40px] h-[28px] bg-brand-shell rounded animate-pulse"/>
         ) : (
@@ -130,7 +133,7 @@ function StatusPill({ status }) {
   const spinning = status === 'RUNNING';
   return (
     <span
-      className="inline-flex items-center gap-[5px] text-[10px] font-bold rounded-full px-[8px] py-[3px] whitespace-nowrap select-none"
+      className="inline-flex items-center gap-[5px] text-[9px] font-bold rounded-full px-[8px] py-[3px] whitespace-nowrap select-none"
       style={{ background: cfg.bg, color: cfg.color }}
     >
       <i className={`fa ${cfg.icon} text-[9px]${spinning ? ' fa-spin' : ''}`}/>
@@ -143,7 +146,7 @@ function AttemptsBadge({ count, max }) {
   const full = count >= max;
   return (
     <span
-      className="text-[10px] font-semibold px-[7px] py-[2px] rounded-full"
+      className="text-[9px] font-semibold px-[7px] py-[2px] rounded-full"
       style={{
         background: full ? 'rgba(222,75,69,.1)' : 'rgba(102,126,234,.1)',
         color:      full ? '#DE4B45' : '#667eea',
@@ -154,7 +157,21 @@ function AttemptsBadge({ count, max }) {
   );
 }
 
-function JobRow({ job, onRetry }) {
+// ── Column definitions (drag-reorderable; header + body both driven by this) ──
+
+const JOB_COLUMNS_BASE = [
+  { id: 'select',   label: '',          sortable: false, width: 40  },
+  { id: 'job_id',   label: 'ID',        sortable: false, width: 64  },
+  { id: 'account',  label: 'Account',   sortable: false },
+  { id: 'provider', label: 'Provider',  sortable: false },
+  { id: 'status',   label: 'Status',    sortable: false, width: 100 },
+  { id: 'attempts', label: 'Attempts',  sortable: false, width: 80  },
+  { id: 'error',    label: 'Error',     sortable: false },
+  { id: 'updated',  label: 'Updated',   sortable: false, width: 90  },
+  { id: 'action',   label: 'Action',    sortable: false, width: 90  },
+];
+
+function JobRow({ job, onRetry, columns, order, selected, onToggleSelect }) {
   const [expanded, setExpanded] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [retryMsg, setRetryMsg] = useState(null); // { ok: bool, text: string }
@@ -181,96 +198,117 @@ function JobRow({ job, onRetry }) {
     }
   }
 
+  function renderCell(colId) {
+    switch (colId) {
+      case 'select':
+        return canRetry ? (
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelect(job.job_id)}
+            onClick={e => e.stopPropagation()}
+            className="w-[14px] h-[14px] cursor-pointer accent-[#667eea]"
+          />
+        ) : null;
+
+      case 'job_id':
+        return <span className="text-[10px] text-brand-textFaint font-mono">#{job.job_id}</span>;
+
+      case 'account':
+        return (
+          <>
+            <div className="text-[10px] font-semibold text-brand-text">{job.consumer_no ?? '—'}</div>
+            <div className="text-[9px] text-brand-textFaint">acct {job.account_id}</div>
+          </>
+        );
+
+      case 'provider':
+        return <span className="text-[10px] text-brand-textDim">{job.provider_name ?? `#${job.provider_id}`}</span>;
+
+      case 'status':
+        return <StatusPill status={job.status}/>;
+
+      case 'attempts':
+        return <AttemptsBadge count={job.attempt_count} max={job.max_attempts}/>;
+
+      case 'error':
+        return errorDisplay ? (
+          <div className="flex items-start gap-[6px]">
+            <span className="text-[9px] text-brand-textFaint leading-[1.5] break-words">
+              {errorDisplay}
+            </span>
+            {errorTruncated && (
+              <button
+                onClick={() => setExpanded(v => !v)}
+                className="flex-shrink-0 text-[9px] text-brand-blueDeep hover:underline font-semibold mt-[1px]"
+              >
+                {expanded ? 'less' : 'more'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <span className="text-[9px] text-brand-textFaint/50">—</span>
+        );
+
+      case 'updated':
+        return (
+          <span title={fmtAbsolute(job.updated_at)} className="whitespace-nowrap">
+            {timeAgo(job.updated_at)}
+          </span>
+        );
+
+      case 'action':
+        return retryMsg ? (
+          <span
+            className="text-[9px] font-semibold"
+            style={{ color: retryMsg.ok ? '#2FA86A' : '#DE4B45' }}
+          >
+            <i className={`fa ${retryMsg.ok ? 'fa-check' : 'fa-times'} mr-[4px]`}/>
+            {retryMsg.text}
+          </span>
+        ) : canRetry ? (
+          <button
+            onClick={handleRetry}
+            disabled={retrying}
+            className="inline-flex items-center gap-[5px] text-[9px] font-bold text-white px-[10px] py-[5px] rounded-[8px] transition-all disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90 active:scale-95"
+            style={{ background: GRADIENT, boxShadow: retrying ? 'none' : GRADIENT_SHADOW }}
+          >
+            {retrying ? (
+              <><i className="fa fa-circle-notch fa-spin text-[9px]"/>Retrying…</>
+            ) : (
+              <><i className="fa fa-redo text-[9px]"/>Retry</>
+            )}
+          </button>
+        ) : null;
+
+      default:
+        return null;
+    }
+  }
+
+  const ordered = orderColumns(order, columns);
+
   return (
     <>
       <tr
-        className="group border-b border-brand-shell hover:bg-[rgba(102,126,234,.03)] transition-colors cursor-default"
+        className={`group border-b border-brand-shell hover:bg-[rgba(102,126,234,.03)] transition-colors cursor-default ${selected ? 'bg-[rgba(102,126,234,.05)]' : ''}`}
       >
-        {/* Job ID */}
-        <td className="px-[14px] py-[11px] text-[11px] text-brand-textFaint font-mono">
-          #{job.job_id}
-        </td>
-
-        {/* Account */}
-        <td className="px-[14px] py-[11px]">
-          <div className="text-[11px] font-semibold text-brand-text">{job.consumer_no ?? '—'}</div>
-          <div className="text-[10px] text-brand-textFaint">acct {job.account_id}</div>
-        </td>
-
-        {/* Provider */}
-        <td className="px-[14px] py-[11px] text-[11px] text-brand-textDim">
-          {job.provider_name ?? `#${job.provider_id}`}
-        </td>
-
-        {/* Status */}
-        <td className="px-[14px] py-[11px]">
-          <StatusPill status={job.status}/>
-        </td>
-
-        {/* Attempts */}
-        <td className="px-[14px] py-[11px]">
-          <AttemptsBadge count={job.attempt_count} max={job.max_attempts}/>
-        </td>
-
-        {/* Error */}
-        <td className="px-[14px] py-[11px] max-w-[260px]">
-          {errorDisplay ? (
-            <div className="flex items-start gap-[6px]">
-              <span className="text-[10px] text-brand-textFaint leading-[1.5] break-words">
-                {errorDisplay}
-              </span>
-              {errorTruncated && (
-                <button
-                  onClick={() => setExpanded(v => !v)}
-                  className="flex-shrink-0 text-[9px] text-brand-blueDeep hover:underline font-semibold mt-[1px]"
-                >
-                  {expanded ? 'less' : 'more'}
-                </button>
-              )}
-            </div>
-          ) : (
-            <span className="text-[10px] text-brand-textFaint/50">—</span>
-          )}
-        </td>
-
-        {/* Updated */}
-        <td className="px-[14px] py-[11px] text-[10px] text-brand-textFaint whitespace-nowrap" title={fmtAbsolute(job.updated_at)}>
-          {timeAgo(job.updated_at)}
-        </td>
-
-        {/* Retry action */}
-        <td className="px-[14px] py-[11px]">
-          {retryMsg ? (
-            <span
-              className="text-[10px] font-semibold"
-              style={{ color: retryMsg.ok ? '#2FA86A' : '#DE4B45' }}
-            >
-              <i className={`fa ${retryMsg.ok ? 'fa-check' : 'fa-times'} mr-[4px]`}/>
-              {retryMsg.text}
-            </span>
-          ) : canRetry ? (
-            <button
-              onClick={handleRetry}
-              disabled={retrying}
-              className="inline-flex items-center gap-[5px] text-[10px] font-bold text-white px-[10px] py-[5px] rounded-[8px] transition-all disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90 active:scale-95"
-              style={{ background: GRADIENT, boxShadow: retrying ? 'none' : GRADIENT_SHADOW }}
-            >
-              {retrying ? (
-                <><i className="fa fa-circle-notch fa-spin text-[9px]"/>Retrying…</>
-              ) : (
-                <><i className="fa fa-redo text-[9px]"/>Retry</>
-              )}
-            </button>
-          ) : null}
-        </td>
+        {ordered.map(col => (
+          <td
+            key={col.id}
+            className={col.id === 'error' ? 'px-[14px] py-[11px] max-w-[260px]' : 'px-[14px] py-[11px]'}
+          >
+            {renderCell(col.id)}
+          </td>
+        ))}
       </tr>
 
       {/* Expanded full-error row */}
       {expanded && errorTruncated && (
         <tr className="bg-[rgba(222,75,69,.03)]">
-          <td colSpan={8} className="px-[14px] pb-[12px] pt-0">
+          <td colSpan={ordered.length} className="px-[14px] pb-[12px] pt-0">
             <div
-              className="text-[10px] text-brand-textDim leading-[1.6] bg-brand-shell/60 rounded-[10px] px-[12px] py-[10px] break-all font-mono"
+              className="text-[9px] text-brand-textDim leading-[1.6] bg-brand-shell/60 rounded-[10px] px-[12px] py-[10px] break-all font-mono"
             >
               {job.last_error}
             </div>
@@ -286,7 +324,6 @@ function JobRow({ job, onRetry }) {
 // ---------------------------------------------------------------------------
 
 export default function ScrapingPage() {
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Filters
@@ -305,9 +342,13 @@ export default function ScrapingPage() {
   const [sumLoading, setSumLoading] = useState(true);
   const [error,    setError]    = useState(null);
 
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : (user?.username?.slice(0, 2).toUpperCase() ?? 'AK');
+  // Bulk-select for multi-job retry
+  const [selectedJobIds, setSelectedJobIds] = useState(new Set());
+  const [bulkRetrying,   setBulkRetrying]   = useState(false);
+  const [bulkResult,     setBulkResult]     = useState(null); // { ok: number, failed: number }
+
+  // Reorderable columns
+  const [columnOrder, moveColumn] = useColumnOrder('scraping-table-columns', JOB_COLUMNS_BASE.map(c => c.id));
 
   // Load providers once for the filter dropdown
   useEffect(() => {
@@ -343,6 +384,8 @@ export default function ScrapingPage() {
       setJobs(data.items ?? []);
       setTotal(data.total ?? 0);
       setOffset(off);
+      setSelectedJobIds(new Set()); // clear selection whenever the page/filters change
+      setBulkResult(null);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -363,8 +406,6 @@ export default function ScrapingPage() {
   }, [selectedStatuses, selectedProviderIds, dateFrom, dateTo, setSearchParams]);
 
   const hasFilters = !!(selectedStatuses.size || selectedProviderIds.size || dateFrom || dateTo);
-  const hasMore = offset + PAGE_SIZE < total;
-  const hasPrev = offset > 0;
 
   // After a successful retry, optimistically update the row and refresh summary counts
   const handleRetry = useCallback(async (jobId) => {
@@ -373,208 +414,254 @@ export default function ScrapingPage() {
     loadSummary();
   }, [loadSummary]);
 
+  // ── Multi-select bulk retry ──────────────────────────────────────────────
+  const retryableJobs = jobs.filter(j => j.status === 'FAILED' || j.status === 'RETRYING');
+  const allRetryableSelected = retryableJobs.length > 0 && retryableJobs.every(j => selectedJobIds.has(j.job_id));
+
+  const toggleJobSelection = useCallback((jobId) => {
+    setSelectedJobIds(prev => {
+      const next = new Set(prev);
+      if (next.has(jobId)) next.delete(jobId); else next.add(jobId);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    setSelectedJobIds(prev => {
+      if (retryableJobs.length > 0 && retryableJobs.every(j => prev.has(j.job_id))) {
+        return new Set();
+      }
+      return new Set(retryableJobs.map(j => j.job_id));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobs]);
+
+  const handleBulkRetry = useCallback(async () => {
+    const ids = [...selectedJobIds];
+    if (ids.length === 0) return;
+    setBulkRetrying(true);
+    setBulkResult(null);
+    const results = await Promise.allSettled(ids.map(id => retryJob(id)));
+    const succeededIds = ids.filter((_, i) => results[i].status === 'fulfilled');
+    setJobs(prev => prev.map(j => succeededIds.includes(j.job_id) ? { ...j, status: 'PENDING', last_error: null } : j));
+    setBulkResult({
+      ok:     succeededIds.length,
+      failed: ids.length - succeededIds.length,
+    });
+    setSelectedJobIds(new Set());
+    setBulkRetrying(false);
+    loadSummary();
+  }, [selectedJobIds, loadSummary]);
+
+  // Header cell content for the select-all checkbox column
+  const jobColumns = JOB_COLUMNS_BASE.map(col => col.id === 'select'
+    ? {
+        ...col,
+        label: retryableJobs.length > 0 ? (
+          <input
+            type="checkbox"
+            checked={allRetryableSelected}
+            onChange={toggleSelectAll}
+            title="Select all retryable jobs"
+            className="w-[14px] h-[14px] cursor-pointer accent-[#667eea]"
+          />
+        ) : null,
+      }
+    : col);
+
   return (
-    <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
-      <Sidebar/>
+    <div className="flex flex-col font-sans" style={{ padding: '20px 22px 18px' }}>
 
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden">
-
-        {/* ── Header ── */}
-        <div
-          className="flex items-start justify-between flex-wrap gap-3 flex-shrink-0"
-          style={{ padding: '28px 28px 0' }}
-        >
-          <div>
-            <div className="text-[11px] text-brand-textDim uppercase tracking-[1px]">
-              Askari Bank · Utility Tracker
-            </div>
-            <div className="text-[21px] font-extrabold text-brand-text tracking-[-0.4px] mt-[2px] flex items-center gap-[10px]">
-              Scraping Monitor
-              {!loading && (
-                <span className="text-[12px] font-semibold text-brand-textFaint tracking-normal">
-                  {total} job{total !== 1 ? 's' : ''}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
-            <AlertsPanel/>
-            <UserAvatarMenu initials={initials}/>
-          </div>
-        </div>
-
-        {/* ── Summary strip ── */}
-        <div
-          className="flex gap-[12px] flex-wrap flex-shrink-0"
-          style={{ padding: '18px 28px 0' }}
-        >
-          {SUMMARY_CARDS.map(card => (
-            <SummaryCard
-              key={card.key}
-              label={card.label}
-              icon={card.icon}
-              color={card.color}
-              colorBg={card.colorBg}
-              value={summary?.[card.key]}
-              loading={sumLoading}
-            />
-          ))}
-        </div>
-
-        {/* ── Filters ── */}
-        <div className="flex-shrink-0" style={{ padding: '14px 28px' }}>
-          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 shadow-[0_2px_8px_rgba(26,26,46,.04)] flex-wrap">
-            <MultiSelect
-              options={STATUS_FILTER_OPTIONS}
-              selected={selectedStatuses}
-              onChange={setSelectedStatuses}
-              placeholder="All Statuses"
-              style={{ width: 160 }}
-            />
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-            <MultiSelect
-              options={providers.map(p => ({ value: String(p.provider_id), label: p.provider_name }))}
-              selected={selectedProviderIds}
-              onChange={setSelectedProviderIds}
-              placeholder="All Providers"
-              searchable
-              style={{ width: 190 }}
-            />
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-            <div className="flex items-center gap-[6px]">
-              <span className="text-[11px] text-brand-textFaint flex-shrink-0">From</span>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={e => setDateFrom(e.target.value)}
-                className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
-                style={{ width: 140 }}
-              />
-              <span className="text-[11px] text-brand-textFaint flex-shrink-0">To</span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={e => setDateTo(e.target.value)}
-                className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none"
-                style={{ width: 140 }}
-              />
-            </div>
-            {hasFilters && (
-              <button
-                onClick={() => { setSelectedStatuses(new Set()); setSelectedProviderIds(new Set()); setDateFrom(''); setDateTo(''); }}
-                className="flex-shrink-0 text-[10px] text-brand-textFaint hover:text-brand-bad transition-colors ml-auto"
-              >
-                <i className="fa fa-times mr-[4px]"/>Clear filters
-              </button>
+      {/* ── Page title (page-specific — lives in content, not the global header) ── */}
+      <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
+        <div>
+          <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px] flex items-center gap-[10px]">
+            Scraping Monitor
+            {!loading && (
+              <span className="text-[11px] font-semibold text-brand-textFaint tracking-normal">
+                {total} job{total !== 1 ? 's' : ''}
+              </span>
             )}
           </div>
         </div>
+      </div>
 
-        {/* ── Content ── */}
-        <div
-          className="flex-1 overflow-y-auto"
-          style={{ padding: '0 28px 28px', scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}
-        >
-          {error && (
-            <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[11px] mb-4">
-              {error} — <button className="underline" onClick={() => load(offset)}>Retry</button>
-            </div>
-          )}
+      {/* ── Summary strip ── */}
+      <div className="flex gap-[12px] flex-wrap mb-4">
+        {SUMMARY_CARDS.map(card => (
+          <SummaryCard
+            key={card.key}
+            label={card.label}
+            icon={card.icon}
+            color={card.color}
+            colorBg={card.colorBg}
+            value={summary?.[card.key]}
+            loading={sumLoading}
+          />
+        ))}
+      </div>
 
-          {loading && (
-            <div className="flex items-center justify-center py-16">
-              <svg className="animate-spin" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="#667eea" strokeWidth="4"/>
-                <path className="opacity-75" fill="#667eea" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-              </svg>
-            </div>
-          )}
-
-          {/* Empty state */}
-          {!loading && !error && jobs.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-              <div
-                className="w-[56px] h-[56px] rounded-[18px] flex items-center justify-center text-[22px] text-white"
-                style={{ background: GRADIENT }}
-              >
-                <i className="fa fa-spider"/>
-              </div>
-              <div>
-                <div className="text-[15px] font-extrabold text-brand-text mb-1">
-                  {hasFilters ? 'No jobs match these filters' : 'All scrapers running cleanly'}
-                </div>
-                <div className="text-[12px] text-brand-textDim">
-                  {hasFilters
-                    ? 'Try clearing the filters to see all jobs.'
-                    : 'No failed or retrying jobs right now — everything looks healthy.'}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Job table */}
-          {!loading && !error && jobs.length > 0 && (
-            <div
-              className="bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
-              style={{ boxShadow: '0 1px 8px rgba(0,0,0,.06)' }}
+      {/* ── Filters (page-specific, directly above the table) ── */}
+      <div className="mb-4">
+        <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 shadow-[0_2px_8px_rgba(26,26,46,.04)] flex-wrap">
+          <MultiSelect
+            options={STATUS_FILTER_OPTIONS}
+            selected={selectedStatuses}
+            onChange={setSelectedStatuses}
+            placeholder="All Statuses"
+            style={{ width: 160 }}
+          />
+          <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+          <MultiSelect
+            options={providers.map(p => ({ value: String(p.provider_id), label: p.provider_name }))}
+            selected={selectedProviderIds}
+            onChange={setSelectedProviderIds}
+            placeholder="All Providers"
+            searchable
+            style={{ width: 190 }}
+          />
+          <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+          <div className="flex items-center gap-[6px]">
+            <span className="text-[10px] text-brand-textFaint flex-shrink-0">From</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={e => setDateFrom(e.target.value)}
+              className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none"
+              style={{ width: 140 }}
+            />
+            <span className="text-[10px] text-brand-textFaint flex-shrink-0">To</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={e => setDateTo(e.target.value)}
+              className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none"
+              style={{ width: 140 }}
+            />
+          </div>
+          {hasFilters && (
+            <button
+              onClick={() => { setSelectedStatuses(new Set()); setSelectedProviderIds(new Set()); setDateFrom(''); setDateTo(''); }}
+              className="flex-shrink-0 text-[9px] text-brand-textFaint hover:text-brand-bad transition-colors ml-auto"
             >
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr
-                    className="border-b border-brand-border text-left"
-                    style={{ background: 'rgba(102,126,234,.04)' }}
-                  >
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[64px]">ID</th>
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px]">Account</th>
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px]">Provider</th>
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[100px]">Status</th>
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[80px]">Attempts</th>
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px]">Error</th>
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[90px]">Updated</th>
-                    <th className="px-[14px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[90px]">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs.map(job => (
-                    <JobRow
-                      key={job.job_id}
-                      job={job}
-                      onRetry={handleRetry}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Pagination */}
-          {!loading && !error && total > PAGE_SIZE && (
-            <div className="flex items-center justify-between mt-[24px] pt-[16px] border-t border-brand-shell">
-              <span className="text-[11px] text-brand-textFaint">
-                Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
-              </span>
-              <div className="flex gap-[8px]">
-                <button
-                  onClick={() => load(offset - PAGE_SIZE)}
-                  disabled={!hasPrev}
-                  className="px-[14px] py-[6px] rounded-[10px] border border-brand-border text-[11px] text-brand-textDim hover:text-brand-text disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => load(offset + PAGE_SIZE)}
-                  disabled={!hasMore}
-                  className="px-[14px] py-[6px] rounded-[10px] border border-brand-border text-[11px] text-brand-textDim hover:text-brand-text disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+              <i className="fa fa-times mr-[4px]"/>Clear filters
+            </button>
           )}
         </div>
-      </main>
+      </div>
+
+      {/* ── Bulk action bar — appears once one or more retryable jobs are selected ── */}
+      {selectedJobIds.size > 0 && (
+        <div
+          className="flex items-center justify-between mb-4 rounded-[14px] px-4 py-[10px]"
+          style={{ background: 'rgba(102,126,234,.08)', border: '1px solid rgba(102,126,234,.18)' }}
+        >
+          <span className="text-[10px] font-semibold text-brand-text">
+            {selectedJobIds.size} job{selectedJobIds.size !== 1 ? 's' : ''} selected
+          </span>
+          <div className="flex items-center gap-3">
+            {bulkResult && (
+              <span className="text-[10px] font-semibold" style={{ color: bulkResult.failed ? '#DE4B45' : '#2FA86A' }}>
+                {bulkResult.ok} re-queued{bulkResult.failed ? `, ${bulkResult.failed} failed` : ''}
+              </span>
+            )}
+            <button
+              onClick={() => setSelectedJobIds(new Set())}
+              className="text-[9px] text-brand-textFaint hover:text-brand-text transition-colors"
+            >
+              Clear
+            </button>
+            <button
+              onClick={handleBulkRetry}
+              disabled={bulkRetrying}
+              className="inline-flex items-center gap-[6px] text-[10px] font-bold text-white px-[12px] py-[6px] rounded-[8px] transition-all disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90 active:scale-95"
+              style={{ background: GRADIENT, boxShadow: bulkRetrying ? 'none' : GRADIENT_SHADOW }}
+            >
+              {bulkRetrying ? (
+                <><i className="fa fa-circle-notch fa-spin text-[9px]"/>Retrying…</>
+              ) : (
+                <><i className="fa fa-redo text-[9px]"/>Retry Selected ({selectedJobIds.size})</>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Content ── */}
+      <div>
+        {error && (
+          <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px] mb-4">
+            {error} — <button className="underline" onClick={() => load(offset)}>Retry</button>
+          </div>
+        )}
+
+        {loading && (
+          <div className="flex items-center justify-center py-16">
+            <svg className="animate-spin" width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="#667eea" strokeWidth="4"/>
+              <path className="opacity-75" fill="#667eea" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!loading && !error && jobs.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
+            <div
+              className="w-[56px] h-[56px] rounded-[18px] flex items-center justify-center text-[21px] text-white"
+              style={{ background: GRADIENT }}
+            >
+              <i className="fa fa-spider"/>
+            </div>
+            <div>
+              <div className="text-[14px] font-extrabold text-brand-text mb-1">
+                {hasFilters ? 'No jobs match these filters' : 'All scrapers running cleanly'}
+              </div>
+              <div className="text-[11px] text-brand-textDim">
+                {hasFilters
+                  ? 'Try clearing the filters to see all jobs.'
+                  : 'No failed or retrying jobs right now — everything looks healthy.'}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Job table */}
+        {!loading && !error && jobs.length > 0 && (
+          <div
+            className="bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
+            style={{ boxShadow: '0 1px 8px rgba(0,0,0,.06)' }}
+          >
+            <table className="w-full border-collapse">
+              <DraggableTableHead
+                columns={jobColumns}
+                order={columnOrder}
+                onReorder={moveColumn}
+              />
+              <tbody>
+                {jobs.map(job => (
+                  <JobRow
+                    key={job.job_id}
+                    job={job}
+                    onRetry={handleRetry}
+                    columns={jobColumns}
+                    order={columnOrder}
+                    selected={selectedJobIds.has(job.job_id)}
+                    onToggleSelect={toggleJobSelection}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && !error && total > 0 && (
+          <div className="mt-[16px]">
+            <Pagination total={total} limit={PAGE_SIZE} offset={offset} onChange={load}/>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

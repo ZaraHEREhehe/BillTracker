@@ -4,14 +4,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getBranches } from '../../api/branches';
 import { getAreas } from '../../api/areas';
-import Sidebar from '../Dashboard/components/Sidebar';
-import NotesPanel from '../../components/NotesPanel';
-import AlertsPanel from '../../components/AlertsPanel';
-import UserAvatarMenu from '../../components/UserAvatarMenu';
 import Toast from '../../components/Toast';
 import BranchDetailDrawer from './components/BranchDetailDrawer';
 import AddBranchModal from './components/AddBranchModal';
 import BulkUploadModal from './components/BulkUploadModal';
+import Pagination from '../../components/table/Pagination';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
@@ -77,7 +74,7 @@ function BranchRow({ branch, onClick }) {
       {/* Primary info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[12px] font-semibold text-brand-text group-hover:text-brand-blueDeep transition-colors truncate">
+          <span className="text-[11px] font-semibold text-brand-text group-hover:text-brand-blueDeep transition-colors truncate">
             {branch.branch_name}
           </span>
           {!branch.is_active && (
@@ -87,11 +84,11 @@ function BranchRow({ branch, onClick }) {
           )}
         </div>
         <div className="flex items-center gap-[6px] mt-[2px] flex-wrap">
-          <span className="text-[10px] font-mono text-brand-textFaint">{branch.branch_code}</span>
+          <span className="text-[9px] font-mono text-brand-textFaint">{branch.branch_code}</span>
           <span className="text-brand-border text-[8px]">·</span>
-          <span className="text-[10px] text-brand-textFaint truncate">{branch.area_name}</span>
+          <span className="text-[9px] text-brand-textFaint truncate">{branch.area_name}</span>
           <span className="text-brand-border text-[8px]">·</span>
-          <span className="text-[10px] text-brand-textFaint truncate">{branch.region_desc}</span>
+          <span className="text-[9px] text-brand-textFaint truncate">{branch.region_desc}</span>
         </div>
       </div>
 
@@ -120,31 +117,6 @@ function BranchRow({ branch, onClick }) {
 
 // ── Skeleton rows ─────────────────────────────────────────────────────────────
 
-function Pagination({ total, limit, offset, onChange }) {
-  const currentPage = Math.floor(offset / limit) + 1;
-  const totalPages  = Math.max(1, Math.ceil(total / limit));
-  const from = total === 0 ? 0 : offset + 1;
-  const to   = Math.min(offset + limit, total);
-  return (
-    <div className="flex items-center justify-between px-5 py-[10px] border-t border-brand-shell flex-shrink-0">
-      <span className="text-[11px] text-brand-textDim">
-        {total === 0 ? 'No results' : `${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()}`}
-      </span>
-      <div className="flex items-center gap-2">
-        <button disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}
-          className="h-[30px] px-[10px] rounded-[8px] text-[11px] font-medium border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-          <i className="fa fa-chevron-left text-[9px] mr-[5px]"/>Prev
-        </button>
-        <span className="text-[11px] text-brand-textDim tabular-nums px-1">{currentPage} / {totalPages}</span>
-        <button disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}
-          className="h-[30px] px-[10px] rounded-[8px] text-[11px] font-medium border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-          Next<i className="fa fa-chevron-right text-[9px] ml-[5px]"/>
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function SkeletonRows() {
   return Array.from({ length: 12 }, (_, i) => (
     <div key={i} className="flex items-center gap-3 px-5 py-[11px] border-b border-brand-shell">
@@ -169,7 +141,7 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
       <select
         value={value}
         onChange={onChange}
-        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[11px] outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
+        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[10px] outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
       >
         <option value="">{placeholder}</option>
         {options.map(o => (
@@ -195,7 +167,7 @@ function ActiveToggle({ value, onChange }) {
         <button
           key={o.v}
           onClick={() => onChange(o.v)}
-          className="px-[10px] py-[5px] rounded-[9px] text-[11px] font-medium transition-all"
+          className="px-[10px] py-[5px] rounded-[9px] text-[10px] font-medium transition-all"
           style={{
             background: value === o.v ? GRADIENT : 'transparent',
             color: value === o.v ? '#fff' : '',
@@ -239,7 +211,7 @@ export default function BranchesPage() {
     area_ids:     [],
     banking_type: '',
     search:       '',
-    limit:        20,
+    limit:        25,
     offset:       0,
   });
   const [selectedRegionIds,  setSelectedRegionIds]  = useState(
@@ -271,10 +243,6 @@ export default function BranchesPage() {
     filters.is_active || selectedRegionIds.size || selectedAreaIds.size ||
     filters.banking_type || searchInput
   );
-
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : (user?.username?.slice(0, 2).toUpperCase() ?? 'AK');
 
   // ── Load areas on mount ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -401,35 +369,26 @@ export default function BranchesPage() {
   }
 
   return (
-    <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
-        <Sidebar/>
-
-        <main
-          className="flex flex-col flex-1 min-w-0 overflow-hidden"
-          style={{ padding: '26px 22px 18px' }}
-        >
+    <main className="flex flex-col" style={{ padding: '20px 22px 18px' }}>
           {/* Error banner */}
           {error && (
-            <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[11px] mb-3 flex-shrink-0 flex items-center gap-2">
+            <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px] mb-3 flex items-center gap-2">
               <i className="fa fa-exclamation-circle"/>
               <span>{error}</span>
               <button className="underline ml-1" onClick={() => fetchBranches(filters)}>Retry</button>
             </div>
           )}
 
-          {/* ── Page header ── */}
-          <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[18px] flex-shrink-0">
+          {/* ── Page header (page-specific — lives in content, not the global header) ── */}
+          <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[16px]">
             <div>
-              <div className="text-[11px] text-brand-textDim uppercase tracking-[1px]">
-                Askari Bank · Utility Tracker
-              </div>
-              <div className="flex items-center gap-[10px] mt-[2px]">
-                <div className="text-[21px] font-extrabold text-brand-text tracking-[-0.4px]">
+              <div className="flex items-center gap-[10px]">
+                <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px]">
                   Branch Network
                 </div>
                 {!loading && (
                   <span
-                    className="text-[10px] font-bold text-white px-[9px] py-[3px] rounded-full"
+                    className="text-[9px] font-bold text-white px-[9px] py-[3px] rounded-full"
                     style={{ background: GRADIENT }}
                   >
                     {total.toLocaleString()}
@@ -438,32 +397,26 @@ export default function BranchesPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Action buttons — Super Admin only */}
-              {isSuperAdmin() && (<>
+            {/* Action buttons — Super Admin only */}
+            {isSuperAdmin() && (
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   onClick={() => setShowUploadModal(true)}
-                  className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+                  className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] border-[1.5px] border-brand-border text-[10px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
                 >
-                  <i className="fa fa-upload text-[10px]"/>
+                  <i className="fa fa-upload text-[9px]"/>
                   Upload Excel
                 </button>
                 <button
                   onClick={() => setShowAddModal(true)}
-                  className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] text-[11px] font-bold text-white flex-shrink-0 hover:opacity-90 transition-opacity"
+                  className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] text-[10px] font-bold text-white flex-shrink-0 hover:opacity-90 transition-opacity"
                   style={{ background: GRADIENT, boxShadow: '0 3px 10px rgba(102,126,234,.3)' }}
                 >
-                  <i className="fa fa-plus text-[10px]"/>
+                  <i className="fa fa-plus text-[9px]"/>
                   Add Branch
                 </button>
-              </>)}
-
-              <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-              <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
-              <AlertsPanel/>
-              <UserAvatarMenu initials={initials}/>
-            </div>
+              </div>
+            )}
           </div>
 
           {/* ── Filter bar ── */}
@@ -476,7 +429,7 @@ export default function BranchesPage() {
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
             {isRU ? (
-              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
+              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-shrink-0 select-none">
                 <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
                 <span>{lockedRegionDesc ?? `Region ${filters.region_id}`}</span>
               </div>
@@ -515,29 +468,29 @@ export default function BranchesPage() {
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
             <div className="relative flex-1 min-w-[140px]">
-              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[10px] text-brand-textFaint pointer-events-none"/>
+              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="text"
                 value={searchInput}
                 onChange={e => handleSearchChange(e.target.value)}
                 placeholder="Search branch name or code"
-                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
               />
             </div>
 
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="flex-shrink-0 flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
+                className="flex-shrink-0 flex items-center gap-[5px] text-[10px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
               >
-                <i className="fa fa-times-circle text-[11px]"/>
+                <i className="fa fa-times-circle text-[10px]"/>
                 Clear
               </button>
             )}
           </div>
 
           {/* ── Legend + list card ── */}
-          <div className="flex-1 min-h-0 overflow-hidden bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] flex flex-col">
+          <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
 
             {/* Compact legend row */}
             <div className="flex items-center gap-4 px-5 py-[7px] border-b border-brand-shell flex-shrink-0">
@@ -556,10 +509,7 @@ export default function BranchesPage() {
             </div>
 
             {/* Scrollable list */}
-            <div
-              className="flex-1 min-h-0 overflow-auto"
-              style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}
-            >
+            <div style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}>
               {loading ? (
                 <SkeletonRows/>
               ) : branches.length === 0 ? (
@@ -568,18 +518,18 @@ export default function BranchesPage() {
                     className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mb-3"
                     style={{ background: 'rgba(102,126,234,.08)' }}
                   >
-                    <i className="fa fa-code-branch text-[20px] text-brand-blueDeep"/>
+                    <i className="fa fa-code-branch text-[19px] text-brand-blueDeep"/>
                   </div>
-                  <div className="text-[13px] font-semibold text-brand-text mb-[4px]">
+                  <div className="text-[12px] font-semibold text-brand-text mb-[4px]">
                     No branches match these filters
                   </div>
-                  <div className="text-[11px] text-brand-textFaint mb-[10px]">
+                  <div className="text-[10px] text-brand-textFaint mb-[10px]">
                     Try adjusting or clearing the filters above
                   </div>
                   {hasActiveFilters && (
                     <button
                       onClick={clearFilters}
-                      className="text-[11px] font-medium text-brand-blueDeep hover:underline"
+                      className="text-[10px] font-medium text-brand-blueDeep hover:underline"
                     >
                       Clear all filters
                     </button>
@@ -607,7 +557,6 @@ export default function BranchesPage() {
               onChange={off => setFilters(f => ({ ...f, offset: off }))}
             />
           </div>
-        </main>
 
       {/* Slide-over drawer — rendered when URL is /branches/:id */}
       {drawerBranchId && (
@@ -636,6 +585,6 @@ export default function BranchesPage() {
 
       {/* Success toast */}
       {toast && <Toast message={toast} onDone={() => setToast(null)}/>}
-    </div>
+    </main>
   );
 }

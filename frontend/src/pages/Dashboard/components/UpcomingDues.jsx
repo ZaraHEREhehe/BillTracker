@@ -4,13 +4,13 @@ export default function UpcomingDues({ dues, loading, onViewAll, onBillClick }) 
   return (
     <div>
       <div className="flex justify-between items-center mb-[11px]">
-        <span className="text-[12px] font-bold text-brand-text tracking-[0.2px]">
+        <span className="text-[11px] font-bold text-brand-text tracking-[0.2px]">
           <i className="fa fa-calendar-alt mr-[5px]" style={{ color: '#e07b00' }}/>
           Upcoming Dues
         </span>
         <button
           onClick={onViewAll}
-          className="text-[10px] text-brand-blueDeep hover:underline"
+          className="text-[9px] text-brand-blueDeep hover:underline"
         >
           View All
         </button>
@@ -25,7 +25,7 @@ export default function UpcomingDues({ dues, loading, onViewAll, onBillClick }) 
       )}
 
       {!loading && dues.length === 0 && (
-        <p className="text-[11px] text-brand-textFaint py-2">No upcoming dues.</p>
+        <p className="text-[10px] text-brand-textFaint py-2">No upcoming dues.</p>
       )}
 
       {!loading && dues.map(due => {
@@ -41,7 +41,7 @@ export default function UpcomingDues({ dues, loading, onViewAll, onBillClick }) 
         }[urgency];
 
         // Shrink font for 3-digit counts so they fit the 40px box
-        const numCls = absDays >= 100 ? 'text-[10px]' : 'text-[14px]';
+        const numCls = absDays >= 100 ? 'text-[9px]' : 'text-[13px]';
 
         return (
           <div
@@ -64,15 +64,15 @@ export default function UpcomingDues({ dues, loading, onViewAll, onBillClick }) 
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="text-[11px] font-semibold text-brand-text truncate">
+              <div className="text-[10px] font-semibold text-brand-text truncate">
                 {due.branch_name} · {due.provider_name}
               </div>
-              <div className="text-[10px] text-brand-textFaint mt-[1px] truncate">
+              <div className="text-[9px] text-brand-textFaint mt-[1px] truncate">
                 {due.consumer_no} · {formatMonth(due.due_date)}
               </div>
             </div>
 
-            <div className="text-[11px] font-bold text-brand-blueDeep flex-shrink-0 tabular-nums">
+            <div className="text-[10px] font-bold text-brand-blueDeep flex-shrink-0 tabular-nums">
               {fmtRs(due.amount_payable)}
             </div>
           </div>

@@ -74,8 +74,8 @@ export default function BranchSearchTypeahead() {
       {/* Input */}
       <div className="flex items-center gap-[7px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[13px] py-[8px] w-[175px] transition-[border-color] duration-200 focus-within:border-brand-blueDeep">
         {loading
-          ? <i className="fa fa-circle-notch fa-spin text-brand-blueDeep text-[11px] flex-shrink-0"/>
-          : <i className="fa fa-search text-brand-textFaint text-[11px] flex-shrink-0"/>
+          ? <i className="fa fa-circle-notch fa-spin text-brand-blueDeep text-[10px] flex-shrink-0"/>
+          : <i className="fa fa-search text-brand-textFaint text-[10px] flex-shrink-0"/>
         }
         <input
           type="text"
@@ -83,12 +83,12 @@ export default function BranchSearchTypeahead() {
           onChange={handleInput}
           onKeyDown={handleKeyDown}
           placeholder="Find branch…"
-          className="bg-transparent border-none outline-none text-brand-text text-[11px] font-sans w-full placeholder:text-brand-textFaint"
+          className="bg-transparent border-none outline-none text-brand-text text-[10px] font-sans w-full placeholder:text-brand-textFaint"
         />
         {query && (
           <button
             onClick={() => { setQuery(''); setOpen(false); setResults([]); }}
-            className="text-brand-textFaint hover:text-brand-text text-[10px] flex-shrink-0"
+            className="text-brand-textFaint hover:text-brand-text text-[9px] flex-shrink-0"
           >
             <i className="fa fa-times"/>
           </button>
@@ -99,12 +99,12 @@ export default function BranchSearchTypeahead() {
       {open && (
         <div className="absolute right-0 top-[calc(100%+6px)] w-[290px] bg-brand-card rounded-[14px] border border-brand-border shadow-[0_6px_24px_rgba(26,26,46,.12)] z-50 overflow-hidden">
           {loading && results.length === 0 ? (
-            <div className="flex items-center gap-[8px] px-[14px] py-[13px] text-[11px] text-brand-textDim">
-              <i className="fa fa-circle-notch fa-spin text-[10px] text-brand-blueDeep"/>
+            <div className="flex items-center gap-[8px] px-[14px] py-[13px] text-[10px] text-brand-textDim">
+              <i className="fa fa-circle-notch fa-spin text-[9px] text-brand-blueDeep"/>
               Searching…
             </div>
           ) : showEmpty ? (
-            <div className="px-[14px] py-[13px] text-[11px] text-brand-textFaint">
+            <div className="px-[14px] py-[13px] text-[10px] text-brand-textFaint">
               No branches found for "{query}"
             </div>
           ) : (
@@ -114,14 +114,14 @@ export default function BranchSearchTypeahead() {
                 onClick={() => handleSelect(branch)}
                 className="w-full flex items-center gap-[10px] px-[14px] py-[10px] hover:bg-brand-shell transition-colors border-b border-brand-shell last:border-b-0 text-left"
               >
-                <div className="w-[30px] h-[30px] rounded-[8px] bg-[rgba(102,126,234,.07)] flex items-center justify-center flex-shrink-0 text-[11px] text-brand-blueDeep">
+                <div className="w-[30px] h-[30px] rounded-[8px] bg-[rgba(102,126,234,.07)] flex items-center justify-center flex-shrink-0 text-[10px] text-brand-blueDeep">
                   <i className="fa fa-building"/>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-[11px] font-semibold text-brand-text truncate">
+                  <div className="text-[10px] font-semibold text-brand-text truncate">
                     {branch.branch_name}
                   </div>
-                  <div className="text-[10px] text-brand-textFaint mt-[1px]">
+                  <div className="text-[9px] text-brand-textFaint mt-[1px]">
                     {branch.branch_code} · {branch.area_name}
                   </div>
                 </div>

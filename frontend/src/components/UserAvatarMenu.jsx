@@ -102,14 +102,14 @@ function ResetModal({ onClose }) {
           className="px-[28px] py-[22px] flex items-center gap-[14px]"
           style={{ background: 'linear-gradient(135deg,#b91c1c 0%,#dc2626 100%)' }}
         >
-          <div className="w-[40px] h-[40px] rounded-[14px] bg-white/15 flex items-center justify-center text-white text-[18px] flex-shrink-0">
+          <div className="w-[40px] h-[40px] rounded-[14px] bg-white/15 flex items-center justify-center text-white text-[17px] flex-shrink-0">
             <i className="fa fa-exclamation-triangle"/>
           </div>
           <div>
-            <div className="text-[15px] font-extrabold text-white tracking-[-0.3px]">
+            <div className="text-[14px] font-extrabold text-white tracking-[-0.3px]">
               Reset System Data
             </div>
-            <div className="text-[11px] text-white/70 mt-[1px]">
+            <div className="text-[10px] text-white/70 mt-[1px]">
               {done ? 'Data wiped successfully' : step === 1 ? 'Re-enter your password to continue' : 'Final confirmation required'}
             </div>
           </div>
@@ -119,16 +119,16 @@ function ResetModal({ onClose }) {
           {/* ── DONE state ── */}
           {done && (
             <div className="flex flex-col items-center gap-[16px] py-[8px]">
-              <div className="w-[52px] h-[52px] rounded-[18px] bg-[rgba(47,168,106,.12)] flex items-center justify-center text-[22px] text-brand-good">
+              <div className="w-[52px] h-[52px] rounded-[18px] bg-[rgba(47,168,106,.12)] flex items-center justify-center text-[21px] text-brand-good">
                 <i className="fa fa-check-circle"/>
               </div>
               <div className="text-center">
-                <div className="text-[14px] font-extrabold text-brand-text mb-1">Data wiped successfully</div>
-                <div className="text-[11px] text-brand-textDim">The 4 transactional tables have been cleared. An audit log entry has been recorded.</div>
+                <div className="text-[13px] font-extrabold text-brand-text mb-1">Data wiped successfully</div>
+                <div className="text-[10px] text-brand-textDim">The 4 transactional tables have been cleared. An audit log entry has been recorded.</div>
               </div>
               <button
                 onClick={onClose}
-                className="mt-2 w-full h-[40px] rounded-[12px] text-[12px] font-bold text-white"
+                className="mt-2 w-full h-[40px] rounded-[12px] text-[11px] font-bold text-white"
                 style={{ background: GRADIENT }}
               >
                 Close
@@ -139,13 +139,13 @@ function ResetModal({ onClose }) {
           {/* ── STEP 1: Password ── */}
           {!done && step === 1 && (
             <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-[16px]">
-              <p className="text-[12px] text-brand-textDim leading-[1.6]">
+              <p className="text-[11px] text-brand-textDim leading-[1.6]">
                 This action permanently deletes all bill, scrape job, and attempt data.
                 Enter your current password to proceed.
               </p>
 
               <div className="flex flex-col gap-[6px]">
-                <label className="text-[10px] font-bold text-brand-textDim uppercase tracking-[0.5px]">
+                <label className="text-[9px] font-bold text-brand-textDim uppercase tracking-[0.5px]">
                   Current Password
                 </label>
                 <input
@@ -154,12 +154,12 @@ function ResetModal({ onClose }) {
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full h-[40px] bg-brand-shell rounded-[12px] px-[14px] text-[12px] text-brand-text placeholder:text-brand-textFaint outline-none border-[1.5px] border-transparent focus:border-brand-blueDeep transition-[border-color]"
+                  className="w-full h-[40px] bg-brand-shell rounded-[12px] px-[14px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none border-[1.5px] border-transparent focus:border-brand-blueDeep transition-[border-color]"
                 />
               </div>
 
               {error && (
-                <div className="text-[11px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
+                <div className="text-[10px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
                   <i className="fa fa-times-circle mr-[6px]"/>{error}
                 </div>
               )}
@@ -168,14 +168,14 @@ function ResetModal({ onClose }) {
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex-1 h-[40px] rounded-[12px] border-[1.5px] border-brand-border text-[12px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
+                  className="flex-1 h-[40px] rounded-[12px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!password.trim() || loading}
-                  className="flex-1 h-[40px] rounded-[12px] text-[12px] font-bold text-white disabled:opacity-50 transition-opacity"
+                  className="flex-1 h-[40px] rounded-[12px] text-[11px] font-bold text-white disabled:opacity-50 transition-opacity"
                   style={{ background: 'linear-gradient(135deg,#b91c1c,#dc2626)' }}
                 >
                   Continue
@@ -187,13 +187,13 @@ function ResetModal({ onClose }) {
           {/* ── STEP 2: Confirm ── */}
           {!done && step === 2 && (
             <div className="flex flex-col gap-[18px]">
-              <p className="text-[12px] text-brand-textDim leading-[1.6]">
+              <p className="text-[11px] text-brand-textDim leading-[1.6]">
                 Review exactly what will be permanently deleted and what will be preserved.
               </p>
 
               {/* What gets wiped */}
               <div>
-                <div className="text-[10px] font-bold text-brand-bad uppercase tracking-[0.6px] mb-[8px] flex items-center gap-[6px]">
+                <div className="text-[9px] font-bold text-brand-bad uppercase tracking-[0.6px] mb-[8px] flex items-center gap-[6px]">
                   <i className="fa fa-trash-alt"/>Permanently deleted
                 </div>
                 <div className="flex flex-col gap-[6px]">
@@ -203,10 +203,10 @@ function ResetModal({ onClose }) {
                       className="flex items-center gap-[10px] px-[12px] py-[8px] rounded-[10px]"
                       style={{ background: 'rgba(222,75,69,.07)', border: '1px solid rgba(222,75,69,.18)' }}
                     >
-                      <i className={`fa ${t.icon} text-[12px] text-brand-bad w-[14px] text-center flex-shrink-0`}/>
+                      <i className={`fa ${t.icon} text-[11px] text-brand-bad w-[14px] text-center flex-shrink-0`}/>
                       <div>
-                        <div className="text-[11px] font-bold text-brand-bad font-mono">{t.label}</div>
-                        <div className="text-[10px] text-brand-bad/70">{t.desc}</div>
+                        <div className="text-[10px] font-bold text-brand-bad font-mono">{t.label}</div>
+                        <div className="text-[9px] text-brand-bad/70">{t.desc}</div>
                       </div>
                     </div>
                   ))}
@@ -215,7 +215,7 @@ function ResetModal({ onClose }) {
 
               {/* What's kept */}
               <div>
-                <div className="text-[10px] font-bold text-brand-good uppercase tracking-[0.6px] mb-[8px] flex items-center gap-[6px]">
+                <div className="text-[9px] font-bold text-brand-good uppercase tracking-[0.6px] mb-[8px] flex items-center gap-[6px]">
                   <i className="fa fa-shield-alt"/>Untouched
                 </div>
                 <div className="flex flex-wrap gap-[6px]">
@@ -223,7 +223,7 @@ function ResetModal({ onClose }) {
                     <span
                       key={t.label}
                       title={t.desc}
-                      className="text-[10px] font-semibold px-[8px] py-[3px] rounded-full font-mono"
+                      className="text-[9px] font-semibold px-[8px] py-[3px] rounded-full font-mono"
                       style={{ background: 'rgba(47,168,106,.1)', color: '#2FA86A' }}
                     >
                       {t.label}
@@ -233,7 +233,7 @@ function ResetModal({ onClose }) {
               </div>
 
               {error && (
-                <div className="text-[11px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
+                <div className="text-[10px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
                   <i className="fa fa-times-circle mr-[6px]"/>{error}
                 </div>
               )}
@@ -242,20 +242,20 @@ function ResetModal({ onClose }) {
                 <button
                   onClick={() => { setStep(1); setError(null); }}
                   disabled={loading}
-                  className="flex-1 h-[40px] rounded-[12px] border-[1.5px] border-brand-border text-[12px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:opacity-50"
+                  className="flex-1 h-[40px] rounded-[12px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:opacity-50"
                 >
                   Back
                 </button>
                 <button
                   onClick={handleConfirmReset}
                   disabled={loading}
-                  className="flex-1 h-[40px] rounded-[12px] text-[12px] font-bold text-white disabled:opacity-60 flex items-center justify-center gap-[6px] transition-opacity"
+                  className="flex-1 h-[40px] rounded-[12px] text-[11px] font-bold text-white disabled:opacity-60 flex items-center justify-center gap-[6px] transition-opacity"
                   style={{ background: 'linear-gradient(135deg,#b91c1c,#dc2626)' }}
                 >
                   {loading ? (
-                    <><i className="fa fa-circle-notch fa-spin text-[10px]"/>Wiping…</>
+                    <><i className="fa fa-circle-notch fa-spin text-[9px]"/>Wiping…</>
                   ) : (
-                    <><i className="fa fa-trash-alt text-[10px]"/>Wipe Data</>
+                    <><i className="fa fa-trash-alt text-[9px]"/>Wipe Data</>
                   )}
                 </button>
               </div>
@@ -294,7 +294,7 @@ export default function UserAvatarMenu({ initials }) {
       <div className="relative flex-shrink-0" ref={menuRef}>
         <button
           onClick={() => setOpen(o => !o)}
-          className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[12px] font-bold text-white cursor-pointer flex-shrink-0 transition-transform hover:scale-105 active:scale-95"
+          className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[11px] font-bold text-white cursor-pointer flex-shrink-0 transition-transform hover:scale-105 active:scale-95"
           style={{ background: GRADIENT, boxShadow: GRADIENT_SHADOW }}
           title="Account menu"
         >
@@ -305,9 +305,9 @@ export default function UserAvatarMenu({ initials }) {
           <div className="absolute right-0 top-[calc(100%+8px)] w-[200px] bg-brand-card rounded-[14px] border border-brand-border shadow-[0_8px_32px_rgba(26,26,46,.16)] z-50 overflow-hidden">
             {/* User info header */}
             <div className="px-[14px] pt-[12px] pb-[10px] border-b border-brand-shell">
-              <div className="text-[12px] font-bold text-brand-text truncate">{displayName || 'My Account'}</div>
+              <div className="text-[11px] font-bold text-brand-text truncate">{displayName || 'My Account'}</div>
               <div
-                className="text-[10px] font-semibold mt-[2px]"
+                className="text-[9px] font-semibold mt-[2px]"
                 style={{ color: role === 'SUPER_ADMIN' ? '#667eea' : role === 'ADMIN' ? '#D69A1F' : '#2FA86A' }}
               >
                 {role.replace(/_/g, ' ')}
@@ -318,9 +318,9 @@ export default function UserAvatarMenu({ initials }) {
             {isAdminOrAbove() && (
               <button
                 onClick={() => { setOpen(false); navigate('/users'); }}
-                className="w-full flex items-center gap-[10px] px-[14px] py-[10px] text-[11px] font-semibold text-brand-textDim hover:bg-brand-shell hover:text-brand-text transition-colors text-left"
+                className="w-full flex items-center gap-[10px] px-[14px] py-[10px] text-[10px] font-semibold text-brand-textDim hover:bg-brand-shell hover:text-brand-text transition-colors text-left"
               >
-                <i className="fa fa-users text-[11px] w-[14px] text-center flex-shrink-0"/>
+                <i className="fa fa-users text-[10px] w-[14px] text-center flex-shrink-0"/>
                 User Management
               </button>
             )}
@@ -329,9 +329,9 @@ export default function UserAvatarMenu({ initials }) {
             {isSuperAdmin() && (
               <button
                 onClick={() => { setOpen(false); setShowReset(true); }}
-                className="w-full flex items-center gap-[10px] px-[14px] py-[10px] text-[11px] font-semibold text-brand-bad hover:bg-brand-bad/7 transition-colors text-left"
+                className="w-full flex items-center gap-[10px] px-[14px] py-[10px] text-[10px] font-semibold text-brand-bad hover:bg-brand-bad/7 transition-colors text-left"
               >
-                <i className="fa fa-exclamation-triangle text-[11px] w-[14px] text-center flex-shrink-0"/>
+                <i className="fa fa-exclamation-triangle text-[10px] w-[14px] text-center flex-shrink-0"/>
                 Reset System Data
               </button>
             )}

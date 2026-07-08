@@ -28,17 +28,17 @@ function StepBar({ step }) {
           <div key={label} className="flex items-center">
             <div className="flex flex-col items-center gap-[6px]">
               <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-extrabold transition-all duration-300"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-extrabold transition-all duration-300"
                 style={
                   done   ? { background: '#10b981', color: '#fff', boxShadow: '0 0 0 4px rgba(16,185,129,.15)' } :
                   active ? { background: GRADIENT,  color: '#fff', boxShadow: '0 0 0 4px rgba(99,102,241,.18)' } :
                            { background: 'var(--color-brand-shell,#f1f5f9)', color: '#94a3b8', border: '2px solid #e2e8f0' }
                 }
               >
-                {done ? <i className="fa fa-check text-[11px]"/> : i + 1}
+                {done ? <i className="fa fa-check text-[10px]"/> : i + 1}
               </div>
               <span
-                className="text-[10px] font-bold tracking-wide"
+                className="text-[9px] font-bold tracking-wide"
                 style={{ color: active ? ACCENT : done ? '#10b981' : '#94a3b8' }}
               >
                 {label.toUpperCase()}
@@ -65,16 +65,16 @@ function SectionHeader({ state, count, extra }) {
   return (
     <div className="flex items-center gap-3 mb-3">
       <span
-        className="text-[11px] font-extrabold tracking-widest uppercase px-3 py-[5px] rounded-full"
+        className="text-[10px] font-extrabold tracking-widest uppercase px-3 py-[5px] rounded-full"
         style={{ background: cfg.bg, color: cfg.color }}
       >
         {cfg.label}
       </span>
-      <span className="text-[13px] font-bold" style={{ color: cfg.color }}>
+      <span className="text-[12px] font-bold" style={{ color: cfg.color }}>
         {count} {count === 1 ? 'row' : 'rows'}
       </span>
       {extra && (
-        <span className="ml-auto text-[11px] font-semibold text-brand-textFaint">{extra}</span>
+        <span className="ml-auto text-[10px] font-semibold text-brand-textFaint">{extra}</span>
       )}
     </div>
   );
@@ -101,12 +101,12 @@ function UpdateCard({ row, resolution, onResolve }) {
     >
       {/* Card header */}
       <div className="flex items-center gap-3 px-5 py-3" style={{ background: 'rgba(245,158,11,.06)' }}>
-        <span className="text-[11px] font-bold text-brand-textFaint bg-brand-shell px-2 py-[2px] rounded-md">
+        <span className="text-[10px] font-bold text-brand-textFaint bg-brand-shell px-2 py-[2px] rounded-md">
           Row {row.row_num}
         </span>
-        <span className="text-[13px] font-bold text-brand-text flex-1 truncate">{row.provider_name}</span>
+        <span className="text-[12px] font-bold text-brand-text flex-1 truncate">{row.provider_name}</span>
         <span
-          className="font-mono text-[11px] font-bold px-2 py-[3px] rounded-lg"
+          className="font-mono text-[10px] font-bold px-2 py-[3px] rounded-lg"
           style={{ background: 'rgba(245,158,11,.15)', color: '#b45309' }}
         >
           {row.consumer_no}
@@ -114,7 +114,7 @@ function UpdateCard({ row, resolution, onResolve }) {
       </div>
 
       {diff.length === 0 ? (
-        <div className="px-5 py-3 text-[12px] text-brand-textFaint">No differences</div>
+        <div className="px-5 py-3 text-[11px] text-brand-textFaint">No differences</div>
       ) : (
         <div>
           <div className="grid grid-cols-[130px_1fr_1fr] gap-3 px-5 py-2 border-b border-brand-shell">
@@ -126,11 +126,11 @@ function UpdateCard({ row, resolution, onResolve }) {
             const useExcel = resolution?.[d.field] ?? false;
             return (
               <div key={d.field} className="grid grid-cols-[130px_1fr_1fr] gap-3 px-5 py-3 items-center border-b border-brand-shell last:border-b-0">
-                <span className="text-[11px] font-semibold text-brand-text">{DIFF_LABELS[d.field] ?? d.field}</span>
+                <span className="text-[10px] font-semibold text-brand-text">{DIFF_LABELS[d.field] ?? d.field}</span>
                 <button
                   type="button"
                   onClick={() => onResolve(row.row_num, d.field, false)}
-                  className="flex items-center gap-2 px-3 py-[7px] rounded-xl text-left border-2 transition-all text-[11px] font-medium"
+                  className="flex items-center gap-2 px-3 py-[7px] rounded-xl text-left border-2 transition-all text-[10px] font-medium"
                   style={!useExcel
                     ? { borderColor: '#10b981', background: 'rgba(16,185,129,.08)', color: '#059669', fontWeight: 700 }
                     : { borderColor: '#e2e8f0', background: 'transparent', color: '#94a3b8' }}
@@ -141,7 +141,7 @@ function UpdateCard({ row, resolution, onResolve }) {
                 <button
                   type="button"
                   onClick={() => onResolve(row.row_num, d.field, true)}
-                  className="flex items-center gap-2 px-3 py-[7px] rounded-xl text-left border-2 transition-all text-[11px] font-medium"
+                  className="flex items-center gap-2 px-3 py-[7px] rounded-xl text-left border-2 transition-all text-[10px] font-medium"
                   style={useExcel
                     ? { borderColor: '#f59e0b', background: 'rgba(245,158,11,.08)', color: '#b45309', fontWeight: 700 }
                     : { borderColor: '#e2e8f0', background: 'transparent', color: '#94a3b8' }}
@@ -167,9 +167,9 @@ function SimpleRow({ row, state }) {
       className="flex items-center gap-3 px-4 py-3 rounded-xl mb-2 border"
       style={{ background: cfg.bg, borderColor: `${cfg.color}25`, borderLeft: `3px solid ${cfg.color}` }}
     >
-      <span className="text-[10px] font-bold text-brand-textFaint w-[28px] flex-shrink-0">r{row.row_num}</span>
-      <span className="text-[12px] font-semibold text-brand-text flex-1 truncate">{row.provider_name}</span>
-      <span className="font-mono text-[10px] font-bold text-brand-textFaint">{row.consumer_no}</span>
+      <span className="text-[9px] font-bold text-brand-textFaint w-[28px] flex-shrink-0">r{row.row_num}</span>
+      <span className="text-[11px] font-semibold text-brand-text flex-1 truncate">{row.provider_name}</span>
+      <span className="font-mono text-[9px] font-bold text-brand-textFaint">{row.consumer_no}</span>
     </div>
   );
 }
@@ -231,7 +231,7 @@ function SampleTable() {
         className="flex items-center justify-between px-3 py-[8px] border-b"
         style={{ background: '#f6f8fa', borderColor: '#d0d7de' }}
       >
-        <span className="text-[11px] font-semibold" style={{ color: '#57606a' }}>
+        <span className="text-[10px] font-semibold" style={{ color: '#57606a' }}>
           Sample — <span style={{ color: '#cf222e' }}>*</span> required · Provider matched by NTN first, then name
         </span>
         <div className="flex gap-[6px]">
@@ -240,7 +240,7 @@ function SampleTable() {
             onClick={downloadRef}
             disabled={refBusy}
             title="Download all DISCOs with their NTN numbers from DB"
-            className="flex items-center gap-[5px] h-[26px] px-[10px] rounded-[7px] border text-[10px] font-semibold transition-colors disabled:opacity-60"
+            className="flex items-center gap-[5px] h-[26px] px-[10px] rounded-[7px] border text-[9px] font-semibold transition-colors disabled:opacity-60"
             style={{ borderColor: '#d0d7de', color: '#57606a', background: '#fff' }}
             onMouseEnter={e => { e.currentTarget.style.background = '#eaeef2'; }}
             onMouseLeave={e => { e.currentTarget.style.background = '#fff'; }}
@@ -254,7 +254,7 @@ function SampleTable() {
           <button
             type="button"
             onClick={downloadAccountTemplate}
-            className="flex items-center gap-[5px] h-[26px] px-[10px] rounded-[7px] border text-[10px] font-semibold transition-colors"
+            className="flex items-center gap-[5px] h-[26px] px-[10px] rounded-[7px] border text-[9px] font-semibold transition-colors"
             style={{ borderColor: 'rgba(99,102,241,.35)', color: '#6366f1', background: 'rgba(99,102,241,.05)' }}
             onMouseEnter={e => { e.currentTarget.style.background = 'rgba(99,102,241,.1)'; }}
             onMouseLeave={e => { e.currentTarget.style.background = 'rgba(99,102,241,.05)'; }}
@@ -341,14 +341,14 @@ function DropZone({ onFile }) {
       }}
     >
       <div
-        className="w-16 h-16 rounded-2xl flex items-center justify-center text-[28px] text-white"
+        className="w-16 h-16 rounded-2xl flex items-center justify-center text-[27px] text-white"
         style={{ background: GRADIENT, boxShadow: '0 8px 24px rgba(99,102,241,.3)' }}
       >
         <i className="fa fa-file-excel-o"/>
       </div>
       <div className="text-center">
-        <div className="text-[15px] font-bold text-brand-text">Drop your Excel file here</div>
-        <div className="text-[12px] text-brand-textFaint mt-1">
+        <div className="text-[14px] font-bold text-brand-text">Drop your Excel file here</div>
+        <div className="text-[11px] text-brand-textFaint mt-1">
           or <span style={{ color: ACCENT }} className="font-semibold">click to browse</span> · .xlsx only
         </div>
       </div>
@@ -361,7 +361,7 @@ function DropZone({ onFile }) {
 // ── Attention conflict list ────────────────────────────────────────────────────
 
 const selectBase =
-  'w-full appearance-none bg-white border-2 rounded-xl px-4 py-[9px] text-[12px] text-brand-text outline-none cursor-pointer transition-[border-color] duration-150 font-medium';
+  'w-full appearance-none bg-white border-2 rounded-xl px-4 py-[9px] text-[11px] text-brand-text outline-none cursor-pointer transition-[border-color] duration-150 font-medium';
 
 function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow, providers, effectiveDupCount }) {
   return (
@@ -403,13 +403,13 @@ function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow
               className="flex items-center gap-3 px-5 py-[13px]"
               style={{ background: `${accentColor}08` }}
             >
-              <span className="text-[10px] font-extrabold text-brand-textFaint bg-brand-shell px-[8px] py-[3px] rounded-md tracking-wide flex-shrink-0">
+              <span className="text-[9px] font-extrabold text-brand-textFaint bg-brand-shell px-[8px] py-[3px] rounded-md tracking-wide flex-shrink-0">
                 ROW {row.row_num}
               </span>
 
               {row.provider_name ? (
                 <span
-                  className="text-[11px] font-bold px-2 py-[3px] rounded-lg flex-shrink-0"
+                  className="text-[10px] font-bold px-2 py-[3px] rounded-lg flex-shrink-0"
                   style={{
                     background: isAutoSkip ? 'rgba(148,163,184,.12)' : `${accentColor}15`,
                     color: accentColor,
@@ -418,10 +418,10 @@ function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow
                   {row.provider_name}
                 </span>
               ) : (
-                <span className="text-[11px] text-brand-textFaint px-2 flex-shrink-0">——</span>
+                <span className="text-[10px] text-brand-textFaint px-2 flex-shrink-0">——</span>
               )}
 
-              <span className="font-mono text-[13px] font-bold text-brand-text flex-1 truncate min-w-0">
+              <span className="font-mono text-[12px] font-bold text-brand-text flex-1 truncate min-w-0">
                 {row.consumer_no || <span className="italic font-normal text-brand-textFaint">No consumer no.</span>}
               </span>
 
@@ -434,19 +434,19 @@ function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow
                 <button
                   type="button"
                   onClick={() => onSkipRow(row.row_num, false)}
-                  className="flex items-center gap-[6px] text-[10px] font-bold px-3 py-[4px] rounded-full transition-all flex-shrink-0 border"
+                  className="flex items-center gap-[6px] text-[9px] font-bold px-3 py-[4px] rounded-full transition-all flex-shrink-0 border"
                   style={{ background: 'rgba(148,163,184,.1)', color: '#94a3b8', borderColor: '#e2e8f0' }}
                 >
                   <i className="fa fa-times-circle"/> Skipped · <span style={{ color: ACCENT }}>undo</span>
                 </button>
               )}
               {!isAutoSkip && !isSkipped && allDone && (
-                <span className="flex items-center gap-[5px] text-[10px] font-bold text-[#10b981] bg-[rgba(16,185,129,.1)] px-3 py-[4px] rounded-full flex-shrink-0">
+                <span className="flex items-center gap-[5px] text-[9px] font-bold text-[#10b981] bg-[rgba(16,185,129,.1)] px-3 py-[4px] rounded-full flex-shrink-0">
                   <i className="fa fa-check"/> Resolved
                 </span>
               )}
               {!isAutoSkip && !isSkipped && !allDone && (
-                <span className="flex items-center gap-[5px] text-[10px] font-bold text-[#ef4444] bg-[rgba(239,68,68,.1)] px-3 py-[4px] rounded-full flex-shrink-0">
+                <span className="flex items-center gap-[5px] text-[9px] font-bold text-[#ef4444] bg-[rgba(239,68,68,.1)] px-3 py-[4px] rounded-full flex-shrink-0">
                   <i className="fa fa-exclamation"/> Action needed
                 </span>
               )}
@@ -463,15 +463,15 @@ function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow
                     <div key={iidx} className="flex items-center gap-4 px-5 py-4 flex-wrap">
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <div
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px]"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[10px]"
                           style={{ background: 'rgba(239,68,68,.1)', color: '#ef4444' }}
                         >
                           <i className="fa fa-bolt"/>
                         </div>
-                        <span className="text-[11px] font-bold text-brand-textFaint uppercase tracking-wide">Provider</span>
+                        <span className="text-[10px] font-bold text-brand-textFaint uppercase tracking-wide">Provider</span>
                       </div>
-                      <span className="text-[12px] text-brand-textDim flex-shrink-0">
-                        <span className="font-mono bg-brand-shell px-[6px] py-[2px] rounded-md text-[11px] font-semibold mr-1">
+                      <span className="text-[11px] text-brand-textDim flex-shrink-0">
+                        <span className="font-mono bg-brand-shell px-[6px] py-[2px] rounded-md text-[10px] font-semibold mr-1">
                           {row.provider_ntn || row.provider_name || '—'}
                         </span>
                         not found — select correct:
@@ -493,8 +493,8 @@ function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow
                         <i className="fa fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
                       </div>
                       {resolved && (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-[#10b981] flex-shrink-0">
-                          <i className="fa fa-check-circle text-[13px]"/>
+                        <span className="flex items-center gap-1 text-[9px] font-bold text-[#10b981] flex-shrink-0">
+                          <i className="fa fa-check-circle text-[12px]"/>
                         </span>
                       )}
                     </div>
@@ -507,18 +507,18 @@ function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow
                     <div key={iidx} className="px-5 py-4 space-y-3">
                       <div className="flex items-start gap-2">
                         <div
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] flex-shrink-0 mt-[1px]"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[10px] flex-shrink-0 mt-[1px]"
                           style={{ background: 'rgba(239,68,68,.1)', color: '#ef4444' }}
                         >
                           <i className="fa fa-copy"/>
                         </div>
-                        <span className="text-[12px] text-brand-textDim leading-relaxed">{issue.message}</span>
+                        <span className="text-[11px] text-brand-textDim leading-relaxed">{issue.message}</span>
                       </div>
                       <div className="flex items-center gap-3 flex-wrap pl-9">
                         <button
                           type="button"
                           onClick={() => onSkipRow(row.row_num, true)}
-                          className="flex items-center gap-2 h-[40px] px-4 rounded-xl border-2 text-[12px] font-semibold transition-all flex-shrink-0"
+                          className="flex items-center gap-2 h-[40px] px-4 rounded-xl border-2 text-[11px] font-semibold transition-all flex-shrink-0"
                           style={{ borderColor: '#e2e8f0', color: '#94a3b8' }}
                           onMouseEnter={e => { e.currentTarget.style.borderColor = '#ef4444'; e.currentTarget.style.color = '#ef4444'; }}
                           onMouseLeave={e => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.color = '#94a3b8'; }}
@@ -533,10 +533,10 @@ function AttentionConflictList({ rows, resolutions, onResolveProvider, onSkipRow
                 // ── Unfixable ─────────────────────────────────────────────
                 return (
                   <div key={iidx} className="flex items-start gap-3 px-5 py-4" style={{ background: 'rgba(148,163,184,.04)' }}>
-                    <div className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] flex-shrink-0" style={{ background: 'rgba(148,163,184,.12)', color: '#94a3b8' }}>
+                    <div className="w-7 h-7 rounded-lg flex items-center justify-center text-[10px] flex-shrink-0" style={{ background: 'rgba(148,163,184,.12)', color: '#94a3b8' }}>
                       <i className="fa fa-ban"/>
                     </div>
-                    <span className="text-[12px] text-brand-textFaint leading-relaxed">{issue.message}</span>
+                    <span className="text-[11px] text-brand-textFaint leading-relaxed">{issue.message}</span>
                   </div>
                 );
               })}
@@ -740,21 +740,21 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
         <div className="flex items-center justify-between px-6 pt-6 pb-0 flex-shrink-0">
           <div className="flex items-center gap-4">
             <div
-              className="w-11 h-11 rounded-2xl flex items-center justify-center text-[18px] text-white flex-shrink-0"
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-[17px] text-white flex-shrink-0"
               style={{ background: GRADIENT, boxShadow: '0 6px 20px rgba(99,102,241,.4)' }}
             >
               <i className="fa fa-upload"/>
             </div>
             <div>
-              <div className="text-[16px] font-extrabold text-brand-text leading-tight">Bulk Import Accounts</div>
-              <div className="text-[11px] text-brand-textFaint mt-[2px]">Upload an Excel file to create or update multiple accounts at once</div>
+              <div className="text-[15px] font-extrabold text-brand-text leading-tight">Bulk Import Accounts</div>
+              <div className="text-[10px] text-brand-textFaint mt-[2px]">Upload an Excel file to create or update multiple accounts at once</div>
             </div>
           </div>
           <button
             onClick={onClose}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-brand-textFaint hover:bg-brand-shell hover:text-brand-text transition-colors flex-shrink-0"
           >
-            <i className="fa fa-times text-[13px]"/>
+            <i className="fa fa-times text-[12px]"/>
           </button>
         </div>
 
@@ -768,17 +768,17 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
           {step === 0 && (
             <div className="space-y-4">
               {error && (
-                <div className="flex items-start gap-3 bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-[12px] font-medium">
-                  <i className="fa fa-exclamation-circle text-[14px] mt-[1px] flex-shrink-0"/>
+                <div className="flex items-start gap-3 bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-[11px] font-medium">
+                  <i className="fa fa-exclamation-circle text-[13px] mt-[1px] flex-shrink-0"/>
                   <span>{error}</span>
                 </div>
               )}
               {busy ? (
                 <div className="flex flex-col items-center py-14 gap-4">
                   <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: GRADIENT }}>
-                    <i className="fa fa-spinner fa-spin text-[22px] text-white"/>
+                    <i className="fa fa-spinner fa-spin text-[21px] text-white"/>
                   </div>
-                  <span className="text-[13px] font-semibold text-brand-textFaint">Analysing file…</span>
+                  <span className="text-[12px] font-semibold text-brand-textFaint">Analysing file…</span>
                 </div>
               ) : <DropZone onFile={handleFile}/>}
 
@@ -790,8 +790,8 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
           {step === 1 && preview && (
             <div className="space-y-6">
               {error && (
-                <div className="flex items-start gap-3 bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-[12px] font-medium">
-                  <i className="fa fa-exclamation-circle text-[14px] mt-[1px] flex-shrink-0"/>
+                <div className="flex items-start gap-3 bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-[11px] font-medium">
+                  <i className="fa fa-exclamation-circle text-[13px] mt-[1px] flex-shrink-0"/>
                   <span>{error}</span>
                 </div>
               )}
@@ -806,7 +806,7 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
                 ].filter(x => x.n > 0).map(({ key, n, label }) => (
                   <span
                     key={key}
-                    className="flex items-center gap-2 px-4 py-[6px] rounded-xl text-[12px] font-semibold border"
+                    className="flex items-center gap-2 px-4 py-[6px] rounded-xl text-[11px] font-semibold border"
                     style={{
                       background: STATE_CFG[key].bg,
                       color: STATE_CFG[key].color,
@@ -842,7 +842,7 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
               {(rowsByState.UPDATE || []).length > 0 && (
                 <div>
                   <SectionHeader state="UPDATE" count={(rowsByState.UPDATE || []).length}/>
-                  <p className="text-[11px] text-brand-textFaint mb-3 -mt-1">
+                  <p className="text-[10px] text-brand-textFaint mb-3 -mt-1">
                     DB value is selected by default. Click a value to override with the Excel version.
                   </p>
                   {(rowsByState.UPDATE || []).map(row => (
@@ -877,17 +877,17 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
               {report.errors.length > 0 ? (
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-[20px] text-white bg-red-500 flex-shrink-0">
+                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-[19px] text-white bg-red-500 flex-shrink-0">
                       <i className="fa fa-times"/>
                     </div>
                     <div>
-                      <div className="text-[15px] font-extrabold text-brand-bad">Import rolled back</div>
-                      <div className="text-[12px] text-brand-textFaint">No changes were saved to the database.</div>
+                      <div className="text-[14px] font-extrabold text-brand-bad">Import rolled back</div>
+                      <div className="text-[11px] text-brand-textFaint">No changes were saved to the database.</div>
                     </div>
                   </div>
                   <div className="rounded-2xl border border-red-200 overflow-hidden mt-2">
                     {report.errors.map((e, i) => (
-                      <div key={i} className="flex items-start gap-3 px-5 py-3 text-[12px] text-red-700 border-b border-red-100 last:border-b-0">
+                      <div key={i} className="flex items-start gap-3 px-5 py-3 text-[11px] text-red-700 border-b border-red-100 last:border-b-0">
                         <i className="fa fa-exclamation-circle mt-[1px] flex-shrink-0"/>{e}
                       </div>
                     ))}
@@ -896,14 +896,14 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
               ) : (
                 <div className="flex flex-col items-center py-8 gap-5 text-center">
                   <div
-                    className="w-20 h-20 rounded-3xl flex items-center justify-center text-[32px] text-white"
+                    className="w-20 h-20 rounded-3xl flex items-center justify-center text-[31px] text-white"
                     style={{ background: 'linear-gradient(135deg,#10b981,#059669)', boxShadow: '0 12px 40px rgba(16,185,129,.35)' }}
                   >
                     <i className="fa fa-check"/>
                   </div>
                   <div>
-                    <div className="text-[20px] font-extrabold text-brand-text">Import complete!</div>
-                    <div className="text-[13px] text-brand-textFaint mt-1">
+                    <div className="text-[19px] font-extrabold text-brand-text">Import complete!</div>
+                    <div className="text-[12px] text-brand-textFaint mt-1">
                       {report.created_count > 0 && (
                         <span className="mr-3">
                           <span className="font-bold text-brand-text">{report.created_count}</span>
@@ -919,7 +919,7 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
                     </div>
                   </div>
                   <div
-                    className="flex items-center gap-2 text-[11px] font-medium px-4 py-2 rounded-xl"
+                    className="flex items-center gap-2 text-[10px] font-medium px-4 py-2 rounded-xl"
                     style={{ background: 'rgba(16,185,129,.08)', color: '#059669' }}
                   >
                     <i className="fa fa-shield"/> Every change has been recorded in the Audit Log
@@ -936,7 +936,7 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
           {step === 0 && (
             <button
               onClick={onClose}
-              className="flex-1 h-11 rounded-2xl border-2 border-brand-border text-[13px] font-bold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
+              className="flex-1 h-11 rounded-2xl border-2 border-brand-border text-[12px] font-bold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
             >
               Cancel
             </button>
@@ -946,7 +946,7 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
               <button
                 onClick={() => { setStep(0); setPreview(null); setError(null); }}
                 disabled={busy}
-                className="h-11 px-5 rounded-2xl border-2 border-brand-border text-[13px] font-bold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:opacity-50"
+                className="h-11 px-5 rounded-2xl border-2 border-brand-border text-[12px] font-bold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:opacity-50"
               >
                 <i className="fa fa-arrow-left mr-2"/>Back
               </button>
@@ -954,10 +954,10 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
               <button
                 onClick={handleConfirm}
                 disabled={busy || unresolvedCount > 0}
-                className="h-11 px-7 rounded-2xl text-[13px] font-extrabold text-white transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
+                className="h-11 px-7 rounded-2xl text-[12px] font-extrabold text-white transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
                 style={{ background: GRADIENT, boxShadow: unresolvedCount === 0 && !busy ? '0 4px 20px rgba(99,102,241,.4)' : undefined }}
               >
-                {busy && <i className="fa fa-spinner fa-spin text-[12px]"/>}
+                {busy && <i className="fa fa-spinner fa-spin text-[11px]"/>}
                 {unresolvedCount > 0
                   ? `Resolve ${unresolvedCount} row${unresolvedCount !== 1 ? 's' : ''} first`
                   : busy ? 'Importing…' : 'Confirm and Import'}
@@ -967,7 +967,7 @@ export default function AccountsBulkUploadModal({ onClose, onImportDone }) {
           {step === 2 && (
             <button
               onClick={() => { onImportDone(); onClose(); }}
-              className="flex-1 h-11 rounded-2xl text-[13px] font-extrabold text-white"
+              className="flex-1 h-11 rounded-2xl text-[12px] font-extrabold text-white"
               style={{ background: GRADIENT, boxShadow: '0 4px 20px rgba(99,102,241,.4)' }}
             >
               Done

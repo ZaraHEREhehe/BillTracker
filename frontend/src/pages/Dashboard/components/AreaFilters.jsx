@@ -69,7 +69,7 @@ export default function AreaFilters({ selectedAreaIds, selectedRegionIds, onArea
     }
   }
 
-  if (error) return <span className="text-[11px] text-brand-bad">Areas unavailable</span>;
+  if (error) return <span className="text-[10px] text-brand-bad">Areas unavailable</span>;
 
   if (loading) {
     return (
@@ -83,7 +83,7 @@ export default function AreaFilters({ selectedAreaIds, selectedRegionIds, onArea
   return (
     <>
       {isRU ? (
-        <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
+        <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-shrink-0 select-none">
           <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
           <span>{lockedRegionDesc ?? `Region ${userRegionId}`}</span>
         </div>

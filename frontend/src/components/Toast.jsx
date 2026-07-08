@@ -21,15 +21,15 @@ export default function Toast({ message, onDone, zIndex = 70 }) {
       style={{ zIndex, minWidth: 248, maxWidth: 340 }}
     >
       <div
-        className="w-[30px] h-[30px] rounded-[9px] flex items-center justify-center text-white text-[13px] flex-shrink-0"
+        className="w-[30px] h-[30px] rounded-[9px] flex items-center justify-center text-white text-[12px] flex-shrink-0"
         style={{ background: '#2FA86A' }}
       >
         <i className="fa fa-check"/>
       </div>
-      <span className="text-[12px] font-medium text-brand-text flex-1">{message}</span>
+      <span className="text-[11px] font-medium text-brand-text flex-1">{message}</span>
       <button
         onClick={onDone}
-        className="text-brand-textFaint hover:text-brand-text transition-colors text-[12px] flex-shrink-0"
+        className="text-brand-textFaint hover:text-brand-text transition-colors text-[11px] flex-shrink-0"
       >
         <i className="fa fa-times"/>
       </button>

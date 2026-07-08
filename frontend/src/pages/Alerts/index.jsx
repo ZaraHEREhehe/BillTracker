@@ -8,12 +8,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getAlerts, acknowledgeAlert, resolveAlert } from '../../api/alerts';
-import Sidebar from '../Dashboard/components/Sidebar';
-import NotesPanel from '../../components/NotesPanel';
-import AlertsPanel from '../../components/AlertsPanel';
-import UserAvatarMenu from '../../components/UserAvatarMenu';
 import MultiSelect from '../../components/MultiSelect';
-import { useAuth } from '../../context/AuthContext';
+import Pagination from '../../components/table/Pagination';
 
 // ---------------------------------------------------------------------------
 // Constants & helpers
@@ -104,7 +100,7 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
       <select
         value={value}
         onChange={onChange}
-        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[11px] font-sans outline-none cursor-pointer"
+        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[10px] font-sans outline-none cursor-pointer"
       >
         <option value="">{placeholder}</option>
         {options.map(o => (
@@ -135,26 +131,26 @@ function AlertCard({ alert, onAcknowledge, onResolve }) {
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-[8px]">
           <span
-            className="text-[10px] font-bold px-[9px] py-[3px] rounded-full"
+            className="text-[9px] font-bold px-[9px] py-[3px] rounded-full"
             style={{ background: sev.badgeBg, color: sev.color }}
           >
             <i className={`fa ${sev.icon} mr-[5px]`}/>
             {typeLabel}
           </span>
           <span
-            className="text-[10px] font-semibold px-[8px] py-[3px] rounded-full"
+            className="text-[9px] font-semibold px-[8px] py-[3px] rounded-full"
             style={{ background: statusMeta.bg, color: statusMeta.color }}
           >
             {statusMeta.label}
           </span>
         </div>
-        <span className="text-[10px] text-brand-textFaint flex-shrink-0" title={fmtAbsolute(alert.created_at)}>
+        <span className="text-[9px] text-brand-textFaint flex-shrink-0" title={fmtAbsolute(alert.created_at)}>
           {timeAgo(alert.created_at)}
         </span>
       </div>
 
       {/* Message */}
-      <p className="text-[12px] text-brand-text leading-[1.55]">{alert.message}</p>
+      <p className="text-[11px] text-brand-text leading-[1.55]">{alert.message}</p>
 
       {/* Entity link + actions */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -162,14 +158,14 @@ function AlertCard({ alert, onAcknowledge, onResolve }) {
           {url && label && (
             <button
               onClick={() => navigate(url)}
-              className="flex items-center gap-[5px] text-[10px] text-brand-blueDeep hover:underline font-semibold"
+              className="flex items-center gap-[5px] text-[9px] text-brand-blueDeep hover:underline font-semibold"
             >
               <i className="fa fa-external-link-alt text-[9px]"/>
               {label}
             </button>
           )}
           {alert.branch_name && alert.entity_type !== 'bill' && (
-            <span className="text-[10px] text-brand-textFaint">
+            <span className="text-[9px] text-brand-textFaint">
               {alert.branch_name}
             </span>
           )}
@@ -180,7 +176,7 @@ function AlertCard({ alert, onAcknowledge, onResolve }) {
           {canAck && (
             <button
               onClick={() => onAcknowledge(alert.alert_id)}
-              className="text-[10px] font-semibold px-[10px] py-[4px] rounded-[8px] border border-brand-border text-brand-textDim hover:text-brand-text hover:border-brand-blueDeep/40 transition-colors"
+              className="text-[9px] font-semibold px-[10px] py-[4px] rounded-[8px] border border-brand-border text-brand-textDim hover:text-brand-text hover:border-brand-blueDeep/40 transition-colors"
             >
               Acknowledge
             </button>
@@ -188,14 +184,14 @@ function AlertCard({ alert, onAcknowledge, onResolve }) {
           {canResolve && (
             <button
               onClick={() => onResolve(alert.alert_id)}
-              className="text-[10px] font-semibold px-[10px] py-[4px] rounded-[8px] text-white transition-colors"
+              className="text-[9px] font-semibold px-[10px] py-[4px] rounded-[8px] text-white transition-colors"
               style={{ background: sev.color }}
             >
               Resolve
             </button>
           )}
           {alert.resolved_by_name && (
-            <span className="text-[10px] text-brand-textFaint">
+            <span className="text-[9px] text-brand-textFaint">
               Resolved by {alert.resolved_by_name}
             </span>
           )}
@@ -214,14 +210,14 @@ function SeveritySection({ severity, alerts, onAcknowledge, onResolve }) {
       {/* Section header */}
       <div className="flex items-center gap-[10px]">
         <div
-          className="w-[28px] h-[28px] rounded-[9px] flex items-center justify-center text-[12px] text-white flex-shrink-0"
+          className="w-[28px] h-[28px] rounded-[9px] flex items-center justify-center text-[11px] text-white flex-shrink-0"
           style={{ background: meta.color }}
         >
           <i className={`fa ${meta.icon}`}/>
         </div>
-        <span className="text-[13px] font-extrabold text-brand-text">{meta.label}</span>
+        <span className="text-[12px] font-extrabold text-brand-text">{meta.label}</span>
         <span
-          className="text-[10px] font-bold px-[8px] py-[2px] rounded-full"
+          className="text-[9px] font-bold px-[8px] py-[2px] rounded-full"
           style={{ background: meta.badgeBg, color: meta.color }}
         >
           {alerts.length}
@@ -248,10 +244,9 @@ function SeveritySection({ severity, alerts, onAcknowledge, onResolve }) {
 // Page
 // ---------------------------------------------------------------------------
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 
 export default function AlertsPage() {
-  const { user }  = useAuth();
   const navigate  = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -271,10 +266,6 @@ export default function AlertsPage() {
   const [offset,  setOffset]  = useState(0);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
-
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : (user?.username?.slice(0, 2).toUpperCase() ?? 'AK');
 
   const load = useCallback(async (off = 0) => {
     setLoading(true);
@@ -343,46 +334,25 @@ export default function AlertsPage() {
   const warning  = alerts.filter(a => a.severity === 'WARNING');
   const info     = alerts.filter(a => a.severity === 'INFO');
 
-  const hasMore  = offset + PAGE_SIZE < total;
-  const hasPrev  = offset > 0;
-
   return (
-    <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
-      <Sidebar/>
+    <main className="flex flex-col" style={{ padding: '20px 22px 18px' }}>
 
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden">
-
-        {/* ── Header ── */}
-        <div
-          className="flex items-start justify-between flex-wrap gap-3 flex-shrink-0"
-          style={{ padding: '28px 28px 0' }}
-        >
+        {/* ── Page title (page-specific — lives in content, not the global header) ── */}
+        <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
           <div>
-            <div className="text-[11px] text-brand-textDim uppercase tracking-[1px]">
-              Askari Bank · Utility Tracker
-            </div>
-            <div className="text-[21px] font-extrabold text-brand-text tracking-[-0.4px] mt-[2px] flex items-center gap-[10px]">
+            <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px] flex items-center gap-[10px]">
               Alerts
               {!loading && (
-                <span className="text-[12px] font-semibold text-brand-textFaint tracking-normal">
+                <span className="text-[11px] font-semibold text-brand-textFaint tracking-normal">
                   {total} alert{total !== 1 ? 's' : ''}
                 </span>
               )}
             </div>
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
-            <AlertsPanel/>
-            <UserAvatarMenu initials={initials}/>
-          </div>
         </div>
 
-        {/* ── Filters ── */}
-        <div
-          className="flex items-center gap-[10px] flex-shrink-0"
-          style={{ padding: '14px 28px' }}
-        >
+        {/* ── Filters (page-specific, directly above the content) ── */}
+        <div className="flex items-center gap-[10px] flex-wrap mb-4">
           <MultiSelect
             options={[
               { value: 'CRITICAL', label: 'Critical' },
@@ -418,20 +388,20 @@ export default function AlertsPage() {
 
           {/* Date range */}
           <div className="flex items-center gap-[6px] flex-shrink-0">
-            <span className="text-[11px] text-brand-textFaint">From</span>
+            <span className="text-[10px] text-brand-textFaint">From</span>
             <input
               type="date"
               value={dateFrom}
               onChange={e => setDateFrom(e.target.value)}
-              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
+              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
               style={{ width: 140 }}
             />
-            <span className="text-[11px] text-brand-textFaint">To</span>
+            <span className="text-[10px] text-brand-textFaint">To</span>
             <input
               type="date"
               value={dateTo}
               onChange={e => setDateTo(e.target.value)}
-              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
+              className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
               style={{ width: 140 }}
             />
           </div>
@@ -445,18 +415,18 @@ export default function AlertsPage() {
                 setDateFrom('');
                 setDateTo('');
               }}
-              className="flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap flex-shrink-0"
+              className="flex items-center gap-[5px] text-[10px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap flex-shrink-0"
             >
-              <i className="fa fa-times-circle text-[11px]"/>Clear
+              <i className="fa fa-times-circle text-[10px]"/>Clear
             </button>
           ) : null}
         </div>
 
         {/* ── Content ── */}
-        <div className="flex-1 overflow-y-auto" style={{ padding: '0 28px 28px', scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}>
+        <div>
 
           {error && (
-            <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[11px] mb-4">
+            <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px] mb-4">
               {error} — <button className="underline" onClick={() => load(offset)}>Retry</button>
             </div>
           )}
@@ -473,14 +443,14 @@ export default function AlertsPage() {
           {!loading && !error && alerts.length === 0 && (
             <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
               <div
-                className="w-[56px] h-[56px] rounded-[18px] flex items-center justify-center text-[22px] text-white"
+                className="w-[56px] h-[56px] rounded-[18px] flex items-center justify-center text-[21px] text-white"
                 style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)' }}
               >
                 <i className="fa fa-check-circle"/>
               </div>
               <div>
-                <div className="text-[15px] font-extrabold text-brand-text mb-1">No alerts found</div>
-                <div className="text-[12px] text-brand-textDim">
+                <div className="text-[14px] font-extrabold text-brand-text mb-1">No alerts found</div>
+                <div className="text-[11px] text-brand-textDim">
                   {(selectedSeverities.size || selectedStatuses2.size || selectedTypes.size || dateFrom || dateTo)
                     ? 'Try clearing the filters.'
                     : 'Everything looks healthy — no active alerts.'}
@@ -498,31 +468,12 @@ export default function AlertsPage() {
           )}
 
           {/* Pagination */}
-          {!loading && !error && total > PAGE_SIZE && (
-            <div className="flex items-center justify-between mt-[24px] pt-[16px] border-t border-brand-shell">
-              <span className="text-[11px] text-brand-textFaint">
-                Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
-              </span>
-              <div className="flex gap-[8px]">
-                <button
-                  onClick={() => load(offset - PAGE_SIZE)}
-                  disabled={!hasPrev}
-                  className="px-[14px] py-[6px] rounded-[10px] border border-brand-border text-[11px] text-brand-textDim hover:text-brand-text disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => load(offset + PAGE_SIZE)}
-                  disabled={!hasMore}
-                  className="px-[14px] py-[6px] rounded-[10px] border border-brand-border text-[11px] text-brand-textDim hover:text-brand-text disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
+          {!loading && !error && total > 0 && (
+            <div className="mt-[16px]">
+              <Pagination total={total} limit={PAGE_SIZE} offset={offset} onChange={load}/>
             </div>
           )}
         </div>
-      </main>
-    </div>
+    </main>
   );
 }

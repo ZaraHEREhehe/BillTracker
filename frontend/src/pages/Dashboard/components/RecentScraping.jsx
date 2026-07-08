@@ -24,11 +24,11 @@ export default function RecentScraping({ jobs, loading }) {
   return (
     <div>
       <div className="flex justify-between items-center mb-[11px]">
-        <span className="text-[12px] font-bold text-brand-text tracking-[0.2px]">
+        <span className="text-[11px] font-bold text-brand-text tracking-[0.2px]">
           <i className="fa fa-bolt mr-[5px]" style={{ color: '#667eea' }}/>
           Recent Scraping
         </span>
-        <span className="text-[10px] text-brand-blueDeep cursor-pointer hover:underline">View All</span>
+        <span className="text-[9px] text-brand-blueDeep cursor-pointer hover:underline">View All</span>
       </div>
 
       {loading && (
@@ -46,21 +46,21 @@ export default function RecentScraping({ jobs, loading }) {
       )}
 
       {!loading && jobs.length === 0 && (
-        <p className="text-[11px] text-brand-textFaint py-2">No scraping jobs yet.</p>
+        <p className="text-[10px] text-brand-textFaint py-2">No scraping jobs yet.</p>
       )}
 
       {!loading && jobs.map(job => {
         const meta = STATUS_META[job.status] ?? STATUS_META.PENDING;
         return (
           <div key={job.job_id} className="flex items-center gap-[10px] py-[7px] border-b border-brand-shell last:border-b-0">
-            <div className={`w-8 h-8 rounded-[10px] flex-shrink-0 flex items-center justify-center text-[11px] ${AVATAR_CLS[meta.cls]}`}>
+            <div className={`w-8 h-8 rounded-[10px] flex-shrink-0 flex items-center justify-center text-[10px] ${AVATAR_CLS[meta.cls]}`}>
               <i className={`fa ${meta.icon}`}/>
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-[11px] font-semibold text-brand-text truncate">
+              <div className="text-[10px] font-semibold text-brand-text truncate">
                 {job.provider_name} {meta.label}
               </div>
-              <div className="text-[10px] text-brand-textFaint mt-[1px] truncate">
+              <div className="text-[9px] text-brand-textFaint mt-[1px] truncate">
                 {job.consumer_no} · {job.branch_name}
               </div>
             </div>

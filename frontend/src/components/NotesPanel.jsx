@@ -67,7 +67,7 @@ export default function NotesPanel({ userId: _userId }) {
         onClick={() => setOpen(o => !o)}
         title="Personal notes"
         className={[
-          'relative w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[14px]',
+          'relative w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[13px]',
           'transition-[background,color] duration-150',
           open
             ? 'text-brand-blueDeep bg-[rgba(102,126,234,.1)]'
@@ -88,11 +88,11 @@ export default function NotesPanel({ userId: _userId }) {
 
           {/* Header */}
           <div className="flex items-center justify-between px-[14px] pt-[13px] pb-[9px] border-b border-brand-shell">
-            <span className="text-[12px] font-bold text-brand-text">
+            <span className="text-[11px] font-bold text-brand-text">
               <i className="fa fa-sticky-note mr-[6px]" style={{ color: '#667eea' }}/>
               My Notes
             </span>
-            <span className="text-[10px] text-brand-textFaint">
+            <span className="text-[9px] text-brand-textFaint">
               {count} note{count !== 1 ? 's' : ''}
             </span>
           </div>
@@ -103,7 +103,7 @@ export default function NotesPanel({ userId: _userId }) {
             style={{ maxHeight: 220, scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}
           >
             {count === 0 ? (
-              <p className="text-[11px] text-brand-textFaint text-center py-5 px-4 leading-relaxed">
+              <p className="text-[10px] text-brand-textFaint text-center py-5 px-4 leading-relaxed">
                 No notes yet — add a reminder for yourself
               </p>
             ) : notes.map(note => (
@@ -111,13 +111,13 @@ export default function NotesPanel({ userId: _userId }) {
                 key={note.id}
                 className="flex items-start gap-[8px] px-[14px] py-[9px] border-b border-brand-shell last:border-b-0 group"
               >
-                <span className="flex-1 text-[11px] text-brand-text leading-[1.5] break-words">
+                <span className="flex-1 text-[10px] text-brand-text leading-[1.5] break-words">
                   {note.text}
                 </span>
                 <button
                   onClick={() => handleDelete(note.id)}
                   title="Delete"
-                  className="flex-shrink-0 text-[11px] text-brand-textFaint hover:text-brand-bad opacity-0 group-hover:opacity-100 transition-opacity mt-[1px]"
+                  className="flex-shrink-0 text-[10px] text-brand-textFaint hover:text-brand-bad opacity-0 group-hover:opacity-100 transition-opacity mt-[1px]"
                 >
                   <i className="fa fa-times"/>
                 </button>
@@ -134,17 +134,17 @@ export default function NotesPanel({ userId: _userId }) {
               onKeyDown={handleKeyDown}
               placeholder="Add a reminder… (Enter to save)"
               rows={2}
-              className="flex-1 resize-none bg-brand-shell rounded-[10px] px-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint font-sans outline-none border border-transparent focus:border-brand-blueDeep transition-[border-color]"
+              className="flex-1 resize-none bg-brand-shell rounded-[10px] px-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint font-sans outline-none border border-transparent focus:border-brand-blueDeep transition-[border-color]"
             />
             <button
               onClick={addNote}
               disabled={!draft.trim() || saving}
               title="Add note"
-              className="flex-shrink-0 self-end w-[32px] h-[32px] rounded-[9px] flex items-center justify-center text-[12px] text-white disabled:opacity-40 transition-opacity"
+              className="flex-shrink-0 self-end w-[32px] h-[32px] rounded-[9px] flex items-center justify-center text-[11px] text-white disabled:opacity-40 transition-opacity"
               style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)' }}
             >
               {saving
-                ? <i className="fa fa-circle-notch fa-spin text-[10px]"/>
+                ? <i className="fa fa-circle-notch fa-spin text-[9px]"/>
                 : <i className="fa fa-plus"/>
               }
             </button>

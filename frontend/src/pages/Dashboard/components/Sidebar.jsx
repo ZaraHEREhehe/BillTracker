@@ -128,7 +128,7 @@ export default function Sidebar() {
               }
             }}
           >
-            <i className={`fa ${icon} text-[16px] flex-shrink-0`}/>
+            <i className={`fa ${icon} text-[15px] flex-shrink-0`}/>
             <span style={labelStyle}>{title}</span>
           </button>
         );
@@ -157,7 +157,7 @@ export default function Sidebar() {
         }}
         className="text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
       >
-        <i className={`fa ${collapsed ? 'fa-chevron-right' : 'fa-chevron-left'} text-[11px] flex-shrink-0`}/>
+        <i className={`fa ${collapsed ? 'fa-chevron-right' : 'fa-chevron-left'} text-[10px] flex-shrink-0`}/>
         <span style={{ ...labelStyle, fontSize: 11, fontWeight: 500 }}>Collapse</span>
       </button>
 
@@ -183,7 +183,7 @@ export default function Sidebar() {
         }}
         className="text-red-400/60 hover:text-red-500 hover:bg-[rgba(220,60,60,.07)] transition-colors"
       >
-        <i className="fa fa-sign-out-alt text-[16px] flex-shrink-0"/>
+        <i className="fa fa-sign-out-alt text-[15px] flex-shrink-0"/>
         <span style={labelStyle}>Logout</span>
       </button>
     </nav>

@@ -48,7 +48,7 @@ export default function MetricCard({ variant, count, units, amount, pct = 0, loa
       <div className="absolute -bottom-[28px] -right-[28px] w-[110px] h-[110px] rounded-full bg-white/[0.06] pointer-events-none"/>
 
       <div className="flex items-center justify-between">
-        <div className="w-[40px] h-[40px] rounded-[13px] flex items-center justify-center text-[16px] bg-white/[0.18]">
+        <div className="w-[40px] h-[40px] rounded-[13px] flex items-center justify-center text-[15px] bg-white/[0.18]">
           <i className={`fa ${v.icon}`} style={{ color: v.iconColor }}/>
         </div>
         <span className="text-[9px] font-bold tracking-[1px] uppercase px-[9px] py-[4px] rounded-[20px] bg-white/[0.18] text-white/90">
@@ -57,14 +57,14 @@ export default function MetricCard({ variant, count, units, amount, pct = 0, loa
       </div>
 
       <div className="mt-2">
-        <div className="text-[12px] text-white/70 font-medium">{v.label}</div>
+        <div className="text-[11px] text-white/70 font-medium">{v.label}</div>
         {loading
           ? <div className="h-7 w-16 bg-white/20 rounded animate-pulse mt-1"/>
-          : <div className="text-[28px] font-extrabold text-white tracking-[-1px] leading-none mt-1">{count}</div>
+          : <div className="text-[27px] font-extrabold text-white tracking-[-1px] leading-none mt-1">{count}</div>
         }
         {loading
           ? <div className="h-3 w-32 bg-white/15 rounded animate-pulse mt-1"/>
-          : <div className="text-[10px] text-white/55 mt-[3px]">
+          : <div className="text-[9px] text-white/55 mt-[3px]">
               Units: <b>{units}</b> kWh · {amount}
             </div>
         }
@@ -76,7 +76,7 @@ export default function MetricCard({ variant, count, units, amount, pct = 0, loa
 
       {/* Clickable hint arrow */}
       {onClick && (
-        <div className="absolute bottom-[14px] right-[14px] text-white/40 text-[11px] pointer-events-none">
+        <div className="absolute bottom-[14px] right-[14px] text-white/40 text-[10px] pointer-events-none">
           <i className="fa fa-chevron-right"/>
         </div>
       )}

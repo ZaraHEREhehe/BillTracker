@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './routes/ProtectedRoute';
+import AppLayout from './components/AppLayout';
 import LoginPage         from './pages/Login';
 import DashboardPage     from './pages/Dashboard';
 import BillsPage         from './pages/Bills';
@@ -27,38 +28,38 @@ export default function App() {
         }
       />
 
-      <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/" element={<ProtectedRoute><AppLayout><DashboardPage /></AppLayout></ProtectedRoute>} />
 
-      <Route path="/bills" element={<ProtectedRoute><BillsPage /></ProtectedRoute>}>
+      <Route path="/bills" element={<ProtectedRoute><AppLayout><BillsPage /></AppLayout></ProtectedRoute>}>
         <Route path=":id" element={null} />
       </Route>
 
-      <Route path="/branches" element={<ProtectedRoute><BranchesPage /></ProtectedRoute>}>
+      <Route path="/branches" element={<ProtectedRoute><AppLayout><BranchesPage /></AppLayout></ProtectedRoute>}>
         <Route path=":id" element={null} />
       </Route>
 
-      <Route path="/accounts" element={<ProtectedRoute><AccountsPage /></ProtectedRoute>} />
-      <Route path="/alerts"   element={<ProtectedRoute><AlertsPage /></ProtectedRoute>} />
+      <Route path="/accounts" element={<ProtectedRoute><AppLayout><AccountsPage /></AppLayout></ProtectedRoute>} />
+      <Route path="/alerts"   element={<ProtectedRoute><AppLayout><AlertsPage /></AppLayout></ProtectedRoute>} />
 
       {/* Scraping Monitor — Super Admin + Admin only */}
       <Route
         path="/scraping"
         element={
           <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN']}>
-            <ScrapingPage />
+            <AppLayout><ScrapingPage /></AppLayout>
           </ProtectedRoute>
         }
       />
 
       {/* Reports — all roles */}
-      <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
+      <Route path="/reports" element={<ProtectedRoute><AppLayout><ReportsPage /></AppLayout></ProtectedRoute>} />
 
       {/* Audit Logs — Super Admin only */}
       <Route
         path="/audit-logs"
         element={
           <ProtectedRoute roles={['SUPER_ADMIN']}>
-            <AuditLogsPage />
+            <AppLayout><AuditLogsPage /></AppLayout>
           </ProtectedRoute>
         }
       />
@@ -68,7 +69,7 @@ export default function App() {
         path="/users"
         element={
           <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN']}>
-            <UsersPage />
+            <AppLayout><UsersPage /></AppLayout>
           </ProtectedRoute>
         }
       />

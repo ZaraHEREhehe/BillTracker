@@ -10,11 +10,10 @@
  */
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import Sidebar from '../Dashboard/components/Sidebar';
-import NotesPanel from '../../components/NotesPanel';
-import AlertsPanel from '../../components/AlertsPanel';
-import UserAvatarMenu from '../../components/UserAvatarMenu';
 import MultiSelect from '../../components/MultiSelect';
+import useColumnOrder from '../../components/table/useColumnOrder';
+import DraggableTableHead, { orderColumns } from '../../components/table/DraggableTableHead';
+import Pagination, { DEFAULT_PAGE_SIZE } from '../../components/table/Pagination';
 import { getAreas } from '../../api/areas';
 import { getProviders } from '../../api/providers';
 import { generateDiscoBillsReport, generateDiscoSummaryReport, getReportHistory } from '../../api/reports';
@@ -73,7 +72,7 @@ function FilterSelect({ value, onChange, placeholder, options, style, disabled }
         value={value}
         onChange={onChange}
         disabled={disabled}
-        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[11px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep disabled:opacity-60 disabled:cursor-default"
+        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[10px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep disabled:opacity-60 disabled:cursor-default"
       >
         <option value="">{placeholder}</option>
         {options.map(o => (
@@ -88,12 +87,12 @@ function FilterSelect({ value, onChange, placeholder, options, style, disabled }
 function DateInput({ label, value, onChange }) {
   return (
     <div className="flex items-center gap-[6px]">
-      <span className="text-[11px] text-brand-textFaint flex-shrink-0">{label}</span>
+      <span className="text-[10px] text-brand-textFaint flex-shrink-0">{label}</span>
       <input
         type="date"
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
+        className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
         style={{ width: 140 }}
       />
     </div>
@@ -109,12 +108,12 @@ function DownloadButton({ format, loading, onClick }) {
     <button
       onClick={onClick}
       disabled={loading}
-      className="flex items-center gap-[7px] h-[36px] px-[14px] rounded-[11px] text-[11px] font-bold text-white disabled:opacity-60 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
+      className="flex items-center gap-[7px] h-[36px] px-[14px] rounded-[11px] text-[10px] font-bold text-white disabled:opacity-60 hover:opacity-90 active:scale-95 transition-all flex-shrink-0"
       style={{ background: GRADIENT, boxShadow: loading ? 'none' : GRADIENT_SHADOW }}
     >
       {loading
-        ? <><i className="fa fa-circle-notch fa-spin text-[10px]"/>Generating…</>
-        : <><i className={`fa ${icon} text-[11px]`}/>{label}</>
+        ? <><i className="fa fa-circle-notch fa-spin text-[9px]"/>Generating…</>
+        : <><i className={`fa ${icon} text-[10px]`}/>{label}</>
       }
     </button>
   );
@@ -153,7 +152,7 @@ function RegionAreaFilter({ regionIds, areaIds, onRegionChange, onAreaChange, ar
   return (
     <>
       {isRU ? (
-        <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
+        <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-shrink-0 select-none">
           <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
           <span>{lockedDesc}</span>
         </div>
@@ -234,14 +233,14 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
         style={{ background: 'rgba(102,126,234,.04)' }}
       >
         <div
-          className="w-[34px] h-[34px] rounded-[11px] flex items-center justify-center text-[14px] text-white flex-shrink-0"
+          className="w-[34px] h-[34px] rounded-[11px] flex items-center justify-center text-[13px] text-white flex-shrink-0"
           style={{ background: GRADIENT }}
         >
           <i className="fa fa-file-invoice-dollar"/>
         </div>
         <div>
-          <div className="text-[13px] font-extrabold text-brand-text tracking-[-0.2px]">DISCO Bill Report</div>
-          <div className="text-[10px] text-brand-textFaint mt-[1px]">Detailed bill listing per branch / consumer</div>
+          <div className="text-[12px] font-extrabold text-brand-text tracking-[-0.2px]">DISCO Bill Report</div>
+          <div className="text-[9px] text-brand-textFaint mt-[1px]">Detailed bill listing per branch / consumer</div>
         </div>
       </div>
 
@@ -249,7 +248,7 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
       <div className="flex flex-col gap-[14px] p-[22px] flex-1">
         {/* Region + Area */}
         <div>
-          <label className="text-[10px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
+          <label className="text-[9px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
             Scope
           </label>
           <div className="flex items-center gap-[8px] flex-wrap">
@@ -265,7 +264,7 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
 
         {/* DISCO multi-select dropdown */}
         <div>
-          <label className="text-[10px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
+          <label className="text-[9px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
             DISCO
             {discoIds.size === 0 && (
               <span className="ml-[5px] font-normal normal-case text-brand-textFaint">all selected by default</span>
@@ -283,7 +282,7 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
 
         {/* Date range */}
         <div>
-          <label className="text-[10px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
+          <label className="text-[9px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
             Due Date Range
           </label>
           <div className="flex items-center gap-[8px] flex-wrap">
@@ -293,7 +292,7 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
         </div>
 
         {error && (
-          <div className="text-[11px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
+          <div className="text-[10px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
             <i className="fa fa-times-circle mr-[5px]"/>{error}
           </div>
         )}
@@ -356,14 +355,14 @@ function DiscoSummaryCard({ areas, onGenerated }) {
         style={{ background: 'rgba(102,126,234,.04)' }}
       >
         <div
-          className="w-[34px] h-[34px] rounded-[11px] flex items-center justify-center text-[14px] text-white flex-shrink-0"
+          className="w-[34px] h-[34px] rounded-[11px] flex items-center justify-center text-[13px] text-white flex-shrink-0"
           style={{ background: 'linear-gradient(135deg,#7c3aed,#764ba2)' }}
         >
           <i className="fa fa-chart-bar"/>
         </div>
         <div>
-          <div className="text-[13px] font-extrabold text-brand-text tracking-[-0.2px]">DISCO Summary Report</div>
-          <div className="text-[10px] text-brand-textFaint mt-[1px]">Bill count + total amount grouped by DISCO</div>
+          <div className="text-[12px] font-extrabold text-brand-text tracking-[-0.2px]">DISCO Summary Report</div>
+          <div className="text-[9px] text-brand-textFaint mt-[1px]">Bill count + total amount grouped by DISCO</div>
         </div>
       </div>
 
@@ -371,7 +370,7 @@ function DiscoSummaryCard({ areas, onGenerated }) {
       <div className="flex flex-col gap-[14px] p-[22px] flex-1">
         {/* Region + Area */}
         <div>
-          <label className="text-[10px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
+          <label className="text-[9px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
             Scope
           </label>
           <div className="flex items-center gap-[8px] flex-wrap">
@@ -387,7 +386,7 @@ function DiscoSummaryCard({ areas, onGenerated }) {
 
         {/* Date range */}
         <div>
-          <label className="text-[10px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
+          <label className="text-[9px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
             Due Date Range
           </label>
           <div className="flex items-center gap-[8px] flex-wrap">
@@ -397,7 +396,7 @@ function DiscoSummaryCard({ areas, onGenerated }) {
         </div>
 
         {error && (
-          <div className="text-[11px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
+          <div className="text-[10px] text-brand-bad bg-brand-bad/8 rounded-[10px] px-[12px] py-[8px]">
             <i className="fa fa-times-circle mr-[5px]"/>{error}
           </div>
         )}
@@ -416,15 +415,94 @@ function DiscoSummaryCard({ areas, onGenerated }) {
 // Recent Reports history
 // ---------------------------------------------------------------------------
 
+const REPORT_COLUMNS = [
+  {
+    id: 'type', label: 'Report Type', sortable: false,
+    render: r => (
+      <div className="text-[10px] font-semibold text-brand-text">
+        {TYPE_LABELS[r.report_type] ?? r.report_type}
+      </div>
+    ),
+  },
+  {
+    id: 'scope', label: 'Scope', sortable: false,
+    render: r => {
+      const p = r.params_json ?? {};
+      const scopeParts = [];
+      if (p.region_id) scopeParts.push(`Region ${p.region_id}`);
+      if (p.area_id)   scopeParts.push(`Area ${p.area_id}`);
+      const scopeStr = scopeParts.length ? scopeParts.join(', ') : 'All';
+      const rowCount = p.row_count != null ? `${p.row_count} rows` : null;
+      return (
+        <>
+          <div className="text-[10px] text-brand-textDim">{scopeStr}</div>
+          {rowCount && <div className="text-[9px] text-brand-textFaint">{rowCount}</div>}
+        </>
+      );
+    },
+  },
+  {
+    id: 'format', label: 'Format', sortable: false, width: 80,
+    render: r => {
+      const isXlsx = r.format === 'XLSX';
+      return (
+        <span
+          className="inline-flex items-center gap-[4px] text-[9px] font-bold px-[7px] py-[2px] rounded-full"
+          style={isXlsx
+            ? { background: 'rgba(47,168,106,.1)',   color: '#2FA86A' }
+            : { background: 'rgba(14,165,233,.1)',   color: '#0EA5E9' }}
+        >
+          <i className={`fa ${isXlsx ? 'fa-file-excel' : 'fa-file-csv'} text-[9px]`}/>
+          {r.format}
+        </span>
+      );
+    },
+  },
+  {
+    id: 'status', label: 'Status', sortable: false, width: 90,
+    render: r => {
+      const isSuccess = r.status === 'SUCCESS';
+      return (
+        <span
+          className="text-[9px] font-semibold px-[7px] py-[2px] rounded-full"
+          style={isSuccess
+            ? { background: 'rgba(47,168,106,.1)',  color: '#2FA86A' }
+            : { background: 'rgba(222,75,69,.1)',   color: '#DE4B45' }}
+        >
+          {r.status}
+        </span>
+      );
+    },
+  },
+  {
+    id: 'generated', label: 'Generated', sortable: false, width: 130,
+    render: r => (
+      <span className="text-[9px] text-brand-textFaint whitespace-nowrap" title={fmtDateTime(r.started_at)}>
+        {timeAgo(r.started_at)}
+      </span>
+    ),
+  },
+  {
+    id: 'rerun', label: 'Re-run', sortable: false, width: 100,
+    render: r => <ReRunButton run={r}/>,
+  },
+];
+
 function RecentReports({ refreshKey }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [offset,  setOffset]  = useState(0);
+
+  const [columnOrder, moveColumn] = useColumnOrder('reports-table-columns', REPORT_COLUMNS.map(c => c.id));
+  const orderedColumns = orderColumns(columnOrder, REPORT_COLUMNS);
+  const pagedHistory = history.slice(offset, offset + DEFAULT_PAGE_SIZE);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const data = await getReportHistory();
       setHistory(data);
+      setOffset(0);
     } catch { /* non-fatal */ }
     finally { setLoading(false); }
   }, []);
@@ -433,7 +511,7 @@ function RecentReports({ refreshKey }) {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-[8px] py-6 text-[11px] text-brand-textFaint">
+      <div className="flex items-center gap-[8px] py-6 text-[10px] text-brand-textFaint">
         <i className="fa fa-circle-notch fa-spin"/>Loading history…
       </div>
     );
@@ -443,14 +521,14 @@ function RecentReports({ refreshKey }) {
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
         <div
-          className="w-[44px] h-[44px] rounded-[14px] flex items-center justify-center text-[18px] text-white"
+          className="w-[44px] h-[44px] rounded-[14px] flex items-center justify-center text-[17px] text-white"
           style={{ background: GRADIENT }}
         >
           <i className="fa fa-history"/>
         </div>
         <div>
-          <div className="text-[13px] font-extrabold text-brand-text mb-1">No reports yet</div>
-          <div className="text-[11px] text-brand-textDim">Generated reports will appear here for re-download.</div>
+          <div className="text-[12px] font-extrabold text-brand-text mb-1">No reports yet</div>
+          <div className="text-[10px] text-brand-textDim">Generated reports will appear here for re-download.</div>
         </div>
       </div>
     );
@@ -461,80 +539,29 @@ function RecentReports({ refreshKey }) {
       className="bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
       style={{ boxShadow: '0 1px 8px rgba(0,0,0,.05)' }}
     >
-      <table className="w-full border-collapse">
-        <thead>
-          <tr
-            className="border-b border-brand-border text-left"
-            style={{ background: 'rgba(102,126,234,.04)' }}
-          >
-            <th className="px-[16px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px]">Report Type</th>
-            <th className="px-[16px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px]">Scope</th>
-            <th className="px-[16px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[80px]">Format</th>
-            <th className="px-[16px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[90px]">Status</th>
-            <th className="px-[16px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[130px]">Generated</th>
-            <th className="px-[16px] py-[10px] text-[10px] font-bold text-brand-textFaint uppercase tracking-[0.6px] w-[100px]">Re-run</th>
-          </tr>
-        </thead>
-        <tbody>
-          {history.map(r => {
-            const p        = r.params_json ?? {};
-            const scopeParts = [];
-            if (p.region_id) scopeParts.push(`Region ${p.region_id}`);
-            if (p.area_id)   scopeParts.push(`Area ${p.area_id}`);
-            const scopeStr = scopeParts.length ? scopeParts.join(', ') : 'All';
-            const rowCount = p.row_count != null ? `${p.row_count} rows` : null;
-            const isXlsx   = r.format === 'XLSX';
-            const isSuccess = r.status === 'SUCCESS';
-
-            return (
+      <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+        <table className="w-full border-collapse">
+          <DraggableTableHead
+            columns={REPORT_COLUMNS}
+            order={columnOrder}
+            onReorder={moveColumn}
+          />
+          <tbody>
+            {pagedHistory.map(r => (
               <tr
                 key={r.report_id}
                 className="border-b border-brand-shell hover:bg-[rgba(102,126,234,.03)] transition-colors"
               >
-                <td className="px-[16px] py-[11px]">
-                  <div className="text-[11px] font-semibold text-brand-text">
-                    {TYPE_LABELS[r.report_type] ?? r.report_type}
-                  </div>
-                </td>
-                <td className="px-[16px] py-[11px]">
-                  <div className="text-[11px] text-brand-textDim">{scopeStr}</div>
-                  {rowCount && <div className="text-[10px] text-brand-textFaint">{rowCount}</div>}
-                </td>
-                <td className="px-[16px] py-[11px]">
-                  <span
-                    className="inline-flex items-center gap-[4px] text-[10px] font-bold px-[7px] py-[2px] rounded-full"
-                    style={isXlsx
-                      ? { background: 'rgba(47,168,106,.1)',   color: '#2FA86A' }
-                      : { background: 'rgba(14,165,233,.1)',   color: '#0EA5E9' }}
-                  >
-                    <i className={`fa ${isXlsx ? 'fa-file-excel' : 'fa-file-csv'} text-[9px]`}/>
-                    {r.format}
-                  </span>
-                </td>
-                <td className="px-[16px] py-[11px]">
-                  <span
-                    className="text-[10px] font-semibold px-[7px] py-[2px] rounded-full"
-                    style={isSuccess
-                      ? { background: 'rgba(47,168,106,.1)',  color: '#2FA86A' }
-                      : { background: 'rgba(222,75,69,.1)',   color: '#DE4B45' }}
-                  >
-                    {r.status}
-                  </span>
-                </td>
-                <td
-                  className="px-[16px] py-[11px] text-[10px] text-brand-textFaint whitespace-nowrap"
-                  title={fmtDateTime(r.started_at)}
-                >
-                  {timeAgo(r.started_at)}
-                </td>
-                <td className="px-[16px] py-[11px]">
-                  <ReRunButton run={r}/>
-                </td>
+                {orderedColumns.map(col => (
+                  <td key={col.id} className="px-[16px] py-[11px]">{col.render(r)}</td>
+                ))}
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Pagination total={history.length} limit={DEFAULT_PAGE_SIZE} offset={offset} onChange={setOffset}/>
     </div>
   );
 }
@@ -577,14 +604,14 @@ function ReRunButton({ run }) {
     }
   }
 
-  if (done) return <span className="text-[10px] text-brand-good font-semibold"><i className="fa fa-check mr-[4px]"/>Downloaded</span>;
-  if (error) return <span className="text-[10px] text-brand-bad">{error.slice(0, 30)}</span>;
+  if (done) return <span className="text-[9px] text-brand-good font-semibold"><i className="fa fa-check mr-[4px]"/>Downloaded</span>;
+  if (error) return <span className="text-[9px] text-brand-bad">{error.slice(0, 30)}</span>;
 
   return (
     <button
       onClick={handleReRun}
       disabled={loading}
-      className="inline-flex items-center gap-[5px] text-[10px] font-semibold text-brand-blueDeep hover:underline disabled:opacity-50"
+      className="inline-flex items-center gap-[5px] text-[9px] font-semibold text-brand-blueDeep hover:underline disabled:opacity-50"
     >
       {loading
         ? <><i className="fa fa-circle-notch fa-spin text-[9px]"/>Generating…</>
@@ -599,14 +626,9 @@ function ReRunButton({ run }) {
 // ---------------------------------------------------------------------------
 
 export default function ReportsPage() {
-  const { user } = useAuth();
   const [areas,      setAreas]      = useState([]);
   const [providers,  setProviders]  = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
-
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : (user?.username?.slice(0, 2).toUpperCase() ?? 'AK');
 
   useEffect(() => {
     getAreas().then(setAreas).catch(() => {});
@@ -619,63 +641,39 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
-      <Sidebar/>
+    <main style={{ padding: '20px 22px 18px' }}>
 
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden">
-
-        {/* ── Header ── */}
-        <div
-          className="flex items-start justify-between flex-wrap gap-3 flex-shrink-0"
-          style={{ padding: '28px 28px 0' }}
-        >
-          <div>
-            <div className="text-[11px] text-brand-textDim uppercase tracking-[1px]">
-              Askari Bank · Utility Tracker
-            </div>
-            <div className="text-[21px] font-extrabold text-brand-text tracking-[-0.4px] mt-[2px]">
-              Reports
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
-            <AlertsPanel/>
-            <UserAvatarMenu initials={initials}/>
+        {/* ── Page title (page-specific — lives in content, not the global header) ── */}
+        <div className="mb-4">
+          <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px]">
+            Reports
           </div>
         </div>
 
-        {/* ── Content ── */}
-        <div
-          className="flex-1 overflow-y-auto"
-          style={{ padding: '20px 28px 28px', scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}
-        >
-          {/* Two report cards */}
-          <div className="flex gap-[18px] flex-wrap">
-            <DiscoBillsCard
-              areas={areas}
-              providers={providers}
-              onGenerated={handleGenerated}
-            />
-            <DiscoSummaryCard
-              areas={areas}
-              onGenerated={handleGenerated}
-            />
-          </div>
-
-          {/* Recent Reports history */}
-          <div className="mt-[28px]">
-            <div className="flex items-center gap-[10px] mb-[14px]">
-              <div className="text-[14px] font-extrabold text-brand-text tracking-[-0.2px]">
-                Recent Reports
-              </div>
-              <div className="flex-1 h-px bg-brand-border"/>
-              <span className="text-[10px] text-brand-textFaint">Your reports only</span>
-            </div>
-            <RecentReports refreshKey={refreshKey}/>
-          </div>
+        {/* Two report cards */}
+        <div className="flex gap-[18px] flex-wrap">
+          <DiscoBillsCard
+            areas={areas}
+            providers={providers}
+            onGenerated={handleGenerated}
+          />
+          <DiscoSummaryCard
+            areas={areas}
+            onGenerated={handleGenerated}
+          />
         </div>
-      </main>
-    </div>
+
+        {/* Recent Reports history */}
+        <div className="mt-[28px]">
+          <div className="flex items-center gap-[10px] mb-[14px]">
+            <div className="text-[13px] font-extrabold text-brand-text tracking-[-0.2px]">
+              Recent Reports
+            </div>
+            <div className="flex-1 h-px bg-brand-border"/>
+            <span className="text-[9px] text-brand-textFaint">Your reports only</span>
+          </div>
+          <RecentReports refreshKey={refreshKey}/>
+        </div>
+    </main>
   );
 }

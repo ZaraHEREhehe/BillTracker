@@ -72,7 +72,7 @@ export default function BranchSelector({ value, onSelect, onClear }) {
     return (
       <div className="flex items-center gap-[5px] bg-brand-card border-[1.5px] border-brand-blueDeep/40 rounded-[12px] pl-[10px] pr-[6px] py-[6px] flex-shrink-0">
         <i className="fa fa-building text-[9px] text-brand-blueDeep"/>
-        <span className="text-[11px] font-medium text-brand-text max-w-[120px] truncate">
+        <span className="text-[10px] font-medium text-brand-text max-w-[120px] truncate">
           {value}
         </span>
         <button
@@ -88,7 +88,7 @@ export default function BranchSelector({ value, onSelect, onClear }) {
   return (
     <div className="relative flex-shrink-0">
       <div className="relative">
-        <i className={`fa ${loading ? 'fa-circle-notch fa-spin' : 'fa-search'} absolute left-[10px] top-1/2 -translate-y-1/2 text-[10px] text-brand-textFaint pointer-events-none`}/>
+        <i className={`fa ${loading ? 'fa-circle-notch fa-spin' : 'fa-search'} absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none`}/>
         <input
           ref={inputRef}
           type="text"
@@ -98,7 +98,7 @@ export default function BranchSelector({ value, onSelect, onClear }) {
           onFocus={() => results.length > 0 && setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder="Branch…"
-          className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+          className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
           style={{ width: 140 }}
         />
       </div>
@@ -119,7 +119,7 @@ export default function BranchSelector({ value, onSelect, onClear }) {
             >
               <div className="w-[6px] h-[6px] rounded-full bg-brand-textFaint/40 flex-shrink-0"/>
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-brand-text truncate">
+                <div className="text-[10px] font-medium text-brand-text truncate">
                   {branch.branch_name}
                 </div>
                 <div className="text-[9px] text-brand-textFaint">{branch.branch_code}</div>

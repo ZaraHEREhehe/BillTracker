@@ -7,7 +7,7 @@ const ALLOWED_DOMAIN = '@askaribank.com.pk';
 function InputField({ label, type = 'text', value, onChange, placeholder, disabled, autoComplete }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[13px] font-semibold text-gray-700">{label}</label>
+      <label className="text-[12px] font-semibold text-gray-700">{label}</label>
       <input
         type={type}
         value={value}
@@ -15,7 +15,7 @@ function InputField({ label, type = 'text', value, onChange, placeholder, disabl
         placeholder={placeholder}
         autoComplete={autoComplete}
         disabled={disabled}
-        className="w-full px-4 py-[13px] rounded-xl text-[14px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
+        className="w-full px-4 py-[13px] rounded-xl text-[13px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
         style={{ background: '#f0f2f5', border: '1.5px solid transparent' }}
         onFocus={e => (e.target.style.borderColor = '#667eea')}
         onBlur={e => (e.target.style.borderColor = 'transparent')}
@@ -94,8 +94,8 @@ export default function RequestAccessForm({ onToggle }) {
           </svg>
         </div>
         <div>
-          <h3 className="text-[18px] font-bold text-gray-900">Request Sent!</h3>
-          <p className="text-[13px] text-gray-400 mt-2 leading-relaxed max-w-[260px] mx-auto">
+          <h3 className="text-[17px] font-bold text-gray-900">Request Sent!</h3>
+          <p className="text-[12px] text-gray-400 mt-2 leading-relaxed max-w-[260px] mx-auto">
             Your request has been submitted. You&apos;ll receive access once an admin approves it.
           </p>
         </div>
@@ -106,7 +106,7 @@ export default function RequestAccessForm({ onToggle }) {
             setName(''); setEmail(''); setUsername('');
             setPassword(''); setConfirm(''); setRegionId(''); setError('');
           }}
-          className="text-[13px] font-semibold"
+          className="text-[12px] font-semibold"
           style={{ color: '#667eea' }}
         >
           Submit another request
@@ -117,8 +117,8 @@ export default function RequestAccessForm({ onToggle }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col items-center px-10 py-10">
-      <h2 className="text-[26px] font-bold text-gray-900 tracking-tight text-center">Request Account</h2>
-      <p className="text-[13px] text-gray-400 mt-1 text-center">Bill Tracker Portal</p>
+      <h2 className="text-[25px] font-bold text-gray-900 tracking-tight text-center">Request Account</h2>
+      <p className="text-[12px] text-gray-400 mt-1 text-center">Bill Tracker Portal</p>
 
       {error && (
         <div className="mt-5 w-full rounded-xl bg-red-50 border border-red-200 text-red-600 px-4 py-3 text-sm">
@@ -137,7 +137,7 @@ export default function RequestAccessForm({ onToggle }) {
         />
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-semibold text-gray-700">Email</label>
+          <label className="text-[12px] font-semibold text-gray-700">Email</label>
           <input
             type="email"
             value={email}
@@ -145,7 +145,7 @@ export default function RequestAccessForm({ onToggle }) {
             placeholder={`Enter your email`}
             autoComplete="email"
             disabled={loading}
-            className="w-full px-4 py-[13px] rounded-xl text-[14px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
+            className="w-full px-4 py-[13px] rounded-xl text-[13px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
             style={{
               background: '#f0f2f5',
               border: `1.5px solid ${emailError ? '#ef4444' : 'transparent'}`,
@@ -154,7 +154,7 @@ export default function RequestAccessForm({ onToggle }) {
             onBlur={e => { e.target.style.borderColor = emailError ? '#ef4444' : 'transparent'; }}
           />
           {emailError && (
-            <p className="text-[11px] text-red-500">{emailError}</p>
+            <p className="text-[10px] text-red-500">{emailError}</p>
           )}
         </div>
 
@@ -169,13 +169,13 @@ export default function RequestAccessForm({ onToggle }) {
 
         {/* Region */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-semibold text-gray-700">Region</label>
+          <label className="text-[12px] font-semibold text-gray-700">Region</label>
           <div className="relative">
             <select
               value={regionId}
               onChange={e => setRegionId(e.target.value)}
               disabled={loading}
-              className="w-full px-4 py-[13px] rounded-xl text-[14px] text-gray-800 disabled:opacity-60 outline-none appearance-none pr-10 cursor-pointer"
+              className="w-full px-4 py-[13px] rounded-xl text-[13px] text-gray-800 disabled:opacity-60 outline-none appearance-none pr-10 cursor-pointer"
               style={{ background: '#f0f2f5', border: '1.5px solid transparent' }}
               onFocus={e => (e.target.style.borderColor = '#667eea')}
               onBlur={e => (e.target.style.borderColor = 'transparent')}
@@ -194,7 +194,7 @@ export default function RequestAccessForm({ onToggle }) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-semibold text-gray-700">Password</label>
+          <label className="text-[12px] font-semibold text-gray-700">Password</label>
           <input
             type="password"
             value={password}
@@ -202,7 +202,7 @@ export default function RequestAccessForm({ onToggle }) {
             placeholder="Create a password"
             autoComplete="new-password"
             disabled={loading}
-            className="w-full px-4 py-[13px] rounded-xl text-[14px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
+            className="w-full px-4 py-[13px] rounded-xl text-[13px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
             style={{ background: '#f0f2f5', border: '1.5px solid transparent' }}
             onFocus={e => (e.target.style.borderColor = '#667eea')}
             onBlur={e => (e.target.style.borderColor = 'transparent')}
@@ -211,7 +211,7 @@ export default function RequestAccessForm({ onToggle }) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] font-semibold text-gray-700">Confirm Password</label>
+          <label className="text-[12px] font-semibold text-gray-700">Confirm Password</label>
           <input
             type="password"
             value={confirm}
@@ -219,7 +219,7 @@ export default function RequestAccessForm({ onToggle }) {
             placeholder="Confirm your password"
             autoComplete="new-password"
             disabled={loading}
-            className="w-full px-4 py-[13px] rounded-xl text-[14px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
+            className="w-full px-4 py-[13px] rounded-xl text-[13px] text-gray-800 placeholder:text-gray-400 disabled:opacity-60 outline-none transition-[border-color]"
             style={{
               background: '#f0f2f5',
               border: `1.5px solid ${confirmError ? '#ef4444' : 'transparent'}`,
@@ -228,7 +228,7 @@ export default function RequestAccessForm({ onToggle }) {
             onBlur={e => { e.target.style.borderColor = confirmError ? '#ef4444' : 'transparent'; }}
           />
           {confirmError && (
-            <p className="text-[11px] text-red-500">{confirmError}</p>
+            <p className="text-[10px] text-red-500">{confirmError}</p>
           )}
         </div>
       </div>
@@ -236,14 +236,14 @@ export default function RequestAccessForm({ onToggle }) {
       <button
         type="submit"
         disabled={loading || !canSubmit}
-        className="mt-7 w-full py-[13px] rounded-xl text-white text-[14px] font-bold tracking-wide disabled:opacity-50 transition-opacity hover:opacity-90 flex items-center justify-center gap-2"
+        className="mt-7 w-full py-[13px] rounded-xl text-white text-[13px] font-bold tracking-wide disabled:opacity-50 transition-opacity hover:opacity-90 flex items-center justify-center gap-2"
         style={{ background: GRADIENT }}
       >
         {loading && <Spinner />}
         {loading ? 'Submitting…' : 'Submit Request'}
       </button>
 
-      <p className="mt-5 text-[13px] text-gray-400 text-center">
+      <p className="mt-5 text-[12px] text-gray-400 text-center">
         Already have an account?{' '}
         <button
           type="button"
@@ -268,7 +268,7 @@ function PasswordHints({ password }) {
   return (
     <ul className="flex flex-col gap-[3px] mt-[2px]">
       {rules.map(r => (
-        <li key={r.label} className="flex items-center gap-[6px] text-[11px]" style={{ color: r.ok ? '#2FA86A' : '#9ca3af' }}>
+        <li key={r.label} className="flex items-center gap-[6px] text-[10px]" style={{ color: r.ok ? '#2FA86A' : '#9ca3af' }}>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
             {r.ok ? <polyline points="20 6 9 17 4 12"/> : <circle cx="12" cy="12" r="10"/>}
           </svg>

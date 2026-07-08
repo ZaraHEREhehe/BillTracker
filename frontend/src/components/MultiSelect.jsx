@@ -49,7 +49,7 @@ export default function MultiSelect({
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-[6px] appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[11px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 hover:border-brand-blueDeep w-full"
+        className="flex items-center gap-[6px] appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[10px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 hover:border-brand-blueDeep w-full"
         style={{ minWidth: 110 }}
       >
         <span className={`truncate ${count === 0 ? 'text-brand-textFaint' : ''}`}>{label}</span>
@@ -81,14 +81,14 @@ export default function MultiSelect({
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                   placeholder="Search…"
-                  className="w-full bg-brand-shell rounded-[8px] pl-[24px] pr-[8px] py-[5px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none"
+                  className="w-full bg-brand-shell rounded-[8px] pl-[24px] pr-[8px] py-[5px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none"
                 />
               </div>
             </div>
           )}
           <div className="overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
             {filtered.length === 0 && (
-              <div className="px-3 py-2 text-[11px] text-brand-textFaint">No results</div>
+              <div className="px-3 py-2 text-[10px] text-brand-textFaint">No results</div>
             )}
             {filtered.map(o => {
               const checked = selected.has(o.value);
@@ -97,7 +97,7 @@ export default function MultiSelect({
                   key={o.value}
                   type="button"
                   onClick={() => toggle(o.value)}
-                  className="w-full flex items-center gap-[8px] px-3 py-[7px] text-[11px] text-brand-text hover:bg-brand-shell transition-colors text-left"
+                  className="w-full flex items-center gap-[8px] px-3 py-[7px] text-[10px] text-brand-text hover:bg-brand-shell transition-colors text-left"
                 >
                   <span
                     className="w-[13px] h-[13px] rounded-[3px] border-[1.5px] flex items-center justify-center flex-shrink-0 transition-colors"

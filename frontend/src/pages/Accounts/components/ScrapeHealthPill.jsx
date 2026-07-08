@@ -54,19 +54,19 @@ function TooltipPortal({ anchorRef, history, loading, error }) {
       className="absolute bg-brand-card border border-brand-border rounded-[14px] shadow-[0_8px_32px_rgba(0,0,0,.16)] p-3 min-w-[240px] max-w-[300px]"
       style={{ top: pos.top, left: pos.left, zIndex: 200 }}
     >
-      <div className="text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.7px] mb-2">
+      <div className="text-[9px] font-semibold text-brand-textFaint uppercase tracking-[0.7px] mb-2">
         Last 3 scrape jobs
       </div>
 
       {loading ? (
         <div className="flex items-center gap-2 py-2">
-          <i className="fa fa-circle-notch fa-spin text-[10px] text-brand-textFaint"/>
-          <span className="text-[11px] text-brand-textFaint">Loading history…</span>
+          <i className="fa fa-circle-notch fa-spin text-[9px] text-brand-textFaint"/>
+          <span className="text-[10px] text-brand-textFaint">Loading history…</span>
         </div>
       ) : error ? (
-        <div className="text-[11px] text-brand-bad py-1">{error}</div>
+        <div className="text-[10px] text-brand-bad py-1">{error}</div>
       ) : history.length === 0 ? (
-        <div className="text-[11px] text-brand-textFaint py-1">No scrape jobs yet</div>
+        <div className="text-[10px] text-brand-textFaint py-1">No scrape jobs yet</div>
       ) : (
         <div className="space-y-[8px]">
           {history.map(job => {
@@ -77,12 +77,12 @@ function TooltipPortal({ anchorRef, history, loading, error }) {
             return (
               <div key={job.job_id} className="flex items-start gap-[8px]">
                 <i
-                  className={`fa ${jobCfg.icon} text-[11px] mt-[1px] flex-shrink-0`}
+                  className={`fa ${jobCfg.icon} text-[10px] mt-[1px] flex-shrink-0`}
                   style={{ color: jobCfg.color }}
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-[6px]">
-                    <span className="text-[11px] font-semibold" style={{ color: jobCfg.color }}>
+                    <span className="text-[10px] font-semibold" style={{ color: jobCfg.color }}>
                       {jobCfg.label}
                     </span>
                     {attCfg && (
@@ -98,7 +98,7 @@ function TooltipPortal({ anchorRef, history, loading, error }) {
                     </span>
                   </div>
                   {job.last_error && (
-                    <div className="text-[10px] text-brand-textFaint mt-[2px] truncate">
+                    <div className="text-[9px] text-brand-textFaint mt-[2px] truncate">
                       {job.last_error}
                     </div>
                   )}
@@ -167,7 +167,7 @@ export default function ScrapeHealthPill({ health, accountId }) {
     <div className="relative inline-flex" onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
       <span
         ref={anchorRef}
-        className="inline-flex items-center gap-[5px] text-[10px] font-bold rounded-full px-[8px] py-[3px] whitespace-nowrap cursor-default select-none"
+        className="inline-flex items-center gap-[5px] text-[9px] font-bold rounded-full px-[8px] py-[3px] whitespace-nowrap cursor-default select-none"
         style={{ background: `${cfg.color}18`, color: cfg.color }}
       >
         <i className={`fa ${cfg.icon} text-[9px]`}/>

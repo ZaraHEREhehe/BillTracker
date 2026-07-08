@@ -61,7 +61,7 @@ export default function BranchCard({ branch, loading }) {
 
       {/* Card header: icon + "..." menu */}
       <div className="flex items-center justify-between mb-3">
-        <div className="w-[34px] h-[34px] rounded-[10px] bg-[rgba(102,126,234,.07)] flex items-center justify-center text-[14px] text-brand-blueDeep">
+        <div className="w-[34px] h-[34px] rounded-[10px] bg-[rgba(102,126,234,.07)] flex items-center justify-center text-[13px] text-brand-blueDeep">
           <i className="fa fa-building"/>
         </div>
 
@@ -70,22 +70,22 @@ export default function BranchCard({ branch, loading }) {
           ref={btnRef}
           onClick={openMenu}
           title="Options"
-          className="w-[26px] h-[26px] rounded-[7px] flex items-center justify-center text-[13px] text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
+          className="w-[26px] h-[26px] rounded-[7px] flex items-center justify-center text-[12px] text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
         >
           <i className="fa fa-ellipsis-h"/>
         </button>
       </div>
 
       {/* Branch name + subtitle */}
-      <div className="text-[12px] font-bold text-brand-text mb-[2px]">{branch.branch_name}</div>
-      <div className="text-[10px] text-brand-textFaint">
+      <div className="text-[11px] font-bold text-brand-text mb-[2px]">{branch.branch_name}</div>
+      <div className="text-[9px] text-brand-textFaint">
         {branch.account_count} account{branch.account_count !== 1 ? 's' : ''} · {branch.area_name}
       </div>
 
       {/* Progress bar */}
       <div className="flex justify-between items-center mt-[9px] mb-[5px]">
-        <span className="text-[10px] text-brand-textDim">Bills Paid</span>
-        <span className="text-[10px] font-bold text-brand-blueDeep">{pct}%</span>
+        <span className="text-[9px] text-brand-textDim">Bills Paid</span>
+        <span className="text-[9px] font-bold text-brand-blueDeep">{pct}%</span>
       </div>
       <div className="h-[5px] bg-brand-shell rounded-[3px]">
         <div
@@ -96,14 +96,14 @@ export default function BranchCard({ branch, loading }) {
 
       {/* Counts row */}
       <div className="flex justify-between mt-[10px]">
-        <span className="text-[10px] text-brand-textDim">
-          <b className="text-brand-text text-[11px]">{branch.paid_count}</b> paid
+        <span className="text-[9px] text-brand-textDim">
+          <b className="text-brand-text text-[10px]">{branch.paid_count}</b> paid
         </span>
-        <span className="text-[10px] text-brand-textDim">
-          <b className="text-brand-text text-[11px]">{branch.unpaid_count}</b> unpaid
+        <span className="text-[9px] text-brand-textDim">
+          <b className="text-brand-text text-[10px]">{branch.unpaid_count}</b> unpaid
         </span>
-        <span className="text-[10px] text-brand-textDim">
-          <b className="text-brand-text text-[11px]">{branch.overdue_count}</b> overdue
+        <span className="text-[9px] text-brand-textDim">
+          <b className="text-brand-text text-[10px]">{branch.overdue_count}</b> overdue
         </span>
       </div>
 
@@ -118,9 +118,9 @@ export default function BranchCard({ branch, loading }) {
             <button
               key={item.action}
               onClick={() => handleAction(item.action)}
-              className="w-full flex items-center gap-[9px] px-[14px] py-[9px] text-[11px] font-medium text-brand-text hover:bg-brand-shell transition-colors text-left"
+              className="w-full flex items-center gap-[9px] px-[14px] py-[9px] text-[10px] font-medium text-brand-text hover:bg-brand-shell transition-colors text-left"
             >
-              <i className={`fa ${item.icon} text-[10px] text-brand-textFaint w-[12px]`}/>
+              <i className={`fa ${item.icon} text-[9px] text-brand-textFaint w-[12px]`}/>
               {item.label}
             </button>
           ))}

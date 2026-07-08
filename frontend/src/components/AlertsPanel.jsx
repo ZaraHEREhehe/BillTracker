@@ -90,7 +90,7 @@ export default function AlertsPanel() {
         onClick={() => setOpen(o => !o)}
         title="Alerts"
         className={[
-          'relative w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[14px]',
+          'relative w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[13px]',
           'transition-[background,color] duration-150',
           open
             ? 'text-brand-blueDeep bg-[rgba(102,126,234,.1)]'
@@ -111,7 +111,7 @@ export default function AlertsPanel() {
 
           {/* Header */}
           <div className="flex items-center justify-between px-[14px] pt-[13px] pb-[9px] border-b border-brand-shell">
-            <span className="text-[12px] font-bold text-brand-text">
+            <span className="text-[11px] font-bold text-brand-text">
               <i className="fa fa-bell mr-[6px]" style={{ color: '#e07b00' }}/>
               Alerts
               {unreadCount > 0 && (
@@ -121,7 +121,7 @@ export default function AlertsPanel() {
               )}
             </span>
             {unreadCount > 0 && (
-              <button onClick={markAllRead} className="text-[10px] text-brand-blueDeep hover:underline">
+              <button onClick={markAllRead} className="text-[9px] text-brand-blueDeep hover:underline">
                 Mark all read
               </button>
             )}
@@ -139,7 +139,7 @@ export default function AlertsPanel() {
             )}
 
             {!loading && alerts.length === 0 && (
-              <div className="text-center py-6 text-[11px] text-brand-textFaint">
+              <div className="text-center py-6 text-[10px] text-brand-textFaint">
                 No alerts — everything looks healthy.
               </div>
             )}
@@ -167,14 +167,14 @@ export default function AlertsPanel() {
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className={`text-[10px] font-bold uppercase tracking-[0.5px] mb-[1px] ${isUnread ? '' : 'text-brand-textFaint'}`}
+                    <p className={`text-[9px] font-bold uppercase tracking-[0.5px] mb-[1px] ${isUnread ? '' : 'text-brand-textFaint'}`}
                        style={{ color: isUnread ? sev.dot : undefined }}>
                       {typeLabel}
                     </p>
-                    <p className={`text-[11px] leading-[1.45] ${isUnread ? 'text-brand-text font-medium' : 'text-brand-textDim'}`}>
+                    <p className={`text-[10px] leading-[1.45] ${isUnread ? 'text-brand-text font-medium' : 'text-brand-textDim'}`}>
                       {alert.message}
                     </p>
-                    <p className="text-[10px] text-brand-textFaint mt-[2px]">
+                    <p className="text-[9px] text-brand-textFaint mt-[2px]">
                       {timeAgo(alert.created_at)}
                     </p>
                   </div>
@@ -187,7 +187,7 @@ export default function AlertsPanel() {
           <div className="border-t border-brand-shell py-[9px] text-center">
             <button
               onClick={() => { navigate('/alerts'); setOpen(false); }}
-              className="text-[11px] text-brand-blueDeep font-semibold hover:underline"
+              className="text-[10px] text-brand-blueDeep font-semibold hover:underline"
             >
               See all alerts →
             </button>

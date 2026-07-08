@@ -118,11 +118,11 @@ export default function ExpenditureChart({ areaIds, regionIds, summary, loadingS
            style={{ background: 'radial-gradient(circle,rgba(102,126,234,.05) 0%,transparent 70%)' }}/>
 
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-bold text-brand-text">Expenditure Trend</span>
+        <span className="text-[12px] font-bold text-brand-text">Expenditure Trend</span>
         <select
           value={months}
           onChange={e => setMonths(Number(e.target.value))}
-          className="bg-brand-shell border-[1.5px] border-brand-border text-brand-text px-[11px] py-[5px] rounded-[10px] text-[11px] outline-none cursor-pointer font-sans"
+          className="bg-brand-shell border-[1.5px] border-brand-border text-brand-text px-[11px] py-[5px] rounded-[10px] text-[10px] outline-none cursor-pointer font-sans"
         >
           <option value={6}>Last 6 Months</option>
           <option value={3}>Last 3 Months</option>
@@ -137,7 +137,7 @@ export default function ExpenditureChart({ areaIds, regionIds, summary, loadingS
           </div>
         )}
         {error && !loading && (
-          <div className="absolute inset-0 flex items-center justify-center text-[11px] text-brand-bad">
+          <div className="absolute inset-0 flex items-center justify-center text-[10px] text-brand-bad">
             {error}
           </div>
         )}
@@ -157,7 +157,7 @@ function StatBox({ label, value, sub, center, danger }) {
   return (
     <div className={`text-center px-[6px] ${center ? 'border-x border-brand-shell' : ''}`}>
       <div className="text-[9px] text-brand-textDim uppercase tracking-[1px] mb-[3px]">{label}</div>
-      <div className={`text-[16px] font-extrabold tracking-[-0.4px] ${danger ? 'text-brand-bad' : 'text-brand-text'}`}>{value}</div>
+      <div className={`text-[15px] font-extrabold tracking-[-0.4px] ${danger ? 'text-brand-bad' : 'text-brand-text'}`}>{value}</div>
       <div className="text-[9px] text-brand-textFaint mt-[1px]">{sub}</div>
     </div>
   );

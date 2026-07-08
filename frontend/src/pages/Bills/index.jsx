@@ -5,15 +5,14 @@ import { getBills } from '../../api/bills';
 import { getAreas } from '../../api/areas';
 import { getProviders } from '../../api/providers';
 import { fmtAmount, fmtPeriod } from '../../utils/format';
-import Sidebar from '../Dashboard/components/Sidebar';
-import NotesPanel from '../../components/NotesPanel';
-import AlertsPanel from '../../components/AlertsPanel';
-import UserAvatarMenu from '../../components/UserAvatarMenu';
 import MarkPaidModal from '../../components/MarkPaidModal';
 import BulkMarkPaidModal from '../../components/BulkMarkPaidModal';
 import Toast from '../../components/Toast';
 import BillDetailDrawer from './components/BillDetailDrawer';
 import MultiSelect from '../../components/MultiSelect';
+import Pagination from '../../components/table/Pagination';
+import useColumnOrder from '../../components/table/useColumnOrder';
+import DraggableTableHead, { orderColumns } from '../../components/table/DraggableTableHead';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -32,7 +31,7 @@ function StatusPill({ status }) {
   const cfg = STATUS_CFG[status] ?? { label: status ?? '—', bg: 'rgba(0,0,0,.06)', color: '#6b7280' };
   return (
     <span
-      className="inline-flex items-center gap-[5px] text-[10px] font-bold rounded-full px-[9px] py-[3px] whitespace-nowrap"
+      className="inline-flex items-center gap-[5px] text-[9px] font-bold rounded-full px-[9px] py-[3px] whitespace-nowrap"
       style={{ background: cfg.bg, color: cfg.color }}
     >
       <span className="w-[5px] h-[5px] rounded-full flex-shrink-0 opacity-80" style={{ background: cfg.color }}/>
@@ -49,7 +48,7 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
       <select
         value={value}
         onChange={onChange}
-        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[11px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
+        className="w-full appearance-none bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[11px] pr-[26px] py-[7px] text-brand-text text-[10px] font-sans outline-none cursor-pointer transition-[border-color] duration-200 focus:border-brand-blueDeep"
       >
         <option value="">{placeholder}</option>
         {options.map(o => (
@@ -58,25 +57,6 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
       </select>
       <i className="fa fa-chevron-down absolute right-[8px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
     </div>
-  );
-}
-
-// ── Sortable table header cell ────────────────────────────────────────────────
-
-function SortTh({ col, label, sort, onSort, align = 'left', style }) {
-  const active = sort.by === col;
-  return (
-    <th
-      onClick={() => onSort(col)}
-      className={`px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] cursor-pointer select-none whitespace-nowrap transition-colors hover:text-brand-blueDeep ${align === 'right' ? 'text-right' : 'text-left'}`}
-      style={style}
-    >
-      {label}
-      {active
-        ? <i className={`fa fa-chevron-${sort.dir === 'desc' ? 'down' : 'up'} ml-[5px] text-[8px] text-brand-blueDeep`}/>
-        : <i className="fa fa-sort ml-[5px] text-[8px] opacity-30"/>
-      }
-    </th>
   );
 }
 
@@ -99,45 +79,6 @@ function SkeletonRow() {
         </td>
       ))}
     </tr>
-  );
-}
-
-// ── Pagination bar ────────────────────────────────────────────────────────────
-
-function Pagination({ total, limit, offset, onChange }) {
-  const currentPage = Math.floor(offset / limit) + 1;
-  const totalPages  = Math.max(1, Math.ceil(total / limit));
-  const from = total === 0 ? 0 : offset + 1;
-  const to   = Math.min(offset + limit, total);
-
-  return (
-    <div className="flex items-center justify-between px-4 py-[10px] border-t border-brand-shell flex-shrink-0">
-      <span className="text-[11px] text-brand-textDim">
-        {total === 0
-          ? 'No results'
-          : `Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()}`
-        }
-      </span>
-      <div className="flex items-center gap-2">
-        <button
-          disabled={offset === 0}
-          onClick={() => onChange(Math.max(0, offset - limit))}
-          className="h-[30px] px-[10px] rounded-[8px] text-[11px] font-medium border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        >
-          <i className="fa fa-chevron-left text-[9px] mr-[5px]"/>Prev
-        </button>
-        <span className="text-[11px] text-brand-textDim tabular-nums px-1">
-          {currentPage} / {totalPages}
-        </span>
-        <button
-          disabled={offset + limit >= total}
-          onClick={() => onChange(offset + limit)}
-          className="h-[30px] px-[10px] rounded-[8px] text-[11px] font-medium border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        >
-          Next<i className="fa fa-chevron-right text-[9px] ml-[5px]"/>
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -177,7 +118,7 @@ export default function BillsPage() {
     search:        '',
     sort_by:       'billing_year',
     sort_dir:      'desc',
-    limit:         20,
+    limit:         25,
     offset:        0,
     // Array filters synced from multi-select Sets
     region_ids:    initialRegionId ? [Number(initialRegionId)] : [],
@@ -235,10 +176,6 @@ export default function BillsPage() {
   );
 
   const sort = { by: filters.sort_by, dir: filters.sort_dir };
-
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : (user?.username?.slice(0, 2).toUpperCase() ?? 'AK');
 
   // ── Load reference data (areas + providers) on mount ─────────────────────────
   useEffect(() => {
@@ -375,50 +312,138 @@ export default function BillsPage() {
     navigate('/bills', { replace: true });
   }
 
-  return (
-    <div className="flex h-screen bg-brand-shell overflow-hidden font-sans">
-        <Sidebar/>
+  // ── Reorderable columns ───────────────────────────────────────────────────────
+  const selectableBills = bills.filter(b => b.current_status !== 'PAID');
+  const allSelected  = selectableBills.length > 0 && selectableBills.every(b => selectedIds.has(b.bill_id));
+  const someSelected = selectableBills.some(b => selectedIds.has(b.bill_id));
 
-        <main
-          className="flex flex-col flex-1 min-w-0 overflow-hidden"
-          style={{ padding: '26px 22px 18px' }}
-        >
-          {/* Error banner */}
-          {error && (
-            <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[11px] mb-3 flex-shrink-0 flex items-center gap-2">
-              <i className="fa fa-exclamation-circle"/>
-              <span>{error}</span>
-              <button className="underline ml-1" onClick={() => fetchBills(filters)}>Retry</button>
-            </div>
-          )}
-
-          {/* ── Page header ── */}
-          <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[18px] flex-shrink-0">
-            <div>
-              <div className="text-[11px] text-brand-textDim uppercase tracking-[1px]">
-                Askari Bank · Utility Tracker
-              </div>
-              <div className="flex items-center gap-[10px] mt-[2px]">
-                <div className="text-[21px] font-extrabold text-brand-text tracking-[-0.4px]">
-                  Bills Management
-                </div>
-                {!loading && (
-                  <span
-                    className="text-[10px] font-bold text-white px-[9px] py-[3px] rounded-full"
-                    style={{ background: GRADIENT }}
-                  >
-                    {total.toLocaleString()}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
-              <AlertsPanel/>
-              <UserAvatarMenu initials={initials}/>
-            </div>
+  const columns = [
+    {
+      id: 'select', label: (
+        <input
+          type="checkbox"
+          checked={allSelected}
+          ref={el => { if (el) el.indeterminate = someSelected && !allSelected; }}
+          onChange={() => setSelectedIds(allSelected ? new Set() : new Set(selectableBills.map(b => b.bill_id)))}
+          className="w-[14px] h-[14px] rounded cursor-pointer accent-[#667eea]"
+        />
+      ), sortable: false, width: 36,
+      render: (bill) => bill.current_status !== 'PAID' && (
+        <input
+          type="checkbox"
+          checked={selectedIds.has(bill.bill_id)}
+          onChange={() => setSelectedIds(prev => {
+            const next = new Set(prev);
+            next.has(bill.bill_id) ? next.delete(bill.bill_id) : next.add(bill.bill_id);
+            return next;
+          })}
+          className="w-[14px] h-[14px] rounded cursor-pointer accent-[#667eea]"
+        />
+      ),
+      tdClassName: 'px-3 py-[11px]',
+    },
+    {
+      id: 'branch_name', label: 'Branch', sortKey: 'branch_name', sortable: true, width: 190,
+      render: (bill) => (
+        <>
+          <div className="text-[11px] font-semibold text-brand-text group-hover:text-brand-blueDeep transition-colors leading-tight truncate max-w-[160px]">
+            {bill.branch_name}
           </div>
+          <div className="text-[9px] text-brand-textFaint mt-[2px]">
+            {bill.branch_code} · {fmtPeriod(bill.billing_year, bill.billing_month)}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'provider_name', label: 'DISCO', sortable: false, width: 110,
+      render: (bill) => <span className="text-[10px] text-brand-textDim whitespace-nowrap">{bill.provider_name}</span>,
+    },
+    {
+      id: 'consumer_no', label: 'Consumer No.', sortable: false, width: 115,
+      render: (bill) => <span className="text-[10px] font-mono text-brand-text">{bill.consumer_no}</span>,
+    },
+    {
+      id: 'amount_payable', label: 'Total Bill', sortKey: 'amount_payable', sortable: true, align: 'right', width: 105,
+      render: (bill) => <span className="text-[11px] font-bold text-brand-text font-mono tabular-nums">{fmtAmount(bill.amount_payable)}</span>,
+      tdClassName: 'px-4 py-[11px] text-right',
+    },
+    {
+      id: 'gst_amount', label: 'GST', sortable: false, align: 'right', width: 80,
+      render: (bill) => fmtAmount(bill.gst_amount),
+      tdClassName: 'px-4 py-[11px] text-right text-[10px] text-brand-textDim font-mono tabular-nums',
+    },
+    {
+      id: 'income_tax_amount', label: 'Inc. Tax', sortable: false, align: 'right', width: 78,
+      render: (bill) => fmtAmount(bill.income_tax_amount),
+      tdClassName: 'px-4 py-[11px] text-right text-[10px] text-brand-textDim font-mono tabular-nums',
+    },
+    {
+      id: 'arrears', label: 'Arrears', sortable: false, align: 'right', width: 80,
+      render: (bill) => fmtAmount(bill.arrears),
+      tdClassName: 'px-4 py-[11px] text-right text-[10px] text-brand-textDim font-mono tabular-nums',
+    },
+    {
+      id: 'units_consumed', label: 'Units', sortable: false, align: 'right', width: 72,
+      render: (bill) => bill.units_consumed != null
+        ? Number(bill.units_consumed).toLocaleString('en-PK', { maximumFractionDigits: 0 })
+        : '—',
+      tdClassName: 'px-4 py-[11px] text-right text-[10px] text-brand-textDim tabular-nums',
+    },
+    {
+      id: 'current_expense', label: 'Curr. Exp.', sortable: false, align: 'right', width: 95,
+      render: (bill) => fmtAmount(bill.current_expense),
+      tdClassName: 'px-4 py-[11px] text-right text-[10px] text-brand-textDim font-mono tabular-nums',
+    },
+    {
+      id: 'status', label: 'Status', sortKey: 'status', sortable: true, width: 88,
+      render: (bill) => <StatusPill status={bill.current_status}/>,
+    },
+    {
+      id: 'action', label: 'Action', sortable: false, align: 'right', width: 100,
+      render: (bill) => bill.current_status !== 'PAID' && (
+        <button
+          onClick={() => setModal(bill)}
+          className="text-[9px] font-bold px-[10px] py-[5px] rounded-[8px] text-white hover:opacity-85 transition-opacity"
+          style={{ background: GRADIENT }}
+        >
+          Mark Paid
+        </button>
+      ),
+      tdClassName: 'px-4 py-[11px] text-right',
+    },
+  ];
+  const [columnOrder, moveColumn] = useColumnOrder('bills-table-columns', columns.map(c => c.id));
+
+  return (
+    <main style={{ padding: '20px 22px 18px' }}>
+      {/* Error banner */}
+      {error && (
+        <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px] mb-3 flex items-center gap-2">
+          <i className="fa fa-exclamation-circle"/>
+          <span>{error}</span>
+          <button className="underline ml-1" onClick={() => fetchBills(filters)}>Retry</button>
+        </div>
+      )}
+
+      {/* ── Page header (page-specific — lives in content, not the global header) ── */}
+      <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[16px]">
+        <div>
+          <div className="flex items-center gap-[10px]">
+            <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px]">
+              Bills Management
+            </div>
+            {!loading && (
+              <span
+                className="text-[9px] font-bold text-white px-[9px] py-[3px] rounded-full"
+                style={{ background: GRADIENT }}
+              >
+                {total.toLocaleString()}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
 
           {/* ── Filter bar ── */}
           <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
@@ -426,7 +451,7 @@ export default function BillsPage() {
             {filters.account_id && (
               <div className="flex items-center gap-[6px] bg-[rgba(102,126,234,.1)] border border-[rgba(102,126,234,.2)] rounded-full pl-[10px] pr-[6px] py-[4px] flex-shrink-0">
                 <i className="fa fa-plug text-[9px] text-brand-blueDeep"/>
-                <span className="text-[10px] font-semibold text-brand-blueDeep">
+                <span className="text-[9px] font-semibold text-brand-blueDeep">
                   Account #{filters.account_id}
                 </span>
                 <button
@@ -452,7 +477,7 @@ export default function BillsPage() {
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
             {isRU ? (
-              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[11px] text-brand-textDim flex-shrink-0 select-none">
+              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-shrink-0 select-none">
                 <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
                 <span>{lockedRegionDesc ?? `Region ${user?.region_id}`}</span>
               </div>
@@ -489,22 +514,22 @@ export default function BillsPage() {
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
             <div className="flex items-center gap-[6px] flex-shrink-0">
-              <span className="text-[10px] text-brand-textFaint">From</span>
+              <span className="text-[9px] text-brand-textFaint">From</span>
               <input
                 type="date"
                 value={filters.due_date_from}
                 onChange={e => setFilter('due_date_from', e.target.value)}
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
                 style={{ width: 138 }}
               />
             </div>
             <div className="flex items-center gap-[6px] flex-shrink-0">
-              <span className="text-[10px] text-brand-textFaint">To</span>
+              <span className="text-[9px] text-brand-textFaint">To</span>
               <input
                 type="date"
                 value={filters.due_date_to}
                 onChange={e => setFilter('due_date_to', e.target.value)}
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[11px] outline-none focus:border-brand-blueDeep transition-[border-color]"
+                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
                 style={{ width: 138 }}
               />
             </div>
@@ -512,222 +537,132 @@ export default function BillsPage() {
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
             <div className="relative flex-1 min-w-[140px]">
-              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[10px] text-brand-textFaint pointer-events-none"/>
+              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="text"
                 value={searchInput}
                 onChange={e => handleSearchChange(e.target.value)}
                 placeholder="Search branch or consumer no."
-                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[11px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
               />
             </div>
 
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="flex-shrink-0 flex items-center gap-[5px] text-[11px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
+                className="flex-shrink-0 flex items-center gap-[5px] text-[10px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap"
               >
-                <i className="fa fa-times-circle text-[11px]"/>
+                <i className="fa fa-times-circle text-[10px]"/>
                 Clear
               </button>
             )}
           </div>
 
-          {/* ── Table card ── */}
-          <div className="flex-1 min-h-0 overflow-hidden bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] flex flex-col">
-            <div
-              className="flex-1 overflow-auto"
-              style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}
-            >
-              <table className="w-full border-collapse" style={{ minWidth: 1080 }}>
-                <thead>
-                  <tr className="sticky top-0 z-10 bg-brand-shell border-b border-[rgba(102,126,234,.08)]">
-                    <th className="px-3 py-[10px] text-left" style={{ width: 36 }}>
-                      {(() => {
-                        const selectableBills = bills.filter(b => b.current_status !== 'PAID');
-                        const allSelected = selectableBills.length > 0 && selectableBills.every(b => selectedIds.has(b.bill_id));
-                        const someSelected = selectableBills.some(b => selectedIds.has(b.bill_id));
-                        return (
-                          <input
-                            type="checkbox"
-                            checked={allSelected}
-                            ref={el => { if (el) el.indeterminate = someSelected && !allSelected; }}
-                            onChange={() => {
-                              if (allSelected) {
-                                setSelectedIds(new Set());
-                              } else {
-                                setSelectedIds(new Set(selectableBills.map(b => b.bill_id)));
-                              }
-                            }}
-                            className="w-[14px] h-[14px] rounded cursor-pointer accent-[#667eea]"
-                          />
-                        );
-                      })()}
-                    </th>
-                    <SortTh col="branch_name"    label="Branch"     sort={sort} onSort={handleSort} style={{ width: 190, paddingLeft: 16 }}/>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-left whitespace-nowrap" style={{ width: 110 }}>DISCO</th>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-left whitespace-nowrap" style={{ width: 115 }}>Consumer No.</th>
-                    <SortTh col="amount_payable" label="Total Bill" sort={sort} onSort={handleSort} align="right" style={{ width: 105 }}/>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-right whitespace-nowrap" style={{ width: 80 }}>GST</th>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-right whitespace-nowrap" style={{ width: 78 }}>Inc. Tax</th>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-right whitespace-nowrap" style={{ width: 80 }}>Arrears</th>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-right whitespace-nowrap" style={{ width: 72 }}>Units</th>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-right whitespace-nowrap" style={{ width: 95 }}>Curr. Exp.</th>
-                    <SortTh col="status"         label="Status"     sort={sort} onSort={handleSort} style={{ width: 88 }}/>
-                    <th className="px-4 py-[10px] text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.8px] text-right whitespace-nowrap" style={{ width: 100 }}>Action</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {loading ? (
-                    Array.from({ length: 8 }, (_, i) => <SkeletonRow key={i}/>)
-
-                  ) : bills.length === 0 ? (
-                    <tr>
-                      <td colSpan={12} className="py-[52px] text-center">
-                        <div
-                          className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mx-auto mb-3"
-                          style={{ background: 'rgba(102,126,234,.08)' }}
-                        >
-                          <i className="fa fa-file-invoice-dollar text-[20px] text-brand-blueDeep"/>
-                        </div>
-                        <div className="text-[13px] font-semibold text-brand-text mb-[4px]">
-                          No bills match these filters
-                        </div>
-                        <div className="text-[11px] text-brand-textFaint">
-                          Try adjusting or clearing the filter bar above
-                        </div>
-                        {hasActiveFilters && (
-                          <button
-                            onClick={clearFilters}
-                            className="mt-[10px] text-[11px] font-medium text-brand-blueDeep hover:underline"
-                          >
-                            Clear all filters
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-
-                  ) : bills.map(bill => (
-                    <tr
-                      key={bill.bill_id}
-                      onClick={() => navigate(`/bills/${bill.bill_id}`)}
-                      className={`border-b border-brand-shell cursor-pointer transition-colors group ${selectedIds.has(bill.bill_id) ? 'bg-[rgba(102,126,234,.05)]' : 'hover:bg-[rgba(102,126,234,.025)]'}`}
-                    >
-                      <td className="px-3 py-[11px]" onClick={e => e.stopPropagation()}>
-                        {bill.current_status !== 'PAID' && (
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.has(bill.bill_id)}
-                            onChange={() => setSelectedIds(prev => {
-                              const next = new Set(prev);
-                              next.has(bill.bill_id) ? next.delete(bill.bill_id) : next.add(bill.bill_id);
-                              return next;
-                            })}
-                            className="w-[14px] h-[14px] rounded cursor-pointer accent-[#667eea]"
-                          />
-                        )}
-                      </td>
-                      <td className="px-4 py-[11px]">
-                        <div className="text-[12px] font-semibold text-brand-text group-hover:text-brand-blueDeep transition-colors leading-tight truncate max-w-[160px]">
-                          {bill.branch_name}
-                        </div>
-                        <div className="text-[10px] text-brand-textFaint mt-[2px]">
-                          {bill.branch_code} · {fmtPeriod(bill.billing_year, bill.billing_month)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-[11px] text-[11px] text-brand-textDim whitespace-nowrap">
-                        {bill.provider_name}
-                      </td>
-                      <td className="px-4 py-[11px]">
-                        <span className="text-[11px] font-mono text-brand-text">{bill.consumer_no}</span>
-                      </td>
-                      <td className="px-4 py-[11px] text-right">
-                        <span className="text-[12px] font-bold text-brand-text font-mono tabular-nums">
-                          {fmtAmount(bill.amount_payable)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-[11px] text-right text-[11px] text-brand-textDim font-mono tabular-nums">
-                        {fmtAmount(bill.gst_amount)}
-                      </td>
-                      <td className="px-4 py-[11px] text-right text-[11px] text-brand-textDim font-mono tabular-nums">
-                        {fmtAmount(bill.income_tax_amount)}
-                      </td>
-                      <td className="px-4 py-[11px] text-right text-[11px] text-brand-textDim font-mono tabular-nums">
-                        {fmtAmount(bill.arrears)}
-                      </td>
-                      <td className="px-4 py-[11px] text-right text-[11px] text-brand-textDim tabular-nums">
-                        {bill.units_consumed != null
-                          ? Number(bill.units_consumed).toLocaleString('en-PK', { maximumFractionDigits: 0 })
-                          : '—'
-                        }
-                      </td>
-                      <td className="px-4 py-[11px] text-right text-[11px] text-brand-textDim font-mono tabular-nums">
-                        {fmtAmount(bill.current_expense)}
-                      </td>
-                      <td className="px-4 py-[11px]">
-                        <StatusPill status={bill.current_status}/>
-                      </td>
-                      {/* stopPropagation so the "Mark Paid" button doesn't also open the drawer */}
-                      <td className="px-4 py-[11px] text-right" onClick={e => e.stopPropagation()}>
-                        {bill.current_status !== 'PAID' && (
-                          <button
-                            onClick={() => setModal(bill)}
-                            className="text-[10px] font-bold px-[10px] py-[5px] rounded-[8px] text-white hover:opacity-85 transition-opacity"
-                            style={{ background: GRADIENT }}
-                          >
-                            Mark Paid
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <Pagination
-              total={total}
-              limit={filters.limit}
-              offset={filters.offset}
-              onChange={newOffset => setFilters(f => ({ ...f, offset: newOffset }))}
+      {/* ── Table card ── */}
+      <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
+        <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}>
+          <table className="w-full border-collapse" style={{ minWidth: 1080 }}>
+            <DraggableTableHead
+              columns={columns}
+              order={columnOrder}
+              onReorder={moveColumn}
+              sort={sort}
+              onSort={handleSort}
             />
-          </div>
-        {/* ── Bulk action bar ── */}
-        {selectedIds.size > 0 && (
-          <div
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-5 py-3 rounded-[18px] shadow-[0_8px_32px_rgba(0,0,0,.22)] z-50"
-            style={{ background: 'rgba(22,22,42,.96)', backdropFilter: 'blur(10px)' }}
-          >
-            <div className="flex items-center gap-2">
-              <span
-                className="text-[12px] font-bold text-white px-[9px] py-[2px] rounded-full"
-                style={{ background: GRADIENT }}
-              >
-                {selectedIds.size}
-              </span>
-              <span className="text-[12px] text-white/80">
-                bill{selectedIds.size !== 1 ? 's' : ''} selected
-              </span>
-            </div>
-            <div className="w-px h-[20px] bg-white/20"/>
-            <button
-              onClick={() => setBulkModal(true)}
-              className="flex items-center gap-2 text-[12px] font-bold text-white px-4 py-[7px] rounded-[10px] transition-opacity hover:opacity-85"
+
+            <tbody>
+              {loading ? (
+                Array.from({ length: 8 }, (_, i) => <SkeletonRow key={i}/>)
+
+              ) : bills.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length} className="py-[52px] text-center">
+                    <div
+                      className="w-[48px] h-[48px] rounded-[15px] flex items-center justify-center mx-auto mb-3"
+                      style={{ background: 'rgba(102,126,234,.08)' }}
+                    >
+                      <i className="fa fa-file-invoice-dollar text-[19px] text-brand-blueDeep"/>
+                    </div>
+                    <div className="text-[12px] font-semibold text-brand-text mb-[4px]">
+                      No bills match these filters
+                    </div>
+                    <div className="text-[10px] text-brand-textFaint">
+                      Try adjusting or clearing the filter bar above
+                    </div>
+                    {hasActiveFilters && (
+                      <button
+                        onClick={clearFilters}
+                        className="mt-[10px] text-[10px] font-medium text-brand-blueDeep hover:underline"
+                      >
+                        Clear all filters
+                      </button>
+                    )}
+                  </td>
+                </tr>
+
+              ) : bills.map(bill => (
+                <tr
+                  key={bill.bill_id}
+                  onClick={() => navigate(`/bills/${bill.bill_id}`)}
+                  className={`border-b border-brand-shell cursor-pointer transition-colors group ${selectedIds.has(bill.bill_id) ? 'bg-[rgba(102,126,234,.05)]' : 'hover:bg-[rgba(102,126,234,.025)]'}`}
+                >
+                  {orderColumns(columnOrder, columns).map(col => (
+                    <td
+                      key={col.id}
+                      className={col.tdClassName ?? 'px-4 py-[11px]'}
+                      onClick={col.id === 'select' || col.id === 'action' ? e => e.stopPropagation() : undefined}
+                    >
+                      {col.render(bill)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <Pagination
+          total={total}
+          limit={filters.limit}
+          offset={filters.offset}
+          onChange={newOffset => setFilters(f => ({ ...f, offset: newOffset }))}
+        />
+      </div>
+
+      {/* ── Bulk action bar ── */}
+      {selectedIds.size > 0 && (
+        <div
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-5 py-3 rounded-[18px] shadow-[0_8px_32px_rgba(0,0,0,.22)] z-50"
+          style={{ background: 'rgba(22,22,42,.96)', backdropFilter: 'blur(10px)' }}
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className="text-[11px] font-bold text-white px-[9px] py-[2px] rounded-full"
               style={{ background: GRADIENT }}
             >
-              <i className="fa fa-check-double text-[10px]"/>
-              Mark as Paid
-            </button>
-            <button
-              onClick={() => setSelectedIds(new Set())}
-              className="w-[28px] h-[28px] rounded-[8px] flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 transition-colors"
-            >
-              <i className="fa fa-times text-[11px]"/>
-            </button>
+              {selectedIds.size}
+            </span>
+            <span className="text-[11px] text-white/80">
+              bill{selectedIds.size !== 1 ? 's' : ''} selected
+            </span>
           </div>
-        )}
-        </main>
+          <div className="w-px h-[20px] bg-white/20"/>
+          <button
+            onClick={() => setBulkModal(true)}
+            className="flex items-center gap-2 text-[11px] font-bold text-white px-4 py-[7px] rounded-[10px] transition-opacity hover:opacity-85"
+            style={{ background: GRADIENT }}
+          >
+            <i className="fa fa-check-double text-[9px]"/>
+            Mark as Paid
+          </button>
+          <button
+            onClick={() => setSelectedIds(new Set())}
+            className="w-[28px] h-[28px] rounded-[8px] flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <i className="fa fa-times text-[10px]"/>
+          </button>
+        </div>
+      )}
 
       {/* Table-level mark-paid modal */}
       {modal && (
@@ -759,6 +694,6 @@ export default function BillsPage() {
           onStatusChange={handleDrawerStatusChange}
         />
       )}
-    </div>
+    </main>
   );
 }

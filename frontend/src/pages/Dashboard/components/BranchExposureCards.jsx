@@ -46,22 +46,22 @@ function BranchCard({ item, index, onClick }) {
       {/* Header: avatar + ellipsis */}
       <div className="flex items-start justify-between">
         <div
-          className="w-[40px] h-[40px] rounded-full flex items-center justify-center text-[14px] font-bold text-white flex-shrink-0"
+          className="w-[40px] h-[40px] rounded-full flex items-center justify-center text-[13px] font-bold text-white flex-shrink-0"
           style={{ background: gradient, boxShadow: '0 4px 10px rgba(102,126,234,.3)' }}
         >
           {initial}
         </div>
-        <div className="text-brand-textFaint text-[14px] hover:text-brand-textDim leading-none pt-[2px]">
+        <div className="text-brand-textFaint text-[13px] hover:text-brand-textDim leading-none pt-[2px]">
           <i className="fa fa-ellipsis-h"/>
         </div>
       </div>
 
       {/* Branch name */}
       <div>
-        <div className="text-[13px] font-extrabold text-brand-text leading-snug truncate">
+        <div className="text-[12px] font-extrabold text-brand-text leading-snug truncate">
           {item.branch_name}
         </div>
-        <div className="text-[10px] text-brand-textFaint mt-[2px]">
+        <div className="text-[9px] text-brand-textFaint mt-[2px]">
           {hasOverdue ? (
             <span className="text-brand-bad font-semibold">{item.overdue_count} bill{item.overdue_count !== 1 ? 's' : ''} overdue</span>
           ) : (
@@ -73,14 +73,14 @@ function BranchCard({ item, index, onClick }) {
       {/* Metric rows */}
       <div className="flex flex-col gap-[6px]">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-brand-textFaint">Current Expense</span>
-          <span className="text-[11px] font-bold text-brand-text">{fmtRsCompact(item.total_expense)}</span>
+          <span className="text-[9px] text-brand-textFaint">Current Expense</span>
+          <span className="text-[10px] font-bold text-brand-text">{fmtRsCompact(item.total_expense)}</span>
         </div>
         <div className="h-px bg-brand-shell"/>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-brand-textFaint">Arrears</span>
+          <span className="text-[9px] text-brand-textFaint">Arrears</span>
           <span
-            className="text-[11px] font-bold"
+            className="text-[10px] font-bold"
             style={{ color: Number(item.total_arrears) > 0 ? '#DE4B45' : '#9ca3af' }}
           >
             {fmtRsCompact(item.total_arrears)}
@@ -118,15 +118,14 @@ export default function BranchExposureCards({ areaIds, regionIds }) {
   return (
     <div className="flex flex-col gap-[14px] flex-shrink-0">
       {/* Section label */}
-      <div className="flex items-center justify-between flex-shrink-0">
-        <span className="text-[12px] font-bold text-brand-text">Top Branches by Exposure</span>
-        <span className="text-[10px] text-brand-textFaint">Unpaid + overdue · click to open</span>
+      <div className="flex items-center flex-shrink-0">
+        <span className="text-[11px] font-bold text-brand-text">Top Branches by Exposure</span>
       </div>
 
       {/* Cards row */}
       <div className="flex gap-[28px] px-2">
         {error && !loading && (
-          <div className="flex-1 text-[11px] text-brand-bad flex items-center justify-center py-4">
+          <div className="flex-1 text-[10px] text-brand-bad flex items-center justify-center py-4">
             {error}
           </div>
         )}
@@ -140,7 +139,7 @@ export default function BranchExposureCards({ areaIds, regionIds }) {
         )}
 
         {!loading && !error && data.length === 0 && (
-          <div className="flex-1 text-[11px] text-brand-textFaint flex items-center justify-center py-4">
+          <div className="flex-1 text-[10px] text-brand-textFaint flex items-center justify-center py-4">
             No exposure data for this selection
           </div>
         )}

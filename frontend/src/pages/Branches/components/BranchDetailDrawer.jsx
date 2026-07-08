@@ -40,7 +40,7 @@ function InfoRow({ label, value, mono = false }) {
         {label}
       </span>
       <span
-        className={`text-[11px] font-medium text-brand-text text-right ${mono ? 'font-mono tabular-nums' : ''}`}
+        className={`text-[10px] font-medium text-brand-text text-right ${mono ? 'font-mono tabular-nums' : ''}`}
         style={{ maxWidth: '65%' }}
       >
         {value ?? '—'}
@@ -112,11 +112,11 @@ function BillRow({ bill, onOpen }) {
       onClick={() => onOpen(bill.bill_id)}
       className="flex items-center justify-between py-[6px] cursor-pointer hover:bg-[rgba(102,126,234,.04)] rounded-[6px] px-[6px] -mx-[6px] transition-colors group"
     >
-      <div className="text-[10px] text-brand-textDim">
+      <div className="text-[9px] text-brand-textDim">
         {fmtPeriod(bill.billing_year, bill.billing_month)}
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-mono font-semibold text-brand-text tabular-nums">
+        <span className="text-[9px] font-mono font-semibold text-brand-text tabular-nums">
           Rs.{fmtAmount(bill.amount_payable)}
         </span>
         <StatusPill status={bill.current_status}/>
@@ -261,9 +261,9 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
             onClick={close}
             className="absolute top-4 right-4 w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
           >
-            <i className="fa fa-times text-[12px]"/>
+            <i className="fa fa-times text-[11px]"/>
           </button>
-          <div className="text-[17px] font-extrabold text-white pr-8">{title}</div>
+          <div className="text-[16px] font-extrabold text-white pr-8">{title}</div>
         </div>
         <div className="flex-1 flex items-center justify-center p-8">
           <div className="text-center max-w-[220px]">
@@ -271,16 +271,16 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
               className="w-[48px] h-[48px] rounded-[15px] mx-auto mb-3 flex items-center justify-center"
               style={{ background: notFound ? 'rgba(222,75,69,.1)' : 'rgba(102,126,234,.08)' }}
             >
-              <i className={`text-[20px] ${notFound ? 'fa fa-exclamation-triangle text-brand-bad' : 'fa fa-wifi text-brand-blueDeep'}`}/>
+              <i className={`text-[19px] ${notFound ? 'fa fa-exclamation-triangle text-brand-bad' : 'fa fa-wifi text-brand-blueDeep'}`}/>
             </div>
-            <div className="text-[12px] font-semibold text-brand-text mb-1">{title}</div>
-            <p className="text-[11px] text-brand-textFaint mb-4 leading-relaxed">{body}</p>
+            <div className="text-[11px] font-semibold text-brand-text mb-1">{title}</div>
+            <p className="text-[10px] text-brand-textFaint mb-4 leading-relaxed">{body}</p>
             {!notFound && (
-              <button onClick={fetchData} className="text-[11px] font-semibold text-brand-blueDeep hover:underline">
-                <i className="fa fa-redo text-[10px] mr-1"/>Retry
+              <button onClick={fetchData} className="text-[10px] font-semibold text-brand-blueDeep hover:underline">
+                <i className="fa fa-redo text-[9px] mr-1"/>Retry
               </button>
             )}
-            <button onClick={close} className="block mx-auto mt-2 text-[11px] text-brand-textFaint hover:text-brand-text hover:underline transition-colors">
+            <button onClick={close} className="block mx-auto mt-2 text-[10px] text-brand-textFaint hover:text-brand-text hover:underline transition-colors">
               <i className="fa fa-arrow-left text-[9px] mr-1"/>Back to Branches
             </button>
           </div>
@@ -330,26 +330,26 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
                   aria-label="View change history"
                   title="View change history in Audit Logs"
                 >
-                  <i className="fa fa-history text-[11px]"/>
+                  <i className="fa fa-history text-[10px]"/>
                 </button>
                 <button
                   onClick={close}
                   className="w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
                   aria-label="Close"
                 >
-                  <i className="fa fa-times text-[12px]"/>
+                  <i className="fa fa-times text-[11px]"/>
                 </button>
               </div>
 
-              <div className="text-[11px] font-semibold text-white/55 mb-[3px] tracking-[0.3px]">
+              <div className="text-[10px] font-semibold text-white/55 mb-[3px] tracking-[0.3px]">
                 {branch.branch_code} · {branch.banking_type === 'CONVENTIONAL' ? 'Conventional' : 'Islamic'}
               </div>
-              <div className="text-[18px] font-extrabold text-white tracking-[-0.3px] leading-snug pr-8 mb-3">
+              <div className="text-[17px] font-extrabold text-white tracking-[-0.3px] leading-snug pr-8 mb-3">
                 {branch.branch_name}
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className="text-[10px] font-bold rounded-full px-[9px] py-[3px]"
+                  className="text-[9px] font-bold rounded-full px-[9px] py-[3px]"
                   style={{
                     background: branch.is_active ? 'rgba(47,168,106,.25)' : 'rgba(255,255,255,.12)',
                     color: branch.is_active ? '#a7f3d0' : 'rgba(255,255,255,.6)',
@@ -359,7 +359,7 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
                   {branch.is_active ? 'Active' : 'Inactive'}
                 </span>
                 <span
-                  className="text-[10px] font-medium rounded-full px-[9px] py-[3px]"
+                  className="text-[9px] font-medium rounded-full px-[9px] py-[3px]"
                   style={{ background: 'rgba(255,255,255,.13)', color: 'rgba(255,255,255,.75)', border: '1px solid rgba(255,255,255,.2)' }}
                 >
                   {branch.area_name} · {branch.region_desc}
@@ -404,7 +404,7 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
                 <SectionLabel title={`Accounts (${accounts.length})`}/>
 
                 {accounts.length === 0 ? (
-                  <p className="text-[11px] text-brand-textFaint py-2">No utility accounts on record.</p>
+                  <p className="text-[10px] text-brand-textFaint py-2">No utility accounts on record.</p>
                 ) : (
                   <div className="space-y-[6px] mt-2">
                     {accounts.map(acct => {
@@ -423,13 +423,13 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
                             className="flex items-center gap-3 px-3 py-[9px] bg-brand-shell cursor-pointer hover:bg-[rgba(102,126,234,.05)] transition-colors"
                           >
                             <div
-                              className="w-[28px] h-[28px] rounded-[8px] flex items-center justify-center text-[11px] text-white flex-shrink-0"
+                              className="w-[28px] h-[28px] rounded-[8px] flex items-center justify-center text-[10px] text-white flex-shrink-0"
                               style={{ background: GRADIENT }}
                             >
                               <i className="fa fa-plug"/>
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-[11px] font-semibold text-brand-text truncate">
+                              <div className="text-[10px] font-semibold text-brand-text truncate">
                                 {acct.provider_name}
                                 <span className="text-brand-textFaint font-normal"> · {acct.utility_type}</span>
                               </div>
@@ -473,12 +473,12 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
                                 Recent Bills
                               </div>
                               {billsLoading ? (
-                                <div className="py-2 flex items-center gap-2 text-[10px] text-brand-textFaint">
-                                  <i className="fa fa-spinner fa-spin text-[10px]"/>
+                                <div className="py-2 flex items-center gap-2 text-[9px] text-brand-textFaint">
+                                  <i className="fa fa-spinner fa-spin text-[9px]"/>
                                   Loading…
                                 </div>
                               ) : bills.length === 0 ? (
-                                <p className="text-[10px] text-brand-textFaint py-1">No bills recorded.</p>
+                                <p className="text-[9px] text-brand-textFaint py-1">No bills recorded.</p>
                               ) : (
                                 <div>
                                   {bills.slice(0, 6).map(bill => (

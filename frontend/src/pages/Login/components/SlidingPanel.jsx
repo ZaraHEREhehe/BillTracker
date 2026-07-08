@@ -65,7 +65,7 @@ export default function SlidingPanel({ isSignIn, onToggle }) {
       >
         <AskariLogo />
         <div>
-          <h2 className="text-white font-bold text-[22px] tracking-tight mt-1">
+          <h2 className="text-white font-bold text-[21px] tracking-tight mt-1">
             {isSignIn ? 'Hello, Friend!' : 'Welcome Back!'}
           </h2>
           <p className="text-white/65 text-sm mt-3 leading-relaxed max-w-[190px] mx-auto">

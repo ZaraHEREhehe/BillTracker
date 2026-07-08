@@ -9,7 +9,7 @@ const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 function Field({ label, required, children }) {
   return (
     <div>
-      <label className="block text-[10px] font-semibold text-brand-textFaint uppercase tracking-[0.7px] mb-[6px]">
+      <label className="block text-[9px] font-semibold text-brand-textFaint uppercase tracking-[0.7px] mb-[6px]">
         {label}
         {required && <span className="text-brand-bad ml-[3px]">*</span>}
       </label>
@@ -19,10 +19,10 @@ function Field({ label, required, children }) {
 }
 
 const inputCls =
-  'w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[8px] text-[12px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep placeholder:text-brand-textFaint';
+  'w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[8px] text-[11px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep placeholder:text-brand-textFaint';
 
 const selectCls =
-  'w-full appearance-none bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[8px] text-[12px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep cursor-pointer';
+  'w-full appearance-none bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[8px] text-[11px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep cursor-pointer';
 
 // ── Inline branch typeahead ───────────────────────────────────────────────────
 
@@ -74,7 +74,7 @@ function BranchTypeahead({ value, onChange }) {
   return (
     <div className="relative">
       <div className="relative">
-        <i className={`fa ${loading ? 'fa-circle-notch fa-spin' : 'fa-search'} absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-brand-textFaint pointer-events-none`}/>
+        <i className={`fa ${loading ? 'fa-circle-notch fa-spin' : 'fa-search'} absolute left-3 top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none`}/>
         <input
           type="text"
           value={query}
@@ -91,7 +91,7 @@ function BranchTypeahead({ value, onChange }) {
             onClick={() => { onChange(null); setQuery(''); }}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-textFaint hover:text-brand-text"
           >
-            <i className="fa fa-times text-[10px]"/>
+            <i className="fa fa-times text-[9px]"/>
           </button>
         )}
       </div>
@@ -110,7 +110,7 @@ function BranchTypeahead({ value, onChange }) {
             >
               <div className="w-[5px] h-[5px] rounded-full bg-brand-textFaint/40 flex-shrink-0"/>
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-brand-text truncate">{branch.branch_name}</div>
+                <div className="text-[10px] font-medium text-brand-text truncate">{branch.branch_name}</div>
                 <div className="text-[9px] text-brand-textFaint">{branch.branch_code}</div>
               </div>
             </div>
@@ -208,28 +208,28 @@ export default function AddAccountModal({ onClose, onSuccess }) {
         <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-brand-shell flex-shrink-0">
           <div className="flex items-center gap-3">
             <div
-              className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[16px] text-white flex-shrink-0"
+              className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[15px] text-white flex-shrink-0"
               style={{ background: GRADIENT, boxShadow: '0 4px 14px rgba(102,126,234,.35)' }}
             >
               <i className="fa fa-plus"/>
             </div>
             <div>
-              <div className="text-[14px] font-extrabold text-brand-text leading-tight">Add Account</div>
-              <div className="text-[10px] text-brand-textFaint mt-[2px]">New utility account entry</div>
+              <div className="text-[13px] font-extrabold text-brand-text leading-tight">Add Account</div>
+              <div className="text-[9px] text-brand-textFaint mt-[2px]">New utility account entry</div>
             </div>
           </div>
           <button
             onClick={onClose}
             className="w-[28px] h-[28px] rounded-[8px] flex items-center justify-center text-brand-textFaint hover:bg-brand-shell hover:text-brand-text transition-colors"
           >
-            <i className="fa fa-times text-[12px]"/>
+            <i className="fa fa-times text-[11px]"/>
           </button>
         </div>
 
         {/* Scrollable form */}
         <div className="px-5 py-4 space-y-4 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
           {error && (
-            <div className="flex items-start gap-2 bg-brand-bad/10 border border-brand-bad/20 text-brand-bad rounded-[10px] px-3 py-[9px] text-[11px]">
+            <div className="flex items-start gap-2 bg-brand-bad/10 border border-brand-bad/20 text-brand-bad rounded-[10px] px-3 py-[9px] text-[10px]">
               <i className="fa fa-exclamation-circle mt-[1px] flex-shrink-0"/>
               <span>{error}</span>
             </div>
@@ -294,7 +294,7 @@ export default function AddAccountModal({ onClose, onSuccess }) {
                   key={val}
                   type="button"
                   onClick={() => setBillingCycle(val)}
-                  className="flex-1 h-[34px] rounded-[8px] text-[11px] font-semibold transition-all border-[1.5px]"
+                  className="flex-1 h-[34px] rounded-[8px] text-[10px] font-semibold transition-all border-[1.5px]"
                   style={
                     billingCycle === val
                       ? { background: GRADIENT, color: '#fff', borderColor: 'transparent' }
@@ -323,7 +323,7 @@ export default function AddAccountModal({ onClose, onSuccess }) {
                   style={{ left: isActive ? '19px' : '3px' }}
                 />
               </button>
-              <span className="text-[12px] font-medium text-brand-text">
+              <span className="text-[11px] font-medium text-brand-text">
                 {isActive ? 'Active' : 'Inactive'}
               </span>
             </div>
@@ -335,17 +335,17 @@ export default function AddAccountModal({ onClose, onSuccess }) {
           <button
             onClick={onClose}
             disabled={busy}
-            className="flex-1 h-[40px] rounded-[12px] border-[1.5px] border-brand-border text-[12px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:opacity-50"
+            className="flex-1 h-[40px] rounded-[12px] border-[1.5px] border-brand-border text-[11px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
             disabled={busy}
-            className="flex-1 h-[40px] rounded-[12px] text-[12px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2"
+            className="flex-1 h-[40px] rounded-[12px] text-[11px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2"
             style={{ background: GRADIENT }}
           >
-            {busy && <i className="fa fa-spinner fa-spin text-[11px]"/>}
+            {busy && <i className="fa fa-spinner fa-spin text-[10px]"/>}
             {busy ? 'Creating…' : 'Create Account'}
           </button>
         </div>

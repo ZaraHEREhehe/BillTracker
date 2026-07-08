@@ -330,12 +330,9 @@ FROM (
 ) AS v
 JOIN utility_type t ON t.type_name = v.type_name;
 
-select * from branch;
-
 INSERT INTO utility_provider (ntn, provider_name, utility_type_id) VALUES
   ('UNKNOWN-AJKESCO', 'Azad Kashmir Electric Supply Company', 1),
   ('UNKNOWN-GBESCO',  'Gilgit-Baltistan Electric Supply Company', 1);
-  
 
 ALTER TABLE bill
 ADD COLUMN consumer_name VARCHAR(160) NULL,
@@ -346,3 +343,6 @@ ADD COLUMN current_expense DECIMAL(14,2) NULL;
 
 ALTER TABLE utility_provider
 ADD COLUMN gst_no VARCHAR(30) NULL;
+
+-- Nullable gmail on admin_user (tracked in migrations/009_admin_user_gmail.sql)
+ALTER TABLE admin_user MODIFY COLUMN gmail VARCHAR(180) NULL DEFAULT NULL;
