@@ -94,10 +94,9 @@ export default function Sidebar() {
           src="/logo.png"
           alt="Askari Bank"
           style={{
-            width: collapsed ? 36 : 120,
+            width: 36,
             height: 'auto',
             objectFit: 'contain',
-            transition: 'width 300ms cubic-bezier(0.65,0,0.35,1)',
           }}
         />
       </div>

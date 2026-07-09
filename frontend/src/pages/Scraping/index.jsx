@@ -33,10 +33,10 @@ const STATUS_CFG = {
 };
 
 const SUMMARY_CARDS = [
-  { key: 'succeeded_today', label: 'Succeeded Today', icon: 'fa-check-circle',   color: '#2FA86A', colorBg: 'rgba(47,168,106,.1)'   },
-  { key: 'failed',          label: 'Failed',           icon: 'fa-times-circle',   color: '#DE4B45', colorBg: 'rgba(222,75,69,.1)'    },
-  { key: 'retrying',        label: 'Retrying',         icon: 'fa-redo',           color: '#D69A1F', colorBg: 'rgba(214,154,31,.1)'   },
-  { key: 'running',         label: 'Running',          icon: 'fa-circle-notch',   color: '#667eea', colorBg: 'rgba(102,126,234,.1)'  },
+  { key: 'succeeded_today', label: 'Succeeded Today', icon: 'fa-check-circle', color: '#2FA86A' },
+  { key: 'failed',          label: 'Failed',           icon: 'fa-times-circle', color: '#DE4B45' },
+  { key: 'retrying',        label: 'Retrying',         icon: 'fa-redo',         color: '#D69A1F' },
+  { key: 'running',         label: 'Running',          icon: 'fa-circle-notch', color: '#667eea' },
 ];
 
 const STATUS_FILTER_OPTIONS = [
@@ -102,24 +102,21 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
   );
 }
 
-function SummaryCard({ label, icon, color, colorBg, value, loading }) {
+function SummaryCard({ label, icon, color, value, loading }) {
   return (
     <div
-      className="flex-1 min-w-[130px] bg-brand-card rounded-[18px] border border-brand-border p-[18px] flex flex-col gap-[10px]"
-      style={{ boxShadow: '0 1px 6px rgba(0,0,0,.06)' }}
+      className="flex-1 min-w-[130px] rounded-[18px] p-[18px] flex flex-col gap-[10px]"
+      style={{ background: GRADIENT, boxShadow: GRADIENT_SHADOW }}
     >
       <div className="flex items-center gap-[8px]">
-        <div
-          className="w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-[12px] flex-shrink-0"
-          style={{ background: colorBg, color }}
-        >
-          <i className={`fa ${icon}`}/>
+        <div className="w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-[12px] flex-shrink-0 bg-white/[0.18]">
+          <i className={`fa ${icon}`} style={{ color }}/>
         </div>
-        <span className="text-[10px] text-brand-textDim font-medium">{label}</span>
+        <span className="text-[10px] text-white/70 font-medium">{label}</span>
       </div>
-      <div className="text-[27px] font-extrabold tracking-[-0.5px]" style={{ color }}>
+      <div className="text-[27px] font-extrabold tracking-[-0.5px] text-white">
         {loading ? (
-          <div className="w-[40px] h-[28px] bg-brand-shell rounded animate-pulse"/>
+          <div className="w-[40px] h-[28px] bg-white/20 rounded animate-pulse"/>
         ) : (
           value ?? 0
         )}
@@ -252,7 +249,7 @@ function JobRow({ job, onRetry, columns, order, selected, onToggleSelect }) {
 
       case 'updated':
         return (
-          <span title={fmtAbsolute(job.updated_at)} className="whitespace-nowrap">
+          <span title={fmtAbsolute(job.updated_at)} className="text-[10px] text-brand-textDim whitespace-nowrap">
             {timeAgo(job.updated_at)}
           </span>
         );
@@ -494,7 +491,6 @@ export default function ScrapingPage() {
             label={card.label}
             icon={card.icon}
             color={card.color}
-            colorBg={card.colorBg}
             value={summary?.[card.key]}
             loading={sumLoading}
           />
