@@ -43,6 +43,10 @@ def upsert_alert(
     The caller is responsible for calling db.commit().
     """
     entity_id_str = str(entity_id)
+    # alert.message is VARCHAR(500) — detectors that embed free-text (e.g. scrape
+    # error output) can exceed that, which would otherwise fail the whole batch.
+    if len(message) > 500:
+        message = message[:497] + "..."
 
     existing: Alert | None = db.scalar(
         select(Alert).where(
