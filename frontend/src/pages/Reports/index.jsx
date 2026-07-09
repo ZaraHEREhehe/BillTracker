@@ -23,6 +23,7 @@ const GRADIENT_SHADOW = '0 4px 12px rgba(102,126,234,.3)';
 
 const FORMAT_LABELS = { XLSX: 'Excel (.xlsx)', CSV: 'CSV (.csv)' };
 const TYPE_LABELS   = { DISCO_BILLS: 'DISCO Bill Report', DISCO_SUMMARY: 'DISCO Summary Report' };
+const FILENAME_BASE = { DISCO_BILLS: 'disco_bill_report', DISCO_SUMMARY: 'disco_summary_report' };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -493,7 +494,7 @@ function RecentReports({ refreshKey }) {
   const [loading, setLoading] = useState(true);
   const [offset,  setOffset]  = useState(0);
 
-  const [columnOrder, moveColumn] = useColumnOrder('reports-table-columns', REPORT_COLUMNS.map(c => c.id));
+  const [columnOrder, moveColumn, resetColumnOrder] = useColumnOrder('reports-table-columns', REPORT_COLUMNS.map(c => c.id));
   const orderedColumns = orderColumns(columnOrder, REPORT_COLUMNS);
   const pagedHistory = history.slice(offset, offset + DEFAULT_PAGE_SIZE);
 
@@ -539,7 +540,16 @@ function RecentReports({ refreshKey }) {
       className="bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
       style={{ boxShadow: '0 1px 8px rgba(0,0,0,.05)' }}
     >
-      <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+      <div className="flex items-center justify-end px-4 pt-[8px]">
+        <button
+          onClick={resetColumnOrder}
+          className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+          title="Restore default column order"
+        >
+          <i className="fa fa-undo text-[8px]"/>Reset columns
+        </button>
+      </div>
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <DraggableTableHead
             columns={REPORT_COLUMNS}
@@ -592,8 +602,10 @@ function ReRunButton({ run }) {
       } else {
         blob = await generateDiscoSummaryReport(params);
       }
-      const ext = run.format === 'XLSX' ? 'xlsx' : 'csv';
-      downloadBlob(blob, `report_rerun_${run.report_id}.${ext}`);
+      const ext  = run.format === 'XLSX' ? 'xlsx' : 'csv';
+      const base = FILENAME_BASE[run.report_type] ?? 'report';
+      const dateStr = run.started_at ? new Date(run.started_at).toISOString().slice(0, 10) : null;
+      downloadBlob(blob, dateStr ? `${base}_${dateStr}.${ext}` : `${base}.${ext}`);
       setDone(true);
       setTimeout(() => setDone(false), 3000);
     } catch (e) {

@@ -300,9 +300,9 @@ def list_accounts(
     provider_id:           int | None          = Query(default=None, description="Filter by provider"),
     provider_ids:          list[int]           = Query(default=[], description="Filter by multiple providers"),
     is_active:             bool | None         = Query(default=None, description="Filter by active status"),
-    billing_cycle:         BillingCycle | None = Query(default=None, description="Filter by billing cycle"),
-    scrape_health:         str | None          = Query(default=None, description="NEVER / SUCCESS / FAILED / RETRYING / RUNNING"),
-    has_bills:             bool | None         = Query(default=None, description="True = has bills, False = no bills yet"),
+    billing_cycle:         list[BillingCycle] | None = Query(default=None, description="Filter by billing cycle(s)"),
+    scrape_health:         list[str] | None    = Query(default=None, description="NEVER / SUCCESS / FAILED / RETRYING / RUNNING"),
+    has_bills:             list[bool] | None   = Query(default=None, description="True = has bills, False = no bills yet"),
     recently_changed_days: int | None          = Query(default=None, ge=1, le=365, description="Accounts with a field change in the last N days"),
     search:                str | None          = Query(default=None, max_length=100, description="consumer_no or reference_no substring"),
     sort_by:               str                 = Query(default="branch_name"),
@@ -381,8 +381,8 @@ def list_accounts(
         where.append(UtilityAccount.provider_id == provider_id)
     if is_active is not None:
         where.append(UtilityAccount.is_active == is_active)
-    if billing_cycle is not None:
-        where.append(UtilityAccount.billing_cycle == billing_cycle)
+    if billing_cycle:
+        where.append(UtilityAccount.billing_cycle.in_(billing_cycle))
     if search:
         term = f"%{search}%"
         where.append(or_(
@@ -393,26 +393,36 @@ def list_accounts(
     # Scrape health filter works against the outer-joined ScrapeJob.
     # NEVER means no scrape_job row exists at all (job_id is NULL after outer-join).
     # RUNNING collapses PENDING and RUNNING so callers don't need to know both values.
-    if scrape_health is not None:
-        if scrape_health == "NEVER":
-            where.append(ScrapeJob.job_id.is_(None))
-        elif scrape_health == "RUNNING":
-            where.append(ScrapeJob.status.in_(
-                [ScrapeJobStatus.PENDING, ScrapeJobStatus.RUNNING]
-            ))
-        else:
-            try:
-                where.append(ScrapeJob.status == ScrapeJobStatus[scrape_health])
-            except KeyError:
-                pass  # unknown value — treat as no filter
+    # Multiple selected values combine with OR.
+    if scrape_health:
+        health_clauses = []
+        for value in scrape_health:
+            if value == "NEVER":
+                health_clauses.append(ScrapeJob.job_id.is_(None))
+            elif value == "RUNNING":
+                health_clauses.append(ScrapeJob.status.in_(
+                    [ScrapeJobStatus.PENDING, ScrapeJobStatus.RUNNING]
+                ))
+            else:
+                try:
+                    health_clauses.append(ScrapeJob.status == ScrapeJobStatus[value])
+                except KeyError:
+                    pass  # unknown value — ignore
+        if health_clauses:
+            where.append(or_(*health_clauses))
 
     # has_bills: True = at least one bill; False = bill_sq gives NULL or 0.
-    if has_bills is True:
-        where.append(bill_sq.c.bill_count > 0)
-    elif has_bills is False:
-        where.append(
-            (bill_sq.c.bill_count.is_(None)) | (bill_sq.c.bill_count == 0)
-        )
+    # Both selected → matches everything, same as no filter.
+    if has_bills:
+        bills_clauses = []
+        if True in has_bills:
+            bills_clauses.append(bill_sq.c.bill_count > 0)
+        if False in has_bills:
+            bills_clauses.append(
+                (bill_sq.c.bill_count.is_(None)) | (bill_sq.c.bill_count == 0)
+            )
+        if bills_clauses:
+            where.append(or_(*bills_clauses))
 
     # recently_changed_days: account must have a UtilityAccountChange row within cutoff.
     if recently_changed_days is not None:

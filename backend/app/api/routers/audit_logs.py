@@ -102,9 +102,9 @@ def list_actors(
 
 @router.get("/", response_model=AuditLogsPage)
 def list_audit_logs(
-    entity_type: str | None      = Query(default=None),
-    action:      str | None      = Query(default=None),
-    actor_id:    int | None      = Query(default=None),
+    entity_type: list[str] | None = Query(default=None),
+    action:      list[str] | None = Query(default=None),
+    actor_id:    list[int] | None = Query(default=None),
     entity_id:   str | None      = Query(default=None),
     date_from:   datetime | None = Query(default=None),
     date_to:     datetime | None = Query(default=None),
@@ -118,15 +118,16 @@ def list_audit_logs(
     Return paginated audit log entries, newest first.
 
     Outer-joins admin_user so NULL actor_id (system actions) are still included.
-    All filters combine with AND logic.
+    All filters combine with AND logic; entity_type/action/actor_id combine with OR
+    within themselves (multi-select — repeated ?key=v1&key=v2 query params).
     """
     where: list = []
     if entity_type:
-        where.append(AuditLog.entity_type == entity_type)
+        where.append(AuditLog.entity_type.in_(entity_type))
     if action:
-        where.append(AuditLog.action == action)
-    if actor_id is not None:
-        where.append(AuditLog.actor_id == actor_id)
+        where.append(AuditLog.action.in_(action))
+    if actor_id:
+        where.append(AuditLog.actor_id.in_(actor_id))
     if entity_id is not None:
         where.append(AuditLog.entity_id == str(entity_id))
     if date_from:

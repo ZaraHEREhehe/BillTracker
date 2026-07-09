@@ -128,7 +128,7 @@ export default function AlertsPanel() {
           </div>
 
           {/* List */}
-          <div className="overflow-y-auto" style={{ maxHeight: 264, scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}>
+          <div className="overflow-y-auto" style={{ maxHeight: 264 }}>
             {loading && (
               <div className="flex items-center justify-center py-6">
                 <svg className="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none">

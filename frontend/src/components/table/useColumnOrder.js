@@ -46,5 +46,11 @@ export default function useColumnOrder(storageKey, columnIds) {
     });
   }, [storageKey]);
 
-  return [order, moveColumn];
+  const resetOrder = useCallback(() => {
+    try { sessionStorage.removeItem(storageKey); } catch { /* ignore */ }
+    setOrder(columnIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey, columnIds.join('|')]);
+
+  return [order, moveColumn, resetOrder];
 }

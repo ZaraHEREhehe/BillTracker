@@ -342,7 +342,6 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
             {/* ── Scrollable body — info sections + timeline ── */}
             <div
               className="flex-1 overflow-y-auto"
-              style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}
             >
               {/* Amounts group */}
               <Section title="Amounts">

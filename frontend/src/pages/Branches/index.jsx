@@ -209,15 +209,16 @@ export default function BranchesPage() {
     area_id:      '',
     region_ids:   isRU && user?.region_id ? [user.region_id] : [],
     area_ids:     [],
-    banking_type: '',
+    banking_type: [],
     search:       '',
-    limit:        25,
+    limit:        20,
     offset:       0,
   });
   const [selectedRegionIds,  setSelectedRegionIds]  = useState(
     isRU && user?.region_id ? new Set([user.region_id]) : new Set()
   );
   const [selectedAreaIds,    setSelectedAreaIds]    = useState(new Set());
+  const [selectedBankingTypes, setSelectedBankingTypes] = useState(new Set());
   const [searchInput, setSearchInput] = useState('');
   const searchTimer = useRef(null);
 
@@ -241,7 +242,7 @@ export default function BranchesPage() {
 
   const hasActiveFilters = !!(
     filters.is_active || selectedRegionIds.size || selectedAreaIds.size ||
-    filters.banking_type || searchInput
+    selectedBankingTypes.size || searchInput
   );
 
   // ── Load areas on mount ──────────────────────────────────────────────────────
@@ -261,6 +262,10 @@ export default function BranchesPage() {
     }));
   }, [selectedRegionIds, selectedAreaIds, isRU, user?.region_id]);
 
+  useEffect(() => {
+    setFilters(f => ({ ...f, banking_type: [...selectedBankingTypes], offset: 0 }));
+  }, [selectedBankingTypes]);
+
   // ── Fetch branches whenever filters change ───────────────────────────────────
   const fetchBranches = useCallback(async (f) => {
     setLoading(true);
@@ -270,7 +275,7 @@ export default function BranchesPage() {
         is_active:    f.is_active    || undefined,
         region_ids:   f.region_ids   ?? [],
         area_ids:     f.area_ids     ?? [],
-        banking_type: f.banking_type || undefined,
+        banking_type: f.banking_type ?? [],
         search:       f.search       || undefined,
         limit:        f.limit,
         offset:       f.offset,
@@ -316,6 +321,7 @@ export default function BranchesPage() {
     clearTimeout(searchTimer.current);
     setSelectedRegionIds(isRU && user?.region_id ? new Set([user.region_id]) : new Set());
     setSelectedAreaIds(new Set());
+    setSelectedBankingTypes(new Set());
     setFilters(f => ({
       ...f,
       is_active: '',
@@ -323,7 +329,7 @@ export default function BranchesPage() {
       area_id: '',
       region_ids: isRU && user?.region_id ? [user.region_id] : [],
       area_ids: [],
-      banking_type: '',
+      banking_type: [],
       search: '',
       offset: 0,
     }));
@@ -459,8 +465,8 @@ export default function BranchesPage() {
                 { value: 'CONVENTIONAL', label: 'Conventional' },
                 { value: 'ISLAMIC',      label: 'Islamic'      },
               ]}
-              selected={new Set(filters.banking_type ? [filters.banking_type] : [])}
-              onChange={s => setFilter('banking_type', s.size === 1 ? [...s][0] : '')}
+              selected={selectedBankingTypes}
+              onChange={setSelectedBankingTypes}
               placeholder="All Types"
               style={{ width: 130 }}
             />
@@ -509,7 +515,7 @@ export default function BranchesPage() {
             </div>
 
             {/* Scrollable list */}
-            <div style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}>
+            <div>
               {loading ? (
                 <SkeletonRows/>
               ) : branches.length === 0 ? (

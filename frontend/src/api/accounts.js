@@ -85,15 +85,17 @@ export async function commitBulkUploadAccounts(rows) {
 export async function getAccounts(params = {}) {
   const qs = new URLSearchParams();
   const KEYS = [
-    'branch_id', 'is_active', 'billing_cycle',
-    'scrape_health', 'has_bills', 'recently_changed_days', 'search',
+    'branch_id', 'is_active',
+    'recently_changed_days', 'search',
     'sort_by', 'sort_dir', 'limit', 'offset',
   ];
   KEYS.forEach(k => {
     if (params[k] != null && params[k] !== '') qs.set(k, params[k]);
   });
-  // Array param for multi-select DISCO filter
-  if (Array.isArray(params.provider_ids)) params.provider_ids.forEach(id => qs.append('provider_ids', id));
+  // Array params — sent as repeated ?key=v1&key=v2 for multi-select filters
+  ['provider_ids', 'billing_cycle', 'scrape_health', 'has_bills'].forEach(k => {
+    if (Array.isArray(params[k])) params[k].forEach(v => qs.append(k, v));
+  });
   const res = await request(`/accounts/?${qs.toString()}`);
   if (!res.ok) throw new Error(`Failed to load accounts (${res.status})`);
   return res.json();

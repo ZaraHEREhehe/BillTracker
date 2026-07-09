@@ -48,7 +48,7 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'SKIPPED',  label: 'Skipped'  },
 ];
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 20;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -345,7 +345,7 @@ export default function ScrapingPage() {
   const [bulkResult,     setBulkResult]     = useState(null); // { ok: number, failed: number }
 
   // Reorderable columns
-  const [columnOrder, moveColumn] = useColumnOrder('scraping-table-columns', JOB_COLUMNS_BASE.map(c => c.id));
+  const [columnOrder, moveColumn, resetColumnOrder] = useColumnOrder('scraping-table-columns', JOB_COLUMNS_BASE.map(c => c.id));
 
   // Load providers once for the filter dropdown
   useEffect(() => {
@@ -475,8 +475,11 @@ export default function ScrapingPage() {
           <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px] flex items-center gap-[10px]">
             Scraping Monitor
             {!loading && (
-              <span className="text-[11px] font-semibold text-brand-textFaint tracking-normal">
-                {total} job{total !== 1 ? 's' : ''}
+              <span
+                className="text-[9px] font-bold text-white px-[9px] py-[3px] rounded-full"
+                style={{ background: GRADIENT }}
+              >
+                {total.toLocaleString()} job{total !== 1 ? 's' : ''}
               </span>
             )}
           </div>
@@ -535,10 +538,11 @@ export default function ScrapingPage() {
               style={{ width: 140 }}
             />
           </div>
+          <div className="flex-1"/>
           {hasFilters && (
             <button
               onClick={() => { setSelectedStatuses(new Set()); setSelectedProviderIds(new Set()); setDateFrom(''); setDateTo(''); }}
-              className="flex-shrink-0 text-[9px] text-brand-textFaint hover:text-brand-bad transition-colors ml-auto"
+              className="flex-shrink-0 text-[9px] text-brand-textFaint hover:text-brand-bad transition-colors"
             >
               <i className="fa fa-times mr-[4px]"/>Clear filters
             </button>
@@ -628,6 +632,15 @@ export default function ScrapingPage() {
             className="bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
             style={{ boxShadow: '0 1px 8px rgba(0,0,0,.06)' }}
           >
+            <div className="flex items-center justify-end px-4 pt-[8px]">
+              <button
+                onClick={resetColumnOrder}
+                className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+                title="Restore default column order"
+              >
+                <i className="fa fa-undo text-[8px]"/>Reset columns
+              </button>
+            </div>
             <table className="w-full border-collapse">
               <DraggableTableHead
                 columns={jobColumns}

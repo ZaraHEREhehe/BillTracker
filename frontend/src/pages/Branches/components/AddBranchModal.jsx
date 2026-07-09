@@ -164,7 +164,7 @@ export default function AddBranchModal({ onClose, onSuccess }) {
         </div>
 
         {/* Scrollable form */}
-        <div className="px-5 py-4 space-y-4 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
+        <div className="px-5 py-4 space-y-4 overflow-y-auto flex-1">
           {error && (
             <div className="flex items-start gap-2 bg-brand-bad/10 border border-brand-bad/20 text-brand-bad rounded-[10px] px-3 py-[9px] text-[10px]">
               <i className="fa fa-exclamation-circle mt-[1px] flex-shrink-0"/>

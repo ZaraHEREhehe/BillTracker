@@ -1,11 +1,8 @@
 /**
- * UserAvatarMenu — avatar badge that opens a small profile dropdown.
+ * UserAvatarMenu — settings-gear trigger that opens a small profile dropdown.
  *
  * For Super Admins: includes "Reset System Data" which opens a two-step
  * modal (password re-entry → explicit confirmation of what is wiped).
- *
- * Props:
- *   initials — 1–2 letter string shown in the badge
  */
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,8 +10,7 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { resetData } from '../api/admin';
 
-const GRADIENT       = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
-const GRADIENT_SHADOW = '0 4px 12px rgba(102,126,234,.3)';
+const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
 const WIPED_TABLES = [
   { label: 'bill',                icon: 'fa-file-invoice-dollar', desc: 'All scraped bills'        },
@@ -272,7 +268,7 @@ function ResetModal({ onClose }) {
 // Avatar + dropdown
 // ---------------------------------------------------------------------------
 
-export default function UserAvatarMenu({ initials }) {
+export default function UserAvatarMenu() {
   const { user, isSuperAdmin, isAdmin, isAdminOrAbove } = useAuth();
   const navigate = useNavigate();
   const [open,       setOpen]       = useState(false);
@@ -294,11 +290,10 @@ export default function UserAvatarMenu({ initials }) {
       <div className="relative flex-shrink-0" ref={menuRef}>
         <button
           onClick={() => setOpen(o => !o)}
-          className="w-[38px] h-[38px] rounded-[12px] flex items-center justify-center text-[11px] font-bold text-white cursor-pointer flex-shrink-0 transition-transform hover:scale-105 active:scale-95"
-          style={{ background: GRADIENT, boxShadow: GRADIENT_SHADOW }}
+          className="w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[14px] text-brand-textDim hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] cursor-pointer flex-shrink-0 transition-[background,color] duration-150"
           title="Account menu"
         >
-          {initials}
+          <i className="fa fa-cog"/>
         </button>
 
         {open && (

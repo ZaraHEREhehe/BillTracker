@@ -413,7 +413,7 @@ export default function UsersPage() {
       },
     },
   ];
-  const [usersColumnOrder, moveUsersColumn] = useColumnOrder('users-table-columns', USER_COLUMNS.map(c => c.id));
+  const [usersColumnOrder, moveUsersColumn, resetUsersColumnOrder] = useColumnOrder('users-table-columns', USER_COLUMNS.map(c => c.id));
   const orderedUserColumns = orderColumns(usersColumnOrder, USER_COLUMNS);
   const pagedUsers = users.slice(usersOffset, usersOffset + DEFAULT_PAGE_SIZE);
   const pagedRequests = requests.slice(requestsOffset, requestsOffset + DEFAULT_PAGE_SIZE);
@@ -446,6 +446,13 @@ export default function UsersPage() {
                 </span>
               )}
               <div className="flex-1 h-px bg-brand-border"/>
+              <button
+                onClick={resetUsersColumnOrder}
+                className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors flex-shrink-0"
+                title="Restore default column order"
+              >
+                <i className="fa fa-undo text-[8px]"/>Reset columns
+              </button>
             </div>
 
             <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
@@ -460,7 +467,7 @@ export default function UsersPage() {
                 </div>
               ) : (
                 <>
-                  <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+                  <div className="overflow-x-auto">
                     <table className="w-full border-collapse" style={{ minWidth: 700 }}>
                       <DraggableTableHead
                         columns={USER_COLUMNS}

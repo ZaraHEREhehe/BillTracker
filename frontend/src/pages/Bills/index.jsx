@@ -118,7 +118,7 @@ export default function BillsPage() {
     search:        '',
     sort_by:       'billing_year',
     sort_dir:      'desc',
-    limit:         25,
+    limit:         20,
     offset:        0,
     // Array filters synced from multi-select Sets
     region_ids:    initialRegionId ? [Number(initialRegionId)] : [],
@@ -413,7 +413,7 @@ export default function BillsPage() {
       tdClassName: 'px-4 py-[11px] text-right',
     },
   ];
-  const [columnOrder, moveColumn] = useColumnOrder('bills-table-columns', columns.map(c => c.id));
+  const [columnOrder, moveColumn, resetColumnOrder] = useColumnOrder('bills-table-columns', columns.map(c => c.id));
 
   return (
     <main style={{ padding: '20px 22px 18px' }}>
@@ -560,7 +560,16 @@ export default function BillsPage() {
 
       {/* ── Table card ── */}
       <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
-        <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}>
+        <div className="flex items-center justify-end px-4 pt-[8px]">
+          <button
+            onClick={resetColumnOrder}
+            className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+            title="Restore default column order"
+          >
+            <i className="fa fa-undo text-[8px]"/>Reset columns
+          </button>
+        </div>
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse" style={{ minWidth: 1080 }}>
             <DraggableTableHead
               columns={columns}

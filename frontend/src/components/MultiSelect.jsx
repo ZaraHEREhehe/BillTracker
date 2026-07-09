@@ -6,7 +6,7 @@ export default function MultiSelect({
   onChange,
   placeholder = 'All',
   style,
-  searchable = false,
+  searchable = true,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -36,6 +36,19 @@ export default function MultiSelect({
   const filtered = searchable && query.trim()
     ? options.filter(o => o.label.toLowerCase().includes(query.toLowerCase()))
     : options;
+
+  const allFilteredSelected = filtered.length > 0 && filtered.every(o => selected.has(o.value));
+
+  function toggleSelectAll(e) {
+    e.stopPropagation();
+    const next = new Set(selected);
+    if (allFilteredSelected) {
+      filtered.forEach(o => next.delete(o.value));
+    } else {
+      filtered.forEach(o => next.add(o.value));
+    }
+    onChange(next);
+  }
 
   const count = selected.size;
   const label = count === 0
@@ -86,7 +99,24 @@ export default function MultiSelect({
               </div>
             </div>
           )}
-          <div className="overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
+          {filtered.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleSelectAll}
+              className="w-full flex items-center gap-[8px] px-3 py-[7px] text-[10px] font-semibold text-brand-blueDeep hover:bg-brand-shell transition-colors text-left border-b border-brand-shell flex-shrink-0"
+            >
+              <span
+                className="w-[13px] h-[13px] rounded-[3px] border-[1.5px] flex items-center justify-center flex-shrink-0 transition-colors"
+                style={allFilteredSelected
+                  ? { background: '#667eea', borderColor: '#667eea' }
+                  : { borderColor: 'var(--color-brand-border)' }}
+              >
+                {allFilteredSelected && <i className="fa fa-check text-white" style={{ fontSize: 8 }}/>}
+              </span>
+              {allFilteredSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          )}
+          <div className="overflow-y-auto flex-1">
             {filtered.length === 0 && (
               <div className="px-3 py-2 text-[10px] text-brand-textFaint">No results</div>
             )}

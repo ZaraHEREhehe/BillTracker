@@ -283,7 +283,7 @@ def list_branches(
     area_id:      int | None         = Query(default=None, description="Filter by area"),
     region_ids:   list[int]          = Query(default=[], description="Filter by multiple regions"),
     area_ids:     list[int]          = Query(default=[], description="Filter by multiple areas"),
-    banking_type: BankingType | None = Query(default=None, description="Filter by banking type (CONVENTIONAL or ISLAMIC)"),
+    banking_type: list[BankingType] | None = Query(default=None, description="Filter by banking type(s) (CONVENTIONAL and/or ISLAMIC)"),
     search:       str | None         = Query(default=None, description="Case-insensitive search on branch_name or branch_code"),
     limit:        int                = Query(default=20,   ge=1, le=200),
     offset:       int                = Query(default=0,    ge=0),
@@ -369,8 +369,8 @@ def list_branches(
         query = query.where(Area.area_id.in_(area_ids))
     elif area_id is not None:
         query = query.where(Area.area_id == area_id)
-    if banking_type is not None:
-        query = query.where(Branch.banking_type == banking_type)
+    if banking_type:
+        query = query.where(Branch.banking_type.in_(banking_type))
     if search:
         term = f"%{search}%"
         query = query.where(

@@ -370,7 +370,6 @@ export default function BranchDetailDrawer({ branchId, onClose, onBranchUpdate }
             {/* ── Scrollable body ── */}
             <div
               className="flex-1 overflow-y-auto"
-              style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}
             >
               {/* Branch Details */}
               <div className="px-5 py-4 border-b border-brand-shell">

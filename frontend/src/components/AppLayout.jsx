@@ -18,7 +18,7 @@ export default function AppLayout({ children }) {
       <Sidebar/>
       <div className="flex flex-col flex-1 min-w-0">
         <Header/>
-        <div className="flex-1 min-h-0 overflow-y-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto">
           {children}
         </div>
         <Footer/>

@@ -3,7 +3,7 @@
  * previously duplicated per-page. Same props/signature as the originals so
  * pages only need to swap the import.
  */
-export const DEFAULT_PAGE_SIZE = 25;
+export const DEFAULT_PAGE_SIZE = 20;
 
 export default function Pagination({ total, limit, offset, onChange }) {
   const currentPage = Math.floor(offset / limit) + 1;

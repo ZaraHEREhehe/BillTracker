@@ -8,11 +8,15 @@ import { request } from './client';
 export async function getAlerts(params = {}) {
   const qs = new URLSearchParams();
   const KEYS = [
-    'alert_type', 'severity', 'status', 'entity_type',
+    'entity_type',
     'created_from', 'created_to', 'limit', 'offset',
   ];
   KEYS.forEach(k => {
     if (params[k] != null && params[k] !== '') qs.set(k, params[k]);
+  });
+  // Array params — sent as repeated ?key=v1&key=v2 for multi-select filters
+  ['alert_type', 'severity', 'status'].forEach(k => {
+    if (Array.isArray(params[k])) params[k].forEach(v => qs.append(k, v));
   });
   const res = await request(`/alerts/?${qs.toString()}`);
   if (!res.ok) throw new Error(`Failed to load alerts (${res.status})`);

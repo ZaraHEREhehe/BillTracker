@@ -35,7 +35,7 @@ export default function DashboardPage() {
     try {
       const [sum, dues, jobs] = await Promise.all([
         getSummary(aIds, rIds),
-        getUpcomingDues(aIds, rIds),
+        getUpcomingDues(aIds, rIds, 5),
         getRecentJobs(aIds, rIds),
       ]);
       setSummary(sum);
@@ -66,7 +66,7 @@ export default function DashboardPage() {
   const unpaidPct    = totalBills > 0 ? (unpaidCount  / totalBills) * 100 : 0;
 
   return (
-    <div className="flex gap-4 font-sans" style={{ padding: '20px 22px 18px' }}>
+    <div className="flex gap-4 font-sans mx-auto w-full" style={{ padding: '20px 22px 18px', maxWidth: 1600 }}>
       {/* ── MAIN COLUMN ── */}
       <main className="flex flex-col gap-4 flex-1 min-w-0">
         {/* Error banner */}
@@ -136,7 +136,7 @@ export default function DashboardPage() {
       {/* ── RIGHT PANEL ── */}
       <aside
         className="border border-[rgba(102,126,234,.07)] bg-brand-card rounded-[20px] flex flex-col gap-[20px] flex-shrink-0 overflow-y-auto"
-        style={{ width: 300, padding: '20px 16px', scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}
+        style={{ width: 300, padding: '20px 16px' }}
       >
         <FinancialSummary summary={loading ? null : summary} loading={loading}/>
         <div className="h-px bg-brand-shell"/>

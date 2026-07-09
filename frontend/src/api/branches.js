@@ -20,13 +20,13 @@ export async function searchBranches(query, limit = 8) {
 export async function getBranches(params = {}) {
   const qs = new URLSearchParams();
   if (params.is_active != null && params.is_active !== '') qs.set('is_active', params.is_active);
-  if (params.banking_type) qs.set('banking_type', params.banking_type);
   if (params.search)    qs.set('search',    params.search);
   if (params.limit  != null) qs.set('limit',  String(params.limit));
   if (params.offset != null) qs.set('offset', String(params.offset));
-  // Array params for multi-select region/area filters
-  if (Array.isArray(params.region_ids)) params.region_ids.forEach(id => qs.append('region_ids', id));
-  if (Array.isArray(params.area_ids))   params.area_ids.forEach(id => qs.append('area_ids', id));
+  // Array params for multi-select region/area/banking-type filters
+  if (Array.isArray(params.region_ids))   params.region_ids.forEach(id => qs.append('region_ids', id));
+  if (Array.isArray(params.area_ids))     params.area_ids.forEach(id => qs.append('area_ids', id));
+  if (Array.isArray(params.banking_type)) params.banking_type.forEach(v => qs.append('banking_type', v));
   const res = await request(`/branches/?${qs.toString()}`);
   if (!res.ok) throw new Error(`Failed to load branches (${res.status})`);
   return res.json();

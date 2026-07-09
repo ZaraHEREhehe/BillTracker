@@ -320,22 +320,23 @@ export default function AuditLogsPage() {
   const initEntityId   = searchParams.get('entity_id')   ?? '';
 
   const [filters, setFilters] = useState({
-    entity_type: initEntityType,
-    action:      '',
-    actor_id:    '',
+    entity_type: initEntityType ? [initEntityType] : [],
+    action:      [],
+    actor_id:    [],
     entity_id:   initEntityId,
     date_from:   '',
     date_to:     '',
     search:      '',
-    limit:       25,
+    limit:       20,
     offset:      0,
   });
 
-  // Multi-select sets for entity_type and action
+  // Multi-select sets for entity_type, action, actor
   const [selectedEntityTypes, setSelectedEntityTypes] = useState(
     initEntityType ? new Set([initEntityType]) : new Set()
   );
   const [selectedActions, setSelectedActions] = useState(new Set());
+  const [selectedActorIds, setSelectedActorIds] = useState(new Set());
 
   const [logs,    setLogs]    = useState([]);
   const [total,   setTotal]   = useState(0);
@@ -370,15 +371,16 @@ export default function AuditLogsPage() {
 
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
-  // Sync multi-select sets → single filter fields (backend takes one value)
+  // Sync multi-select sets → array filter fields
   useEffect(() => {
     setFilters(f => ({
       ...f,
-      entity_type: selectedEntityTypes.size === 1 ? [...selectedEntityTypes][0] : '',
-      action:      selectedActions.size      === 1 ? [...selectedActions][0]      : '',
+      entity_type: [...selectedEntityTypes],
+      action:      [...selectedActions],
+      actor_id:    [...selectedActorIds],
       offset: 0,
     }));
-  }, [selectedEntityTypes, selectedActions]);
+  }, [selectedEntityTypes, selectedActions, selectedActorIds]);
 
   function setFilter(key, value) {
     setFilters(f => ({ ...f, [key]: value, offset: 0 }));
@@ -387,20 +389,21 @@ export default function AuditLogsPage() {
   function clearFilters() {
     setSelectedEntityTypes(new Set());
     setSelectedActions(new Set());
+    setSelectedActorIds(new Set());
     setFilters({
-      entity_type: '', action: '', actor_id: '', entity_id: '',
-      date_from: '', date_to: '', search: '', limit: 25, offset: 0,
+      entity_type: [], action: [], actor_id: [], entity_id: '',
+      date_from: '', date_to: '', search: '', limit: 20, offset: 0,
     });
   }
 
   const hasActiveFilters = !!(
-    selectedEntityTypes.size || selectedActions.size || filters.actor_id ||
+    selectedEntityTypes.size || selectedActions.size || selectedActorIds.size ||
     filters.entity_id || filters.date_from || filters.date_to || filters.search
   );
 
   const isDeepLinked = !!(initEntityType && initEntityId);
 
-  const [columnOrder, moveColumn] = useColumnOrder('audit-logs-table-columns', AUDIT_COLUMNS.map(c => c.id));
+  const [columnOrder, moveColumn, resetColumnOrder] = useColumnOrder('audit-logs-table-columns', AUDIT_COLUMNS.map(c => c.id));
   const orderedColumns = orderColumns(columnOrder, AUDIT_COLUMNS);
 
   return (
@@ -450,11 +453,12 @@ export default function AuditLogsPage() {
               style={{ width: 160 }}
             />
 
-            <FilterSelect
-              value={filters.actor_id}
-              onChange={e => setFilter('actor_id', e.target.value)}
-              placeholder="Actor"
+            <MultiSelect
               options={actors.map(a => ({ value: String(a.user_id), label: a.display_name }))}
+              selected={selectedActorIds}
+              onChange={setSelectedActorIds}
+              placeholder="Actor"
+              searchable
               style={{ width: 140 }}
             />
 
@@ -501,15 +505,14 @@ export default function AuditLogsPage() {
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
             {/* Free-text search */}
-            <div className="relative flex-shrink-0">
+            <div className="relative flex-1 min-w-[140px]">
               <i className="fa fa-search absolute left-[9px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="text"
                 value={filters.search}
                 onChange={e => setFilter('search', e.target.value)}
                 placeholder="Search action or entity ID…"
-                className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
-                style={{ width: 210 }}
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
               />
             </div>
 
@@ -546,7 +549,16 @@ export default function AuditLogsPage() {
 
           {/* ── Log list ── */}
           <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
-            <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}>
+            <div className="flex items-center justify-end px-4 pt-[8px]">
+              <button
+                onClick={resetColumnOrder}
+                className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+                title="Restore default column order"
+              >
+                <i className="fa fa-undo text-[8px]"/>Reset columns
+              </button>
+            </div>
+            <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <DraggableTableHead
                   columns={AUDIT_COLUMNS}

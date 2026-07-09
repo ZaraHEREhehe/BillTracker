@@ -278,7 +278,7 @@ function SampleTable() {
       </div>
 
       {/* Spreadsheet grid */}
-      <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+      <div className="overflow-x-auto">
         <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 700 }}>
           <thead>
             <tr>
@@ -844,7 +844,7 @@ export default function BulkUploadModal({ onClose, onImportDone }) {
         {/* Divider */}
         <div className="h-px bg-brand-shell flex-shrink-0"/>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5" style={{ scrollbarWidth: 'thin' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
 
           {/* ── Step 0: Upload ── */}
           {step === 0 && (

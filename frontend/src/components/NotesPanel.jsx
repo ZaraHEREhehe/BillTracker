@@ -100,7 +100,7 @@ export default function NotesPanel({ userId: _userId }) {
           {/* Note list */}
           <div
             className="overflow-y-auto"
-            style={{ maxHeight: 220, scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 #f0f2f6' }}
+            style={{ maxHeight: 220 }}
           >
             {count === 0 ? (
               <p className="text-[10px] text-brand-textFaint text-center py-5 px-4 leading-relaxed">

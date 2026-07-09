@@ -4,19 +4,18 @@
  * Page-specific branding, filters, and widgets live in each page's own
  * content area instead (see AppLayout).
  */
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import NotesPanel     from './NotesPanel';
-import AlertsPanel    from './AlertsPanel';
-import UserAvatarMenu from './UserAvatarMenu';
+import NotesPanel          from './NotesPanel';
+import AlertsPanel         from './AlertsPanel';
+import UserAvatarMenu      from './UserAvatarMenu';
+import ChangePasswordModal from './ChangePasswordModal';
 
 export default function Header() {
   const { user } = useAuth();
   const navigate = useNavigate();
-
-  const initials = user?.full_name
-    ? user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : (user?.username?.slice(0, 2).toUpperCase() ?? 'AK');
+  const [showChangePassword, setShowChangePassword] = useState(false);
 
   return (
     <header
@@ -24,7 +23,7 @@ export default function Header() {
       style={{ height: 56, padding: '0 20px' }}
     >
       <div
-        className="flex items-center gap-[10px] cursor-pointer select-none"
+        className="flex items-center gap-[8px] cursor-pointer select-none"
         onClick={() => navigate('/')}
       >
         <span className="text-[14px] font-extrabold text-brand-text tracking-[-0.3px]">
@@ -35,8 +34,19 @@ export default function Header() {
       <div className="flex items-center gap-2">
         <NotesPanel userId={user?.user_id ?? user?.username ?? 'default'}/>
         <AlertsPanel/>
-        <UserAvatarMenu initials={initials}/>
+        <button
+          onClick={() => setShowChangePassword(true)}
+          title="Change password"
+          className="w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[13px] text-brand-textDim hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-[background,color] duration-150 flex-shrink-0"
+        >
+          <i className="fa fa-key"/>
+        </button>
+        <UserAvatarMenu/>
       </div>
+
+      {showChangePassword && (
+        <ChangePasswordModal onClose={() => setShowChangePassword(false)}/>
+      )}
     </header>
   );
 }

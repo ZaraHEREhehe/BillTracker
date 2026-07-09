@@ -176,7 +176,7 @@ function AccountBillsModal({ account, onClose }) {
         </div>
 
         {/* Bill list */}
-        <div className="flex-1 overflow-y-auto px-4 py-3" style={{ scrollbarWidth: 'thin' }}>
+        <div className="flex-1 overflow-y-auto px-4 py-3">
           {error && (
             <div className="text-[10px] text-brand-bad py-4 text-center">{error}</div>
           )}
@@ -288,18 +288,21 @@ export default function AccountsPage() {
     provider_id:           '',
     provider_ids:          [],
     is_active:             '',
-    billing_cycle:         '',
-    scrape_health:         '',
-    has_bills:             '',
+    billing_cycle:         [],
+    scrape_health:         [],
+    has_bills:             [],
     recently_changed_days: '',
     search:                '',
     sort_by:               'branch_name',
     sort_dir:              'asc',
-    limit:                 25,
+    limit:                 20,
     offset:                0,
   });
   const [searchInput,       setSearchInput]       = useState('');
   const [selectedProviderIds, setSelectedProviderIds] = useState(new Set());
+  const [selectedBillingCycles, setSelectedBillingCycles] = useState(new Set());
+  const [selectedScrapeHealths, setSelectedScrapeHealths] = useState(new Set());
+  const [selectedHasBills,      setSelectedHasBills]      = useState(new Set());
   const searchTimer = useRef(null);
 
   // ── Edit modal ─────────────────────────────────────────────────────────────
@@ -311,14 +314,14 @@ export default function AccountsPage() {
 
   const hasActiveFilters = !!(
     filters.branch_id || selectedProviderIds.size || filters.is_active ||
-    filters.billing_cycle || filters.scrape_health || filters.has_bills ||
+    selectedBillingCycles.size || selectedScrapeHealths.size || selectedHasBills.size ||
     filters.recently_changed_days || searchInput
   );
 
   const sort = { by: filters.sort_by, dir: filters.sort_dir };
 
   // ── Column order (drag-to-reorder, persisted for this session) ─────────────
-  const [order, moveColumn] = useColumnOrder('accounts-table-columns', ACCOUNTS_COLUMN_IDS);
+  const [order, moveColumn, resetColumnOrder] = useColumnOrder('accounts-table-columns', ACCOUNTS_COLUMN_IDS);
 
   // ── Load providers once ────────────────────────────────────────────────────
   useEffect(() => {
@@ -334,9 +337,9 @@ export default function AccountsPage() {
         branch_id:             f.branch_id             || undefined,
         provider_ids:          f.provider_ids          ?? [],
         is_active:             f.is_active !== ''      ? f.is_active : undefined,
-        billing_cycle:         f.billing_cycle         || undefined,
-        scrape_health:         f.scrape_health         || undefined,
-        has_bills:             f.has_bills !== ''      ? f.has_bills : undefined,
+        billing_cycle:         f.billing_cycle         ?? [],
+        scrape_health:         f.scrape_health         ?? [],
+        has_bills:             f.has_bills             ?? [],
         recently_changed_days: f.recently_changed_days || undefined,
         search:                f.search               || undefined,
         sort_by:               f.sort_by,
@@ -356,6 +359,18 @@ export default function AccountsPage() {
   useEffect(() => {
     setFilters(f => ({ ...f, provider_ids: [...selectedProviderIds], provider_id: '', offset: 0 }));
   }, [selectedProviderIds]);
+
+  useEffect(() => {
+    setFilters(f => ({ ...f, billing_cycle: [...selectedBillingCycles], offset: 0 }));
+  }, [selectedBillingCycles]);
+
+  useEffect(() => {
+    setFilters(f => ({ ...f, scrape_health: [...selectedScrapeHealths], offset: 0 }));
+  }, [selectedScrapeHealths]);
+
+  useEffect(() => {
+    setFilters(f => ({ ...f, has_bills: [...selectedHasBills], offset: 0 }));
+  }, [selectedHasBills]);
 
   useEffect(() => { fetchAccounts(filters); }, [filters, fetchAccounts]);
 
@@ -377,10 +392,13 @@ export default function AccountsPage() {
     setSearchInput('');
     clearTimeout(searchTimer.current);
     setSelectedProviderIds(new Set());
+    setSelectedBillingCycles(new Set());
+    setSelectedScrapeHealths(new Set());
+    setSelectedHasBills(new Set());
     setFilters(f => ({
       ...f,
       branch_id: '', branch_name: '', provider_id: '', provider_ids: [], is_active: '',
-      billing_cycle: '', scrape_health: '', has_bills: '',
+      billing_cycle: [], scrape_health: [], has_bills: [],
       recently_changed_days: '', search: '', offset: 0,
     }));
   }
@@ -607,24 +625,21 @@ export default function AccountsPage() {
               style={{ width: 148 }}
             />
 
-            <FilterSelect
-              value={filters.billing_cycle}
-              onChange={e => setFilter('billing_cycle', e.target.value)}
-              placeholder="Billing Cycle"
+            <MultiSelect
               options={[
                 { value: 'MONTHLY',   label: 'Monthly'    },
                 { value: 'BIMONTHLY', label: 'Bi-Monthly' },
                 { value: 'QUARTERLY', label: 'Quarterly'  },
               ]}
-              style={{ width: 122 }}
+              selected={selectedBillingCycles}
+              onChange={setSelectedBillingCycles}
+              placeholder="Billing Cycle"
+              style={{ width: 130 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <FilterSelect
-              value={filters.scrape_health}
-              onChange={e => setFilter('scrape_health', e.target.value)}
-              placeholder="Scrape Health"
+            <MultiSelect
               options={[
                 { value: 'SUCCESS',  label: 'Healthy'  },
                 { value: 'FAILED',   label: 'Failed'   },
@@ -632,18 +647,21 @@ export default function AccountsPage() {
                 { value: 'RUNNING',  label: 'Running'  },
                 { value: 'NEVER',    label: 'Never run'},
               ]}
-              style={{ width: 122 }}
+              selected={selectedScrapeHealths}
+              onChange={setSelectedScrapeHealths}
+              placeholder="Scrape Health"
+              style={{ width: 134 }}
             />
 
-            <FilterSelect
-              value={filters.has_bills}
-              onChange={e => setFilter('has_bills', e.target.value)}
-              placeholder="Bills?"
+            <MultiSelect
               options={[
-                { value: 'true',  label: 'Has bills'  },
-                { value: 'false', label: 'No bills'   },
+                { value: true,  label: 'Has bills'  },
+                { value: false, label: 'No bills'   },
               ]}
-              style={{ width: 98 }}
+              selected={selectedHasBills}
+              onChange={setSelectedHasBills}
+              placeholder="Bills"
+              style={{ width: 110 }}
             />
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
@@ -693,7 +711,16 @@ export default function AccountsPage() {
 
           {/* ── Table card ── */}
           <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
-            <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#d0d0d8 #f0f2f6' }}>
+            <div className="flex items-center justify-end px-4 pt-[8px]">
+              <button
+                onClick={resetColumnOrder}
+                className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
+                title="Restore default column order"
+              >
+                <i className="fa fa-undo text-[8px]"/>Reset columns
+              </button>
+            </div>
+            <div className="overflow-x-auto">
               <table className="w-full border-collapse" style={{ minWidth: 1080 }}>
                 <DraggableTableHead
                   columns={columns}

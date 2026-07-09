@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getAlerts, acknowledgeAlert, resolveAlert } from '../../api/alerts';
 import MultiSelect from '../../components/MultiSelect';
 import Pagination from '../../components/table/Pagination';
+import BillDetailDrawer from '../Bills/components/BillDetailDrawer';
 
 // ---------------------------------------------------------------------------
 // Constants & helpers
@@ -112,10 +113,11 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
   );
 }
 
-function AlertCard({ alert, onAcknowledge, onResolve }) {
+function AlertCard({ alert, onAcknowledge, onResolve, onBillClick }) {
   const sev        = SEVERITY_META[alert.severity]  ?? SEVERITY_META.INFO;
   const statusMeta = STATUS_META[alert.status]      ?? STATUS_META.OPEN;
   const typeLabel  = TYPE_LABELS[alert.alert_type]  ?? alert.alert_type;
+  const isBill     = alert.entity_type === 'bill';
   const url        = entityUrl(alert);
   const label      = entityLabel(alert);
   const canAck     = alert.status === 'OPEN';
@@ -157,7 +159,7 @@ function AlertCard({ alert, onAcknowledge, onResolve }) {
         <div className="flex items-center gap-[10px]">
           {url && label && (
             <button
-              onClick={() => navigate(url)}
+              onClick={() => isBill ? onBillClick(alert.entity_id) : navigate(url)}
               className="flex items-center gap-[5px] text-[9px] text-brand-blueDeep hover:underline font-semibold"
             >
               <i className="fa fa-external-link-alt text-[9px]"/>
@@ -201,7 +203,7 @@ function AlertCard({ alert, onAcknowledge, onResolve }) {
   );
 }
 
-function SeveritySection({ severity, alerts, onAcknowledge, onResolve }) {
+function SeveritySection({ severity, alerts, onAcknowledge, onResolve, onBillClick }) {
   if (alerts.length === 0) return null;
   const meta = SEVERITY_META[severity];
 
@@ -233,6 +235,7 @@ function SeveritySection({ severity, alerts, onAcknowledge, onResolve }) {
             alert={a}
             onAcknowledge={onAcknowledge}
             onResolve={onResolve}
+            onBillClick={onBillClick}
           />
         ))}
       </div>
@@ -244,7 +247,7 @@ function SeveritySection({ severity, alerts, onAcknowledge, onResolve }) {
 // Page
 // ---------------------------------------------------------------------------
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 20;
 
 export default function AlertsPage() {
   const navigate  = useNavigate();
@@ -256,16 +259,19 @@ export default function AlertsPage() {
   const [selectedTypes,      setSelectedTypes]      = useState(new Set());
   const [dateFrom,   setDateFrom]   = useState(searchParams.get('from') ?? '');
   const [dateTo,     setDateTo]     = useState(searchParams.get('to')   ?? '');
-  // Single-value derived from sets (backend accepts one at a time for now)
-  const severity    = selectedSeverities.size === 1 ? [...selectedSeverities][0] : '';
-  const alertStatus = selectedStatuses2.size  === 1 ? [...selectedStatuses2][0]  : '';
-  const alertType   = selectedTypes.size      === 1 ? [...selectedTypes][0]      : '';
+  // Arrays derived from the multi-select sets — backend combines each with OR.
+  const severity    = [...selectedSeverities];
+  const alertStatus = [...selectedStatuses2];
+  const alertType   = [...selectedTypes];
 
   const [alerts,  setAlerts]  = useState([]);
   const [total,   setTotal]   = useState(0);
   const [offset,  setOffset]  = useState(0);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
+  // Opened in-place as a drawer (not a navigation) so the user's scroll
+  // position and filters on this page are never lost.
+  const [activeBillId, setActiveBillId] = useState(null);
 
   const load = useCallback(async (off = 0) => {
     setLoading(true);
@@ -274,9 +280,9 @@ export default function AlertsPage() {
       const params = {
         limit:  PAGE_SIZE,
         offset: off,
-        ...(severity    && { severity }),
-        ...(alertStatus && { status: alertStatus }),
-        ...(alertType   && { alert_type: alertType }),
+        ...(severity.length    && { severity }),
+        ...(alertStatus.length && { status: alertStatus }),
+        ...(alertType.length   && { alert_type: alertType }),
         ...(dateFrom    && { created_from: dateFrom }),
         ...(dateTo      && { created_to: dateTo }),
       };
@@ -289,20 +295,20 @@ export default function AlertsPage() {
     } finally {
       setLoading(false);
     }
-  }, [severity, alertStatus, alertType, dateFrom, dateTo]);  // eslint-disable-line
+  }, [selectedSeverities, selectedStatuses2, selectedTypes, dateFrom, dateTo]);  // eslint-disable-line
 
   useEffect(() => { load(0); }, [load]);
 
   // Sync filters to URL params.
   useEffect(() => {
     const p = {};
-    if (severity)    p.severity    = severity;
-    if (alertStatus) p.status      = alertStatus;
-    if (alertType)   p.alert_type  = alertType;
+    if (severity.length)    p.severity    = severity;
+    if (alertStatus.length) p.status      = alertStatus;
+    if (alertType.length)   p.alert_type  = alertType;
     if (dateFrom)    p.from        = dateFrom;
     if (dateTo)      p.to          = dateTo;
     setSearchParams(p, { replace: true });
-  }, [severity, alertStatus, alertType, dateFrom, dateTo, setSearchParams]);  // eslint-disable-line
+  }, [selectedSeverities, selectedStatuses2, selectedTypes, dateFrom, dateTo, setSearchParams]);  // eslint-disable-line
 
   const handleAcknowledge = async (alertId) => {
     // Optimistic update.
@@ -461,9 +467,9 @@ export default function AlertsPage() {
 
           {!loading && !error && alerts.length > 0 && (
             <div className="flex flex-col gap-[28px]">
-              <SeveritySection severity="CRITICAL" alerts={critical} onAcknowledge={handleAcknowledge} onResolve={handleResolve}/>
-              <SeveritySection severity="WARNING"  alerts={warning}  onAcknowledge={handleAcknowledge} onResolve={handleResolve}/>
-              <SeveritySection severity="INFO"     alerts={info}     onAcknowledge={handleAcknowledge} onResolve={handleResolve}/>
+              <SeveritySection severity="CRITICAL" alerts={critical} onAcknowledge={handleAcknowledge} onResolve={handleResolve} onBillClick={setActiveBillId}/>
+              <SeveritySection severity="WARNING"  alerts={warning}  onAcknowledge={handleAcknowledge} onResolve={handleResolve} onBillClick={setActiveBillId}/>
+              <SeveritySection severity="INFO"     alerts={info}     onAcknowledge={handleAcknowledge} onResolve={handleResolve} onBillClick={setActiveBillId}/>
             </div>
           )}
 
@@ -474,6 +480,14 @@ export default function AlertsPage() {
             </div>
           )}
         </div>
+
+      {activeBillId && (
+        <BillDetailDrawer
+          billId={activeBillId}
+          onClose={() => setActiveBillId(null)}
+          onStatusChange={() => {}}
+        />
+      )}
     </main>
   );
 }

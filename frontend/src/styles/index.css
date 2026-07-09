@@ -29,6 +29,18 @@
   --color-bad:         #DE4B45;
 }
 
+/* Scrollbars stay fully functional (scroll via wheel/drag/keyboard) but are
+   never visually rendered — app-wide, Firefox + Chromium/WebKit. */
+html, * {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
 /* Kill enter-slide animations for users who prefer reduced motion.
    Opacity fallback is handled by the `both` fill-mode (element stays
    at opacity:0 → instantly jumps to opacity:1 with animation:none). */

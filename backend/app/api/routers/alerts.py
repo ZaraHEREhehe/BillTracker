@@ -148,9 +148,9 @@ def get_unread_count(
 
 @router.get("/", response_model=AlertsPage)
 def list_alerts(
-    alert_type:   AlertType | None   = Query(default=None),
-    severity:     AlertSeverity | None = Query(default=None),
-    alert_status: AlertStatus | None  = Query(default=None, alias="status"),
+    alert_type:   list[AlertType] | None   = Query(default=None),
+    severity:     list[AlertSeverity] | None = Query(default=None),
+    alert_status: list[AlertStatus] | None  = Query(default=None, alias="status"),
     entity_type:  str | None          = Query(default=None),
     created_from: datetime | None     = Query(default=None),
     created_to:   datetime | None     = Query(default=None),
@@ -186,9 +186,9 @@ def list_alerts(
     where = [Alert.alert_type != AlertType.SCRAPE_FAILURE]
     if _region_scope is not None:
         where.append(Region.region_id == _region_scope)
-    if alert_type   is not None: where.append(Alert.alert_type == alert_type)
-    if severity      is not None: where.append(Alert.severity   == severity)
-    if alert_status  is not None: where.append(Alert.status     == alert_status)
+    if alert_type:   where.append(Alert.alert_type.in_(alert_type))
+    if severity:     where.append(Alert.severity.in_(severity))
+    if alert_status: where.append(Alert.status.in_(alert_status))
     if entity_type   is not None: where.append(Alert.entity_type == entity_type)
     if created_from  is not None: where.append(Alert.created_at >= created_from)
     if created_to    is not None: where.append(Alert.created_at <= created_to)
