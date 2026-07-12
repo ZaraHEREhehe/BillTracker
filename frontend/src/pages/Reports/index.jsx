@@ -537,18 +537,16 @@ function RecentReports({ refreshKey }) {
 
   return (
     <div
-      className="bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
+      className="relative bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
       style={{ boxShadow: '0 1px 8px rgba(0,0,0,.05)' }}
     >
-      <div className="flex items-center justify-end px-4 pt-[8px]">
-        <button
-          onClick={resetColumnOrder}
-          className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
-          title="Restore default column order"
-        >
-          <i className="fa fa-undo text-[8px]"/>Reset columns
-        </button>
-      </div>
+      <button
+        onClick={resetColumnOrder}
+        title="Restore default column order"
+        className="absolute top-[10px] right-[12px] z-10 w-[26px] h-[26px] rounded-[8px] flex items-center justify-center text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
+      >
+        <i className="fa fa-undo text-[9px]"/>
+      </button>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <DraggableTableHead
@@ -657,7 +655,7 @@ export default function ReportsPage() {
 
         {/* ── Page title (page-specific — lives in content, not the global header) ── */}
         <div className="mb-4">
-          <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px]">
+          <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
             Reports
           </div>
         </div>

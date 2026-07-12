@@ -7,7 +7,7 @@
  *   - Dense, polished job list — status pills, truncated error, expandable row, Retry action
  *   - Empty state when no failed/retrying jobs
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getScrapingSummary, getScrapingJobs, retryJob } from '../../api/scraping';
 import { getProviders } from '../../api/providers';
@@ -328,6 +328,9 @@ export default function ScrapingPage() {
   const [selectedProviderIds, setSelectedProviderIds] = useState(() => new Set(searchParams.getAll('provider_id')));
   const [dateFrom,            setDateFrom]            = useState(searchParams.get('from') ?? '');
   const [dateTo,              setDateTo]              = useState(searchParams.get('to')   ?? '');
+  const [searchInput,         setSearchInput]        = useState(searchParams.get('search') ?? '');
+  const [search,              setSearch]             = useState(searchParams.get('search') ?? '');
+  const searchTimer = useRef(null);
 
   // Data
   const [summary,  setSummary]  = useState(null);
@@ -376,6 +379,7 @@ export default function ScrapingPage() {
         provider_ids: [...selectedProviderIds].map(Number),
         ...(dateFrom && { date_from: dateFrom }),
         ...(dateTo   && { date_to:   dateTo   }),
+        ...(search   && { search }),
       };
       const data = await getScrapingJobs(params);
       setJobs(data.items ?? []);
@@ -388,7 +392,7 @@ export default function ScrapingPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedStatuses, selectedProviderIds, dateFrom, dateTo]);
+  }, [selectedStatuses, selectedProviderIds, dateFrom, dateTo, search]);
 
   useEffect(() => { load(0); }, [load]);
 
@@ -399,10 +403,18 @@ export default function ScrapingPage() {
     [...selectedProviderIds].forEach(id => p.append('provider_id', id));
     if (dateFrom) p.set('from', dateFrom);
     if (dateTo)   p.set('to', dateTo);
+    if (search)   p.set('search', search);
     setSearchParams(p, { replace: true });
-  }, [selectedStatuses, selectedProviderIds, dateFrom, dateTo, setSearchParams]);
+  }, [selectedStatuses, selectedProviderIds, dateFrom, dateTo, search, setSearchParams]);
 
-  const hasFilters = !!(selectedStatuses.size || selectedProviderIds.size || dateFrom || dateTo);
+  // Debounce the search box: wait 350 ms of quiet before firing the API call.
+  function handleSearchChange(val) {
+    setSearchInput(val);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => setSearch(val), 350);
+  }
+
+  const hasFilters = !!(selectedStatuses.size || selectedProviderIds.size || dateFrom || dateTo || searchInput);
 
   // After a successful retry, optimistically update the row and refresh summary counts
   const handleRetry = useCallback(async (jobId) => {
@@ -472,7 +484,7 @@ export default function ScrapingPage() {
       {/* ── Page title (page-specific — lives in content, not the global header) ── */}
       <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
         <div>
-          <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px] flex items-center gap-[10px]">
+          <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px] flex items-center gap-[10px]">
             Scraping Monitor
             {!loading && (
               <span
@@ -502,25 +514,40 @@ export default function ScrapingPage() {
 
       {/* ── Filters (page-specific, directly above the table) ── */}
       <div className="mb-4">
-        <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 shadow-[0_2px_8px_rgba(26,26,46,.04)] flex-wrap">
-          <MultiSelect
-            options={STATUS_FILTER_OPTIONS}
-            selected={selectedStatuses}
-            onChange={setSelectedStatuses}
-            placeholder="All Statuses"
-            style={{ width: 160 }}
-          />
+        <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+          {/* Search — leads the bar, proportionally wider */}
+          <div className="relative flex-[1.6] min-w-[150px]">
+            <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
+            <input
+              type="text"
+              value={searchInput}
+              onChange={e => handleSearchChange(e.target.value)}
+              placeholder="Search consumer no. or provider"
+              className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+            />
+          </div>
           <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-          <MultiSelect
-            options={providers.map(p => ({ value: String(p.provider_id), label: p.provider_name }))}
-            selected={selectedProviderIds}
-            onChange={setSelectedProviderIds}
-            placeholder="All Providers"
-            searchable
-            style={{ width: 190 }}
-          />
+          <div className="flex-1 min-w-0">
+            <MultiSelect
+              options={STATUS_FILTER_OPTIONS}
+              selected={selectedStatuses}
+              onChange={setSelectedStatuses}
+              placeholder="All Statuses"
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <MultiSelect
+              options={providers.map(p => ({ value: String(p.provider_id), label: p.provider_name }))}
+              selected={selectedProviderIds}
+              onChange={setSelectedProviderIds}
+              placeholder="All Providers"
+              searchable
+              style={{ width: '100%' }}
+            />
+          </div>
           <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-          <div className="flex items-center gap-[6px]">
+          <div className="flex items-center gap-[6px] flex-shrink-0">
             <span className="text-[10px] text-brand-textFaint flex-shrink-0">From</span>
             <input
               type="date"
@@ -538,15 +565,22 @@ export default function ScrapingPage() {
               style={{ width: 140 }}
             />
           </div>
-          <div className="flex-1"/>
           {hasFilters && (
             <button
-              onClick={() => { setSelectedStatuses(new Set()); setSelectedProviderIds(new Set()); setDateFrom(''); setDateTo(''); }}
+              onClick={() => { setSelectedStatuses(new Set()); setSelectedProviderIds(new Set()); setDateFrom(''); setDateTo(''); setSearchInput(''); clearTimeout(searchTimer.current); setSearch(''); }}
               className="flex-shrink-0 text-[9px] text-brand-textFaint hover:text-brand-bad transition-colors"
             >
               <i className="fa fa-times mr-[4px]"/>Clear filters
             </button>
           )}
+          <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+          <button
+            onClick={resetColumnOrder}
+            title="Restore default column order"
+            className="flex-shrink-0 w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
+          >
+            <i className="fa fa-undo text-[10px]"/>
+          </button>
         </div>
       </div>
 
@@ -632,15 +666,6 @@ export default function ScrapingPage() {
             className="bg-brand-card rounded-[20px] border border-brand-border overflow-hidden"
             style={{ boxShadow: '0 1px 8px rgba(0,0,0,.06)' }}
           >
-            <div className="flex items-center justify-end px-4 pt-[8px]">
-              <button
-                onClick={resetColumnOrder}
-                className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
-                title="Restore default column order"
-              >
-                <i className="fa fa-undo text-[8px]"/>Reset columns
-              </button>
-            </div>
             <table className="w-full border-collapse">
               <DraggableTableHead
                 columns={jobColumns}

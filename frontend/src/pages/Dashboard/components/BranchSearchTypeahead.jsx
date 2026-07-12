@@ -5,9 +5,11 @@ import { searchBranches } from '../../../api/branches';
 /**
  * Search input with live typeahead dropdown.
  * Results come from GET /branches/?search=X (debounced 300 ms).
- * Selecting a result navigates to /branches/:id.
+ * Selecting a result calls `onSelect(branch_id)` when provided (so the caller can
+ * open a branch drawer in-place); otherwise it falls back to navigating to
+ * /branches/:id.
  */
-export default function BranchSearchTypeahead() {
+export default function BranchSearchTypeahead({ onSelect }) {
   const [query,   setQuery]   = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -57,7 +59,8 @@ export default function BranchSearchTypeahead() {
   }, []);
 
   const handleSelect = (branch) => {
-    navigate(`/branches/${branch.branch_id}`);
+    if (onSelect) onSelect(branch.branch_id);
+    else navigate(`/branches/${branch.branch_id}`);
     setQuery('');
     setOpen(false);
     setResults([]);

@@ -587,10 +587,11 @@ export default function AccountsPage() {
               {isSuperAdmin() && (<>
                 <button
                   onClick={() => setShowBulkUpload(true)}
-                  className="flex items-center gap-[6px] h-[36px] px-[12px] rounded-[12px] border-[1.5px] border-brand-border text-[10px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+                  title="Bulk upload accounts from Excel"
+                  className="flex flex-col items-center justify-center gap-[2px] w-[54px] h-[44px] rounded-[12px] border-[1.5px] border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
                 >
-                  <i className="fa fa-upload text-[9px]"/>
-                  Bulk Upload
+                  <i className="fa fa-upload text-[13px]"/>
+                  <span className="text-[8px] font-bold uppercase tracking-[0.3px] leading-none">Upload</span>
                 </button>
                 <button
                   onClick={() => setShowAddModal(true)}
@@ -604,8 +605,22 @@ export default function AccountsPage() {
             </div>
           </div>
 
-          {/* ── Filter bar ── */}
+          {/* ── Filter bar — search leads (proportionally wider), every dropdown
+                 flex-grows to an equal share so the row fills edge to edge with no gap ── */}
           <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+
+            <div className="relative flex-[1.6] min-w-[150px]">
+              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
+              <input
+                type="text"
+                value={searchInput}
+                onChange={e => handleSearchChange(e.target.value)}
+                placeholder="Search consumer / reference no."
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+              />
+            </div>
+
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
             {/* Branch typeahead */}
             <BranchSelector
@@ -614,55 +629,61 @@ export default function AccountsPage() {
               onClear={handleBranchClear}
             />
 
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
+                selected={selectedProviderIds}
+                onChange={setSelectedProviderIds}
+                placeholder="All DISCOs"
+                searchable
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={[
+                  { value: 'MONTHLY',   label: 'Monthly'    },
+                  { value: 'BIMONTHLY', label: 'Bi-Monthly' },
+                  { value: 'QUARTERLY', label: 'Quarterly'  },
+                ]}
+                selected={selectedBillingCycles}
+                onChange={setSelectedBillingCycles}
+                placeholder="Billing Cycle"
+                style={{ width: '100%' }}
+              />
+            </div>
+
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <MultiSelect
-              options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
-              selected={selectedProviderIds}
-              onChange={setSelectedProviderIds}
-              placeholder="All DISCOs"
-              searchable
-              style={{ width: 148 }}
-            />
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={[
+                  { value: 'SUCCESS',  label: 'Healthy'  },
+                  { value: 'FAILED',   label: 'Failed'   },
+                  { value: 'RETRYING', label: 'Retrying' },
+                  { value: 'RUNNING',  label: 'Running'  },
+                  { value: 'NEVER',    label: 'Never run'},
+                ]}
+                selected={selectedScrapeHealths}
+                onChange={setSelectedScrapeHealths}
+                placeholder="Scrape Health"
+                style={{ width: '100%' }}
+              />
+            </div>
 
-            <MultiSelect
-              options={[
-                { value: 'MONTHLY',   label: 'Monthly'    },
-                { value: 'BIMONTHLY', label: 'Bi-Monthly' },
-                { value: 'QUARTERLY', label: 'Quarterly'  },
-              ]}
-              selected={selectedBillingCycles}
-              onChange={setSelectedBillingCycles}
-              placeholder="Billing Cycle"
-              style={{ width: 130 }}
-            />
-
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-            <MultiSelect
-              options={[
-                { value: 'SUCCESS',  label: 'Healthy'  },
-                { value: 'FAILED',   label: 'Failed'   },
-                { value: 'RETRYING', label: 'Retrying' },
-                { value: 'RUNNING',  label: 'Running'  },
-                { value: 'NEVER',    label: 'Never run'},
-              ]}
-              selected={selectedScrapeHealths}
-              onChange={setSelectedScrapeHealths}
-              placeholder="Scrape Health"
-              style={{ width: 134 }}
-            />
-
-            <MultiSelect
-              options={[
-                { value: true,  label: 'Has bills'  },
-                { value: false, label: 'No bills'   },
-              ]}
-              selected={selectedHasBills}
-              onChange={setSelectedHasBills}
-              placeholder="Bills"
-              style={{ width: 110 }}
-            />
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={[
+                  { value: true,  label: 'Has bills'  },
+                  { value: false, label: 'No bills'   },
+                ]}
+                selected={selectedHasBills}
+                onChange={setSelectedHasBills}
+                placeholder="Bills"
+                style={{ width: '100%' }}
+              />
+            </div>
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
@@ -684,20 +705,6 @@ export default function AccountsPage() {
               ))}
             </div>
 
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-            {/* Search — grows to fill remaining space */}
-            <div className="relative flex-1 min-w-[140px]">
-              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
-              <input
-                type="text"
-                value={searchInput}
-                onChange={e => handleSearchChange(e.target.value)}
-                placeholder="Search consumer / reference no."
-                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
-              />
-            </div>
-
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
@@ -707,19 +714,20 @@ export default function AccountsPage() {
                 Clear
               </button>
             )}
+
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
+            <button
+              onClick={resetColumnOrder}
+              title="Restore default column order"
+              className="flex-shrink-0 w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
+            >
+              <i className="fa fa-undo text-[10px]"/>
+            </button>
           </div>
 
           {/* ── Table card ── */}
           <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
-            <div className="flex items-center justify-end px-4 pt-[8px]">
-              <button
-                onClick={resetColumnOrder}
-                className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
-                title="Restore default column order"
-              >
-                <i className="fa fa-undo text-[8px]"/>Reset columns
-              </button>
-            </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse" style={{ minWidth: 1080 }}>
                 <DraggableTableHead

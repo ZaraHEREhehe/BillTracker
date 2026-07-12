@@ -48,7 +48,9 @@ function Badge({ children, color = '#667eea', bg }) {
 
 function RegionHeader({ name, count }) {
   return (
-    <div className="flex items-center gap-3 px-5 py-[7px] bg-brand-shell border-b border-brand-border sticky top-0 z-[5]">
+    // Opaque light blue-grey (matches the table-header tint used on other tabs);
+    // must be opaque because this header is sticky and rows scroll beneath it.
+    <div className="flex items-center gap-3 px-5 py-[7px] bg-[#f5f7fd] border-b border-brand-border sticky top-0 z-[5]">
       <span className="text-[9px] font-bold text-brand-textFaint uppercase tracking-[1.2px] whitespace-nowrap">
         {name}
       </span>
@@ -388,8 +390,8 @@ export default function BranchesPage() {
           {/* ── Page header (page-specific — lives in content, not the global header) ── */}
           <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[16px]">
             <div>
-              <div className="flex items-center gap-[10px]">
-                <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px]">
+              <div className="flex items-center gap-[10px] flex-wrap">
+                <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
                   Branch Network
                 </div>
                 {!loading && (
@@ -400,6 +402,19 @@ export default function BranchesPage() {
                     {total.toLocaleString()}
                   </span>
                 )}
+                {/* Health-dot legend — relocated here from a full-width strip above the list */}
+                <div className="flex items-center gap-[12px] pl-[6px]">
+                  {[
+                    { color: '#DE4B45', label: 'Has overdue' },
+                    { color: '#2FA86A', label: 'Healthy'     },
+                    { color: '#cbd5e1', label: 'Inactive'    },
+                  ].map(({ color, label }) => (
+                    <div key={label} className="flex items-center gap-[5px]">
+                      <div className="w-[6px] h-[6px] rounded-full flex-shrink-0" style={{ background: color }}/>
+                      <span className="text-[9px] text-brand-textFaint">{label}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -408,10 +423,11 @@ export default function BranchesPage() {
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   onClick={() => setShowUploadModal(true)}
-                  className="flex items-center gap-[6px] h-[36px] px-4 rounded-[11px] border-[1.5px] border-brand-border text-[10px] font-semibold text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+                  title="Bulk upload branches from Excel"
+                  className="flex flex-col items-center justify-center gap-[2px] w-[54px] h-[44px] rounded-[12px] border-[1.5px] border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
                 >
-                  <i className="fa fa-upload text-[9px]"/>
-                  Upload Excel
+                  <i className="fa fa-upload text-[13px]"/>
+                  <span className="text-[8px] font-bold uppercase tracking-[0.3px] leading-none">Upload</span>
                 </button>
                 <button
                   onClick={() => setShowAddModal(true)}
@@ -425,55 +441,10 @@ export default function BranchesPage() {
             )}
           </div>
 
-          {/* ── Filter bar ── */}
+          {/* ── Filter bar — search leads (proportionally wider), every dropdown
+                 flex-grows to an equal share so the row fills edge to edge with no gap ── */}
           <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
-            <ActiveToggle
-              value={filters.is_active}
-              onChange={v => setFilter('is_active', v)}
-            />
-
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-            {isRU ? (
-              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-shrink-0 select-none">
-                <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
-                <span>{lockedRegionDesc ?? `Region ${filters.region_id}`}</span>
-              </div>
-            ) : (
-              <MultiSelect
-                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
-                selected={selectedRegionIds}
-                onChange={handleRegionChange}
-                placeholder="All Regions"
-                searchable
-                style={{ width: 148 }}
-              />
-            )}
-            <MultiSelect
-              options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
-              selected={selectedAreaIds}
-              onChange={setSelectedAreaIds}
-              placeholder="All Areas"
-              searchable
-              style={{ width: 140 }}
-            />
-
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-            <MultiSelect
-              options={[
-                { value: 'CONVENTIONAL', label: 'Conventional' },
-                { value: 'ISLAMIC',      label: 'Islamic'      },
-              ]}
-              selected={selectedBankingTypes}
-              onChange={setSelectedBankingTypes}
-              placeholder="All Types"
-              style={{ width: 130 }}
-            />
-
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-            <div className="relative flex-1 min-w-[140px]">
+            <div className="relative flex-[1.6] min-w-[150px]">
               <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
               <input
                 type="text"
@@ -483,6 +454,57 @@ export default function BranchesPage() {
                 className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
               />
             </div>
+
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
+            {isRU ? (
+              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-1 min-w-0 select-none">
+                <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
+                <span className="truncate">{lockedRegionDesc ?? `Region ${filters.region_id}`}</span>
+              </div>
+            ) : (
+              <div className="flex-1 min-w-0">
+                <MultiSelect
+                  options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
+                  selected={selectedRegionIds}
+                  onChange={handleRegionChange}
+                  placeholder="All Regions"
+                  searchable
+                  style={{ width: '100%' }}
+                />
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
+                selected={selectedAreaIds}
+                onChange={setSelectedAreaIds}
+                placeholder="All Areas"
+                searchable
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={[
+                  { value: 'CONVENTIONAL', label: 'Conventional' },
+                  { value: 'ISLAMIC',      label: 'Islamic'      },
+                ]}
+                selected={selectedBankingTypes}
+                onChange={setSelectedBankingTypes}
+                placeholder="All Types"
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
+            {/* Active/Inactive toggle — pinned to the end for cross-tab consistency */}
+            <ActiveToggle
+              value={filters.is_active}
+              onChange={v => setFilter('is_active', v)}
+            />
 
             {hasActiveFilters && (
               <button
@@ -495,24 +517,8 @@ export default function BranchesPage() {
             )}
           </div>
 
-          {/* ── Legend + list card ── */}
+          {/* ── List card ── */}
           <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
-
-            {/* Compact legend row */}
-            <div className="flex items-center gap-4 px-5 py-[7px] border-b border-brand-shell flex-shrink-0">
-              {[
-                { color: '#DE4B45', label: 'Has overdue' },
-                { color: '#2FA86A', label: 'Healthy'     },
-                { color: '#cbd5e1', label: 'Inactive'    },
-              ].map(({ color, label }) => (
-                <div key={label} className="flex items-center gap-[5px]">
-                  <div className="w-[6px] h-[6px] rounded-full flex-shrink-0" style={{ background: color }}/>
-                  <span className="text-[9px] text-brand-textFaint">{label}</span>
-                </div>
-              ))}
-              <div className="flex-1"/>
-              <span className="text-[9px] text-brand-textFaint">Click a row to view accounts & bills</span>
-            </div>
 
             {/* Scrollable list */}
             <div>

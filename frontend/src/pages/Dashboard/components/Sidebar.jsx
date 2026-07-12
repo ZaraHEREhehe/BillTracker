@@ -9,11 +9,11 @@ const COLLAPSED_W  = 72;
 
 // Each item declares which roles can see it (omit → visible to all)
 const NAV_ITEMS = [
-  { icon: 'fa-th-large',            title: 'Dashboard',  path: '/'          },
+  { icon: 'fa-tachometer-alt',      title: 'Dashboard',  path: '/'          },
   { icon: 'fa-file-invoice-dollar', title: 'Bills',      path: '/bills'     },
-  { icon: 'fa-code-branch',         title: 'Branches',   path: '/branches'  },
-  { icon: 'fa-plug',                title: 'Accounts',   path: '/accounts'  },
-  { icon: 'fa-spider',              title: 'Scraping',   path: '/scraping', roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { icon: 'fa-building',            title: 'Branches',   path: '/branches'  },
+  { icon: 'fa-id-card',            title: 'Accounts',   path: '/accounts'  },
+  { icon: 'fa-robot',              title: 'Scraping',   path: '/scraping', roles: ['SUPER_ADMIN', 'ADMIN'] },
   { icon: 'fa-chart-bar',            title: 'Reports',    path: '/reports'   },
   { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs', roles: ['SUPER_ADMIN'] },
 ];
@@ -77,15 +77,21 @@ export default function Sidebar() {
 
   return (
     <nav
-      className="bg-brand-card border-r border-brand-border flex flex-col py-[22px] gap-[2px] flex-shrink-0 overflow-hidden"
+      className="bg-brand-card border-r border-brand-border flex flex-col flex-shrink-0 overflow-hidden"
       style={{
         width: collapsed ? COLLAPSED_W : EXPANDED_W,
         transition: 'width 300ms cubic-bezier(0.65,0,0.35,1)',
       }}
     >
-      {/* Logo */}
+      {/*
+        Logo box — same height/border as the Header row (see Header.jsx), so its
+        bottom border lines up with the Header's border-bottom and, combined with
+        this nav's own border-r (full height), forms one clean box in the top-left
+        corner instead of the logo sitting on top of either line.
+      */}
       <div
-        className="flex-shrink-0 mb-[20px] flex flex-col items-center cursor-pointer overflow-hidden w-full"
+        className="flex-shrink-0 flex items-center justify-center border-b border-brand-border cursor-pointer overflow-hidden w-full"
+        style={{ height: 56 }}
         onClick={() => navigate('/')}
         title="Askari Bank"
       >
@@ -93,12 +99,15 @@ export default function Sidebar() {
           src="/logo.png"
           alt="Askari Bank"
           style={{
-            width: 36,
+            width: collapsed ? 30 : 38,
             height: 'auto',
             objectFit: 'contain',
+            transition: 'width 300ms cubic-bezier(0.65,0,0.35,1)',
           }}
         />
       </div>
+
+      <div className="flex flex-col flex-1 min-h-0 py-[22px] gap-[2px] overflow-hidden">
 
       {/* Nav items */}
       {visibleItems.map(({ icon, title, path }) => {
@@ -184,6 +193,7 @@ export default function Sidebar() {
         <i className="fa fa-sign-out-alt text-[15px] flex-shrink-0"/>
         <span style={labelStyle}>Logout</span>
       </button>
+      </div>
     </nav>
   );
 }

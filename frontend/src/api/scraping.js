@@ -17,7 +17,7 @@ export async function getScrapingSummary() {
  */
 export async function getScrapingJobs(params = {}) {
   const qs = new URLSearchParams();
-  const KEYS = ['date_from', 'date_to', 'limit', 'offset'];
+  const KEYS = ['date_from', 'date_to', 'search', 'limit', 'offset'];
   KEYS.forEach(k => {
     if (params[k] != null && params[k] !== '') qs.set(k, params[k]);
   });

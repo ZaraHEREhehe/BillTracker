@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { getTopExposure } from '../../../api/dashboard';
 
 function fmtRsCompact(n) {
@@ -18,16 +17,16 @@ const GRADIENTS = [
 
 function SkeletonCard() {
   return (
-    <div className="flex-1 bg-brand-card rounded-[42px] border border-brand-border py-[13px] px-[16px] flex flex-col gap-3 min-w-0">
-      <div className="flex items-start justify-between">
-        <div className="w-[40px] h-[40px] rounded-full bg-brand-shell animate-pulse"/>
-        <div className="w-[14px] h-[4px] bg-brand-shell animate-pulse rounded"/>
+    <div className="flex-1 min-w-0 bg-brand-card rounded-[32px] border border-brand-border py-[14px] px-[20px] flex flex-col gap-[11px]">
+      <div className="flex flex-col items-center gap-[7px]">
+        <div className="w-[46px] h-[46px] rounded-[14px] bg-brand-shell animate-pulse"/>
+        <div className="h-[14px] w-3/5 bg-brand-shell animate-pulse rounded"/>
+        <div className="h-[10px] w-2/5 bg-brand-shell animate-pulse rounded"/>
       </div>
-      <div className="h-[14px] w-3/4 bg-brand-shell animate-pulse rounded"/>
-      <div className="h-[10px] w-1/2 bg-brand-shell animate-pulse rounded"/>
-      <div className="flex flex-col gap-[6px] mt-1">
-        <div className="h-[10px] w-full bg-brand-shell animate-pulse rounded"/>
-        <div className="h-[10px] w-full bg-brand-shell animate-pulse rounded"/>
+      <div className="h-px bg-brand-shell"/>
+      <div className="flex flex-col gap-[9px]">
+        <div className="h-[13px] w-full bg-brand-shell animate-pulse rounded"/>
+        <div className="h-[13px] w-full bg-brand-shell animate-pulse rounded"/>
       </div>
     </div>
   );
@@ -35,52 +34,47 @@ function SkeletonCard() {
 
 function BranchCard({ item, index, onClick }) {
   const gradient = GRADIENTS[index % GRADIENTS.length];
-  const initial  = item.branch_name.charAt(0).toUpperCase();
   const hasOverdue = item.overdue_count > 0;
 
   return (
     <div
       onClick={onClick}
-      className="flex-1 bg-brand-card rounded-[42px] border border-brand-border py-[13px] px-[16px] flex flex-col gap-[8px] min-w-0 cursor-pointer select-none transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_8px_24px_rgba(0,0,0,.1)] hover:border-[rgba(102,126,234,.25)]"
+      className="flex-1 min-w-0 bg-brand-card rounded-[32px] border border-brand-border py-[14px] px-[20px] flex flex-col gap-[11px] cursor-pointer select-none transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_8px_24px_rgba(0,0,0,.1)] hover:border-[rgba(102,126,234,.25)]"
     >
-      {/* Header: avatar + ellipsis */}
-      <div className="flex items-start justify-between">
+      {/* Header: centered building icon + name + overdue status */}
+      <div className="flex flex-col items-center text-center gap-[7px]">
         <div
-          className="w-[40px] h-[40px] rounded-full flex items-center justify-center text-[13px] font-bold text-white flex-shrink-0"
-          style={{ background: gradient, boxShadow: '0 4px 10px rgba(102,126,234,.3)' }}
+          className="w-[46px] h-[46px] rounded-[14px] flex items-center justify-center text-[18px] text-white flex-shrink-0"
+          style={{ background: gradient, boxShadow: '0 6px 16px rgba(102,126,234,.32)' }}
         >
-          {initial}
+          <i className="fa fa-building"/>
         </div>
-        <div className="text-brand-textFaint text-[13px] hover:text-brand-textDim leading-none pt-[2px]">
-          <i className="fa fa-ellipsis-h"/>
+        <div className="min-w-0 w-full">
+          <div className="text-[15px] font-extrabold text-brand-text leading-snug truncate">
+            {item.branch_name}
+          </div>
+          <div className="text-[10px] font-semibold mt-[2px]">
+            {hasOverdue ? (
+              <span className="text-brand-bad">{item.overdue_count} bill{item.overdue_count !== 1 ? 's' : ''} overdue</span>
+            ) : (
+              <span className="text-brand-good">No overdue bills</span>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Branch name */}
-      <div>
-        <div className="text-[12px] font-extrabold text-brand-text leading-snug truncate">
-          {item.branch_name}
-        </div>
-        <div className="text-[9px] text-brand-textFaint mt-[2px]">
-          {hasOverdue ? (
-            <span className="text-brand-bad font-semibold">{item.overdue_count} bill{item.overdue_count !== 1 ? 's' : ''} overdue</span>
-          ) : (
-            <span className="text-brand-good font-semibold">No overdue bills</span>
-          )}
-        </div>
-      </div>
+      <div className="h-px bg-brand-shell"/>
 
       {/* Metric rows */}
-      <div className="flex flex-col gap-[6px]">
+      <div className="flex flex-col gap-[9px]">
         <div className="flex items-center justify-between">
-          <span className="text-[9px] text-brand-textFaint">Current Expense</span>
-          <span className="text-[10px] font-bold text-brand-text">{fmtRsCompact(item.total_expense)}</span>
+          <span className="text-[10px] text-brand-textFaint font-medium">Current Expense</span>
+          <span className="text-[14px] font-extrabold text-brand-text tabular-nums">{fmtRsCompact(item.total_expense)}</span>
         </div>
-        <div className="h-px bg-brand-shell"/>
         <div className="flex items-center justify-between">
-          <span className="text-[9px] text-brand-textFaint">Arrears</span>
+          <span className="text-[10px] text-brand-textFaint font-medium">Arrears</span>
           <span
-            className="text-[10px] font-bold"
+            className="text-[14px] font-extrabold tabular-nums"
             style={{ color: Number(item.total_arrears) > 0 ? '#DE4B45' : '#9ca3af' }}
           >
             {fmtRsCompact(item.total_arrears)}
@@ -97,8 +91,7 @@ function BranchCard({ item, index, onClick }) {
  * Same backend endpoint as TopExposureChart — just limit=3, different presentation.
  * Click a card → navigate to /branches/{branch_id}.
  */
-export default function BranchExposureCards({ areaIds, regionIds }) {
-  const navigate = useNavigate();
+export default function BranchExposureCards({ areaIds, regionIds, onBranchClick }) {
   const [data,    setData]    = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
@@ -123,7 +116,7 @@ export default function BranchExposureCards({ areaIds, regionIds }) {
       </div>
 
       {/* Cards row */}
-      <div className="flex gap-[28px] px-2">
+      <div className="flex gap-[18px] px-2">
         {error && !loading && (
           <div className="flex-1 text-[10px] text-brand-bad flex items-center justify-center py-4">
             {error}
@@ -149,7 +142,7 @@ export default function BranchExposureCards({ areaIds, regionIds }) {
             key={item.branch_id}
             item={item}
             index={i}
-            onClick={() => navigate(`/branches/${item.branch_id}`)}
+            onClick={() => onBranchClick(item.branch_id)}
           />
         ))}
 

@@ -164,18 +164,22 @@ function DiffView({ entry }) {
 
 const AUDIT_COLUMNS = [
   {
-    id: 'actor', label: 'Actor', sortable: false,
+    id: 'actor', label: 'Actor', sortable: false, width: 170,
     render: entry => (
-      <div
-        className="w-[32px] h-[32px] rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-bold leading-none"
-        style={
-          entry.actor_id === null
-            ? { background: 'rgba(156,163,175,.15)', color: '#9ca3af' }
-            : { background: GRADIENT, color: '#fff' }
-        }
-        title={entry.actor_name}
-      >
-        {actorInitials(entry.actor_name)}
+      <div className="flex items-center gap-[9px]" title={entry.actor_name ?? 'System'}>
+        <div
+          className="w-[30px] h-[30px] rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-bold leading-none"
+          style={
+            entry.actor_id === null
+              ? { background: 'rgba(156,163,175,.15)', color: '#9ca3af' }
+              : { background: GRADIENT, color: '#fff' }
+          }
+        >
+          {actorInitials(entry.actor_name)}
+        </div>
+        <span className="text-[10px] font-medium text-brand-text truncate">
+          {entry.actor_name ?? 'System'}
+        </span>
       </div>
     ),
   },
@@ -412,7 +416,7 @@ export default function AuditLogsPage() {
           {/* ── Page header ── */}
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-[19px] font-extrabold text-brand-text tracking-[-0.4px]">
+              <h1 className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
                 Audit Logs
               </h1>
               <p className="text-[10px] text-brand-textFaint mt-[2px]">
@@ -433,34 +437,55 @@ export default function AuditLogsPage() {
             </div>
           </div>
 
-          {/* ── Filter bar ── */}
-          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 flex-wrap flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+          {/* ── Filter bar — search leads (proportionally wider), the dropdowns
+                 flex-grow to an equal share so the row fills edge to edge with no gap ── */}
+          <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
 
-            <MultiSelect
-              options={entityTypes.map(et => ({ value: et, label: fmtEntityType(et) }))}
-              selected={selectedEntityTypes}
-              onChange={setSelectedEntityTypes}
-              placeholder="Entity Type"
-              style={{ width: 130 }}
-            />
+            {/* Free-text search */}
+            <div className="relative flex-[1.6] min-w-[150px]">
+              <i className="fa fa-search absolute left-[9px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
+              <input
+                type="text"
+                value={filters.search}
+                onChange={e => setFilter('search', e.target.value)}
+                placeholder="Search action or entity ID…"
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+              />
+            </div>
 
-            <MultiSelect
-              options={actions.map(a => ({ value: a, label: fmtAction(a) }))}
-              selected={selectedActions}
-              onChange={setSelectedActions}
-              placeholder="Action"
-              searchable
-              style={{ width: 160 }}
-            />
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <MultiSelect
-              options={actors.map(a => ({ value: String(a.user_id), label: a.display_name }))}
-              selected={selectedActorIds}
-              onChange={setSelectedActorIds}
-              placeholder="Actor"
-              searchable
-              style={{ width: 140 }}
-            />
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={entityTypes.map(et => ({ value: et, label: fmtEntityType(et) }))}
+                selected={selectedEntityTypes}
+                onChange={setSelectedEntityTypes}
+                placeholder="Entity Type"
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={actions.map(a => ({ value: a, label: fmtAction(a) }))}
+                selected={selectedActions}
+                onChange={setSelectedActions}
+                placeholder="Action"
+                searchable
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={actors.map(a => ({ value: String(a.user_id), label: a.display_name }))}
+                selected={selectedActorIds}
+                onChange={setSelectedActorIds}
+                placeholder="Actor"
+                searchable
+                style={{ width: '100%' }}
+              />
+            </div>
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
@@ -487,7 +512,7 @@ export default function AuditLogsPage() {
                 value={filters.date_from}
                 onChange={e => setFilter('date_from', e.target.value)}
                 className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
-                style={{ width: 145 }}
+                style={{ width: 140 }}
               />
             </div>
             <span className="text-[9px] text-brand-textFaint flex-shrink-0">to</span>
@@ -498,33 +523,29 @@ export default function AuditLogsPage() {
                 value={filters.date_to}
                 onChange={e => setFilter('date_to', e.target.value)}
                 className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
-                style={{ width: 145 }}
-              />
-            </div>
-
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-            {/* Free-text search */}
-            <div className="relative flex-1 min-w-[140px]">
-              <i className="fa fa-search absolute left-[9px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
-              <input
-                type="text"
-                value={filters.search}
-                onChange={e => setFilter('search', e.target.value)}
-                placeholder="Search action or entity ID…"
-                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[24px] pr-[8px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                style={{ width: 140 }}
               />
             </div>
 
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="ml-auto flex items-center gap-[5px] text-[10px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap flex-shrink-0"
+                className="flex items-center gap-[5px] text-[10px] font-medium text-brand-textDim hover:text-brand-bad transition-colors whitespace-nowrap flex-shrink-0"
               >
                 <i className="fa fa-times-circle text-[10px]"/>
                 Clear filters
               </button>
             )}
+
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
+            <button
+              onClick={resetColumnOrder}
+              title="Restore default column order"
+              className="flex-shrink-0 w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
+            >
+              <i className="fa fa-undo text-[10px]"/>
+            </button>
           </div>
 
           {/* ── Deep-link context banner ── */}
@@ -549,15 +570,6 @@ export default function AuditLogsPage() {
 
           {/* ── Log list ── */}
           <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
-            <div className="flex items-center justify-end px-4 pt-[8px]">
-              <button
-                onClick={resetColumnOrder}
-                className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
-                title="Restore default column order"
-              >
-                <i className="fa fa-undo text-[8px]"/>Reset columns
-              </button>
-            </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <DraggableTableHead

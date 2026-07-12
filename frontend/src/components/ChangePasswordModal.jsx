@@ -1,20 +1,19 @@
 /**
- * Change Password — opened as a slide-over drawer from the Header's key icon
- * (same interaction pattern as BillDetailDrawer): backdrop click, Escape, or
- * the X button all close it and return the user to exactly where they were.
+ * Change Password — small anchored popover opened from the Header's key icon,
+ * matching the same trigger-button + dropdown-panel pattern as NotesPanel,
+ * AlertsPanel, and UserAvatarMenu (click outside or Escape to close).
  *
  * The forced first-login password reset still uses the full-page
- * /change-password route (pages/ChangePassword) — this modal is only for a
+ * /change-password route (pages/ChangePassword) — this popover is only for a
  * logged-in user voluntarily changing their password.
  */
-import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useRef, useEffect } from 'react';
 import { changePassword } from '../api/auth';
 
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
-export default function ChangePasswordModal({ onClose }) {
-  const [visible, setVisible] = useState(false);
+export default function ChangePasswordModal() {
+  const [open,    setOpen]    = useState(false);
   const [current, setCurrent] = useState('');
   const [next,    setNext]    = useState('');
   const [confirm, setConfirm] = useState('');
@@ -23,22 +22,34 @@ export default function ChangePasswordModal({ onClose }) {
   const [busy,    setBusy]    = useState(false);
   const [error,   setError]   = useState('');
   const [done,    setDone]    = useState(false);
+  const panelRef = useRef(null);
 
+  function reset() {
+    setCurrent(''); setNext(''); setConfirm('');
+    setShowCur(false); setShowNew(false);
+    setBusy(false); setError(''); setDone(false);
+  }
+
+  function close() {
+    setOpen(false);
+    setTimeout(reset, 200);
+  }
+
+  // Close on click outside
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(raf);
-  }, []);
+    if (!open) return;
+    const handler = (e) => { if (!panelRef.current?.contains(e.target)) close(); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
 
-  const close = useCallback(() => {
-    setVisible(false);
-    setTimeout(onClose, 330);
-  }, [onClose]);
-
+  // Close on Escape
   useEffect(() => {
+    if (!open) return;
     function handler(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [close]);
+  }, [open]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -57,148 +68,121 @@ export default function ChangePasswordModal({ onClose }) {
     }
   }
 
-  return createPortal(
-    <>
-      {/* Dimmed backdrop — clicking it closes the drawer */}
-      <div
-        className="fixed inset-0 transition-opacity duration-300"
-        style={{ zIndex: 40, background: 'rgba(10,10,30,.42)', backdropFilter: 'blur(1px)', opacity: visible ? 1 : 0 }}
-        onClick={close}
-      />
+  return (
+    <div className="relative flex-shrink-0" ref={panelRef}>
 
-      {/* Slide-over panel */}
-      <div
-        className="fixed top-0 right-0 h-full bg-brand-card flex flex-col overflow-hidden"
-        style={{
-          zIndex: 50,
-          width: 420,
-          boxShadow: '-8px 0 48px rgba(26,26,46,.18)',
-          transform: visible ? 'translateX(0)' : 'translateX(100%)',
-          transition: 'transform 320ms cubic-bezier(0.65,0,0.35,1)',
-          willChange: 'transform',
-        }}
+      {/* Trigger button — same size/style as Notes, Alerts, Settings */}
+      <button
+        onClick={() => setOpen(o => !o)}
+        title="Change password"
+        className={[
+          'w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[13px]',
+          'transition-[background,color] duration-150',
+          open
+            ? 'text-brand-blueDeep bg-[rgba(102,126,234,.1)]'
+            : 'text-brand-textDim hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)]',
+        ].join(' ')}
       >
-        {/* Gradient header */}
-        <div className="flex-shrink-0 px-5 pt-5 pb-6 relative" style={{ background: GRADIENT }}>
-          <button
-            onClick={close}
-            className="absolute top-4 right-4 w-[28px] h-[28px] rounded-[8px] bg-white/15 flex items-center justify-center text-white/70 hover:bg-white/25 hover:text-white transition-colors"
-            aria-label="Close"
-          >
-            <i className="fa fa-times text-[11px]"/>
-          </button>
+        <i className="fa fa-key"/>
+      </button>
 
-          <div className="flex items-center gap-3 pr-8">
-            <div className="w-[40px] h-[40px] rounded-[13px] flex items-center justify-center text-white bg-white/15 flex-shrink-0">
-              <i className="fa fa-lock text-[14px]"/>
-            </div>
-            <div>
-              <div className="text-[14px] font-extrabold text-white leading-tight">Change Password</div>
-              <div className="text-[9px] text-white/70 mt-[2px]">Update your account password</div>
-            </div>
+      {/* Dropdown panel */}
+      {open && (
+        <div className="absolute right-0 top-[calc(100%+8px)] w-[290px] bg-brand-card rounded-[16px] border border-brand-border shadow-[0_8px_32px_rgba(26,26,46,.14)] z-50 overflow-hidden flex flex-col">
+
+          {/* Header */}
+          <div className="flex items-center gap-[8px] px-[14px] pt-[13px] pb-[9px] border-b border-brand-shell">
+            <i className="fa fa-lock text-[10px]" style={{ color: '#667eea' }}/>
+            <span className="text-[11px] font-bold text-brand-text">Change Password</span>
           </div>
-        </div>
 
-        <div className="px-6 py-6 overflow-y-auto flex-1">
-          {done ? (
-            <div className="flex flex-col items-center gap-3 py-4 text-center">
-              <div className="w-[52px] h-[52px] rounded-full bg-[rgba(47,168,106,.1)] flex items-center justify-center">
-                <i className="fa fa-check text-[19px] text-[#2FA86A]"/>
-              </div>
-              <div className="text-[13px] font-bold text-brand-text">Password updated!</div>
-              <div className="text-[10px] text-brand-textFaint">Closing…</div>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-              {error && (
-                <div className="bg-brand-bad/10 border border-brand-bad/20 text-brand-bad rounded-[10px] px-3 py-[9px] text-[10px] flex items-start gap-2">
-                  <i className="fa fa-exclamation-circle mt-[1px] flex-shrink-0"/>
-                  <span>{error}</span>
+          <div className="px-[14px] py-[13px]">
+            {done ? (
+              <div className="flex flex-col items-center gap-2 py-3 text-center">
+                <div className="w-[38px] h-[38px] rounded-full bg-[rgba(47,168,106,.1)] flex items-center justify-center">
+                  <i className="fa fa-check text-[14px] text-[#2FA86A]"/>
                 </div>
-              )}
+                <div className="text-[11px] font-bold text-brand-text">Password updated!</div>
+                <div className="text-[9px] text-brand-textFaint">Closing…</div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[10px]">
+                {error && (
+                  <div className="bg-brand-bad/10 border border-brand-bad/20 text-brand-bad rounded-[9px] px-[9px] py-[7px] text-[9px] flex items-start gap-[6px]">
+                    <i className="fa fa-exclamation-circle mt-[1px] flex-shrink-0"/>
+                    <span>{error}</span>
+                  </div>
+                )}
 
-              {/* Current password */}
-              <div>
-                <label className="block text-[9px] font-semibold text-brand-textFaint uppercase tracking-[0.7px] mb-[6px]">
-                  Current Password
-                </label>
+                {/* Current password */}
                 <div className="relative">
                   <input
                     type={showCur ? 'text' : 'password'}
                     value={current}
                     onChange={e => setCurrent(e.target.value)}
-                    placeholder="Enter current password"
+                    placeholder="Current password"
                     disabled={busy}
-                    className="w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[9px] pr-10 text-[11px] text-brand-text outline-none transition-[border-color] focus:border-brand-blueDeep placeholder:text-brand-textFaint disabled:opacity-50"
+                    className="w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[9px] px-[10px] py-[7px] pr-8 text-[10px] text-brand-text outline-none transition-[border-color] focus:border-brand-blueDeep placeholder:text-brand-textFaint disabled:opacity-50"
                   />
                   <button type="button" onClick={() => setShowCur(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-textFaint hover:text-brand-text">
-                    <i className={`fa ${showCur ? 'fa-eye-slash' : 'fa-eye'} text-[10px]`}/>
+                    className="absolute right-[8px] top-1/2 -translate-y-1/2 text-brand-textFaint hover:text-brand-text">
+                    <i className={`fa ${showCur ? 'fa-eye-slash' : 'fa-eye'} text-[9px]`}/>
                   </button>
                 </div>
-              </div>
 
-              {/* New password */}
-              <div>
-                <label className="block text-[9px] font-semibold text-brand-textFaint uppercase tracking-[0.7px] mb-[6px]">
-                  New Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showNew ? 'text' : 'password'}
-                    value={next}
-                    onChange={e => setNext(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    disabled={busy}
-                    className="w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[9px] pr-10 text-[11px] text-brand-text outline-none transition-[border-color] focus:border-brand-blueDeep placeholder:text-brand-textFaint disabled:opacity-50"
-                  />
-                  <button type="button" onClick={() => setShowNew(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-textFaint hover:text-brand-text">
-                    <i className={`fa ${showNew ? 'fa-eye-slash' : 'fa-eye'} text-[10px]`}/>
-                  </button>
-                </div>
-                {/* Strength bar */}
-                {next.length > 0 && (
-                  <div className="mt-[6px] flex gap-1">
-                    {[4, 7, 10, 13].map((threshold, i) => (
-                      <div key={i} className="h-[3px] flex-1 rounded-full transition-colors"
-                        style={{ background: next.length >= threshold ? ['#DE4B45','#D69A1F','#2FA86A','#667eea'][i] : 'var(--color-brand-border,#e2e8f0)' }}
-                      />
-                    ))}
+                {/* New password */}
+                <div>
+                  <div className="relative">
+                    <input
+                      type={showNew ? 'text' : 'password'}
+                      value={next}
+                      onChange={e => setNext(e.target.value)}
+                      placeholder="New password (min 8 chars)"
+                      disabled={busy}
+                      className="w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[9px] px-[10px] py-[7px] pr-8 text-[10px] text-brand-text outline-none transition-[border-color] focus:border-brand-blueDeep placeholder:text-brand-textFaint disabled:opacity-50"
+                    />
+                    <button type="button" onClick={() => setShowNew(v => !v)}
+                      className="absolute right-[8px] top-1/2 -translate-y-1/2 text-brand-textFaint hover:text-brand-text">
+                      <i className={`fa ${showNew ? 'fa-eye-slash' : 'fa-eye'} text-[9px]`}/>
+                    </button>
                   </div>
-                )}
-              </div>
+                  {/* Strength bar */}
+                  {next.length > 0 && (
+                    <div className="mt-[5px] flex gap-1">
+                      {[4, 7, 10, 13].map((threshold, i) => (
+                        <div key={i} className="h-[3px] flex-1 rounded-full transition-colors"
+                          style={{ background: next.length >= threshold ? ['#DE4B45','#D69A1F','#2FA86A','#667eea'][i] : 'var(--color-brand-border,#e2e8f0)' }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-              {/* Confirm */}
-              <div>
-                <label className="block text-[9px] font-semibold text-brand-textFaint uppercase tracking-[0.7px] mb-[6px]">
-                  Confirm New Password
-                </label>
+                {/* Confirm */}
                 <input
                   type="password"
                   value={confirm}
                   onChange={e => setConfirm(e.target.value)}
                   placeholder="Repeat new password"
                   disabled={busy}
-                  className="w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[9px] text-[11px] text-brand-text outline-none transition-[border-color] focus:border-brand-blueDeep placeholder:text-brand-textFaint disabled:opacity-50"
+                  className="w-full bg-brand-shell border-[1.5px] border-brand-border rounded-[9px] px-[10px] py-[7px] text-[10px] text-brand-text outline-none transition-[border-color] focus:border-brand-blueDeep placeholder:text-brand-textFaint disabled:opacity-50"
                   style={confirm && next !== confirm ? { borderColor: 'var(--color-brand-bad)' } : {}}
                 />
-              </div>
 
-              <button
-                type="submit"
-                disabled={busy || !current || !next || !confirm}
-                className="w-full h-[42px] rounded-[12px] text-[11px] font-bold text-white mt-1 disabled:opacity-50 flex items-center justify-center gap-2 transition-opacity hover:opacity-90"
-                style={{ background: GRADIENT }}
-              >
-                {busy && <i className="fa fa-spinner fa-spin text-[10px]"/>}
-                {busy ? 'Updating…' : 'Update Password'}
-              </button>
-            </form>
-          )}
+                <button
+                  type="submit"
+                  disabled={busy || !current || !next || !confirm}
+                  className="w-full h-[34px] rounded-[10px] text-[10px] font-bold text-white mt-[2px] disabled:opacity-50 flex items-center justify-center gap-2 transition-opacity hover:opacity-90"
+                  style={{ background: GRADIENT }}
+                >
+                  {busy && <i className="fa fa-spinner fa-spin text-[9px]"/>}
+                  {busy ? 'Updating…' : 'Update Password'}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
-      </div>
-    </>,
-    document.body,
+      )}
+    </div>
   );
 }

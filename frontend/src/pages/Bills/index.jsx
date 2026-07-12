@@ -430,7 +430,7 @@ export default function BillsPage() {
       <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[16px]">
         <div>
           <div className="flex items-center gap-[10px]">
-            <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px]">
+            <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
               Bills Management
             </div>
             {!loading && (
@@ -445,8 +445,22 @@ export default function BillsPage() {
         </div>
       </div>
 
-          {/* ── Filter bar ── */}
+          {/* ── Filter bar — search leads (proportionally wider), every dropdown
+                 flex-grows to an equal share so the row fills edge to edge with no gap ── */}
           <div className="bg-brand-card rounded-[16px] border border-brand-border px-4 py-[10px] flex items-center gap-2 mb-3 flex-shrink-0 shadow-[0_2px_8px_rgba(26,26,46,.04)]">
+            <div className="relative flex-[1.6] min-w-[150px]">
+              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
+              <input
+                type="text"
+                value={searchInput}
+                onChange={e => handleSearchChange(e.target.value)}
+                placeholder="Search branch or consumer no."
+                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+              />
+            </div>
+
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
             {/* Dismissible chip shown when deep-linked from Accounts page */}
             {filters.account_id && (
               <div className="flex items-center gap-[6px] bg-[rgba(102,126,234,.1)] border border-[rgba(102,126,234,.2)] rounded-full pl-[10px] pr-[6px] py-[4px] flex-shrink-0">
@@ -462,54 +476,60 @@ export default function BillsPage() {
                 </button>
               </div>
             )}
-            <MultiSelect
-              options={[
-                { value: 'UNPAID',  label: 'Unpaid'  },
-                { value: 'OVERDUE', label: 'Overdue' },
-                { value: 'PAID',    label: 'Paid'    },
-              ]}
-              selected={selectedStatuses}
-              onChange={setSelectedStatuses}
-              placeholder="All Statuses"
-              style={{ width: 140 }}
-            />
-
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={[
+                  { value: 'UNPAID',  label: 'Unpaid'  },
+                  { value: 'OVERDUE', label: 'Overdue' },
+                  { value: 'PAID',    label: 'Paid'    },
+                ]}
+                selected={selectedStatuses}
+                onChange={setSelectedStatuses}
+                placeholder="All Statuses"
+                style={{ width: '100%' }}
+              />
+            </div>
 
             {isRU ? (
-              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-shrink-0 select-none">
+              <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-1 min-w-0 select-none">
                 <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
-                <span>{lockedRegionDesc ?? `Region ${user?.region_id}`}</span>
+                <span className="truncate">{lockedRegionDesc ?? `Region ${user?.region_id}`}</span>
               </div>
             ) : (
-              <MultiSelect
-                options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
-                selected={selectedRegionIds}
-                onChange={handleRegionChange}
-                placeholder="All Regions"
-                searchable
-                style={{ width: 148 }}
-              />
+              <div className="flex-1 min-w-0">
+                <MultiSelect
+                  options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
+                  selected={selectedRegionIds}
+                  onChange={handleRegionChange}
+                  placeholder="All Regions"
+                  searchable
+                  style={{ width: '100%' }}
+                />
+              </div>
             )}
-            <MultiSelect
-              options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
-              selected={selectedAreaIds}
-              onChange={setSelectedAreaIds}
-              placeholder="All Areas"
-              searchable
-              style={{ width: 140 }}
-            />
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
+                selected={selectedAreaIds}
+                onChange={setSelectedAreaIds}
+                placeholder="All Areas"
+                searchable
+                style={{ width: '100%' }}
+              />
+            </div>
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-            <MultiSelect
-              options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
-              selected={selectedProviderIds}
-              onChange={setSelectedProviderIds}
-              placeholder="All DISCOs"
-              searchable
-              style={{ width: 148 }}
-            />
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
+                selected={selectedProviderIds}
+                onChange={setSelectedProviderIds}
+                placeholder="All DISCOs"
+                searchable
+                style={{ width: '100%' }}
+              />
+            </div>
 
             <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
@@ -520,7 +540,7 @@ export default function BillsPage() {
                 value={filters.due_date_from}
                 onChange={e => setFilter('due_date_from', e.target.value)}
                 className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
-                style={{ width: 138 }}
+                style={{ width: 130 }}
               />
             </div>
             <div className="flex items-center gap-[6px] flex-shrink-0">
@@ -530,20 +550,7 @@ export default function BillsPage() {
                 value={filters.due_date_to}
                 onChange={e => setFilter('due_date_to', e.target.value)}
                 className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
-                style={{ width: 138 }}
-              />
-            </div>
-
-            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
-
-            <div className="relative flex-1 min-w-[140px]">
-              <i className="fa fa-search absolute left-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
-              <input
-                type="text"
-                value={searchInput}
-                onChange={e => handleSearchChange(e.target.value)}
-                placeholder="Search branch or consumer no."
-                className="w-full bg-brand-card border-[1.5px] border-brand-border rounded-[12px] pl-[28px] pr-[10px] py-[7px] text-[10px] text-brand-text placeholder:text-brand-textFaint outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep"
+                style={{ width: 130 }}
               />
             </div>
 
@@ -556,19 +563,20 @@ export default function BillsPage() {
                 Clear
               </button>
             )}
+
+            <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+
+            <button
+              onClick={resetColumnOrder}
+              title="Restore default column order"
+              className="flex-shrink-0 w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-brand-textFaint hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] transition-colors"
+            >
+              <i className="fa fa-undo text-[10px]"/>
+            </button>
           </div>
 
       {/* ── Table card ── */}
       <div className="bg-brand-card rounded-[18px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_8px_rgba(26,26,46,.05)] overflow-hidden">
-        <div className="flex items-center justify-end px-4 pt-[8px]">
-          <button
-            onClick={resetColumnOrder}
-            className="flex items-center gap-[5px] text-[9px] text-brand-textFaint hover:text-brand-blueDeep transition-colors"
-            title="Restore default column order"
-          >
-            <i className="fa fa-undo text-[8px]"/>Reset columns
-          </button>
-        </div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse" style={{ minWidth: 1080 }}>
             <DraggableTableHead

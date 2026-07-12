@@ -13,7 +13,7 @@ from datetime import datetime, date, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_db, require_admin_or_above
@@ -252,6 +252,7 @@ def list_scrape_jobs(
     provider_ids: list[int]               = Query(default=[]),
     date_from:    datetime | None         = Query(default=None),
     date_to:      datetime | None         = Query(default=None),
+    search:       str | None              = Query(default=None),
     limit:        int                     = Query(default=50, ge=1, le=200),
     offset:       int                     = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -261,6 +262,7 @@ def list_scrape_jobs(
     Paginated, filterable list of scrape jobs for the monitor page.
 
     Joins to UtilityAccount (for consumer_no) and UtilityProvider (for provider_name).
+    `search` matches on consumer number or provider name (case-insensitive).
     Default sort: most recently updated first.
     """
     base = (
@@ -283,8 +285,18 @@ def list_scrape_jobs(
     if date_from is not None: where.append(ScrapeJob.updated_at >= date_from)
     if date_to   is not None: where.append(ScrapeJob.updated_at <= date_to)
 
-    count_q = select(func.count(ScrapeJob.job_id)).outerjoin(
-        UtilityProvider, ScrapeJob.provider_id == UtilityProvider.provider_id
+    if search:
+        like = f"%{search.strip()}%"
+        where.append(or_(
+            UtilityAccount.consumer_no.ilike(like),
+            UtilityProvider.provider_name.ilike(like),
+        ))
+
+    # Count query mirrors the same joins so a `search` on either table resolves.
+    count_q = (
+        select(func.count(ScrapeJob.job_id))
+        .outerjoin(UtilityAccount, ScrapeJob.account_id == UtilityAccount.account_id)
+        .outerjoin(UtilityProvider, ScrapeJob.provider_id == UtilityProvider.provider_id)
     )
     for w in where:
         count_q = count_q.where(w)

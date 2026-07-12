@@ -346,7 +346,7 @@ export default function AlertsPage() {
         {/* ── Page title (page-specific — lives in content, not the global header) ── */}
         <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
           <div>
-            <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px] flex items-center gap-[10px]">
+            <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px] flex items-center gap-[10px]">
               Alerts
               {!loading && (
                 <span className="text-[11px] font-semibold text-brand-textFaint tracking-normal">

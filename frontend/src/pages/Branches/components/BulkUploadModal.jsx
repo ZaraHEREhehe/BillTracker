@@ -351,16 +351,27 @@ function DropZone({ onFile }) {
         background: drag ? 'rgba(99,102,241,.04)' : 'rgba(248,250,252,1)',
       }}
     >
+      {/* Upload symbol in a purple box */}
       <div
-        className="w-16 h-16 rounded-2xl flex items-center justify-center text-[27px] text-white"
+        className="w-16 h-16 rounded-2xl flex items-center justify-center text-[26px] text-white"
         style={{ background: GRADIENT, boxShadow: '0 8px 24px rgba(99,102,241,.3)' }}
       >
-        <i className="fa fa-file-excel-o"/>
+        <i className="fa fa-upload"/>
       </div>
       <div className="text-center">
         <div className="text-[14px] font-bold text-brand-text">Drop your Excel file here</div>
-        <div className="text-[11px] text-brand-textFaint mt-1">or <span style={{ color: ACCENT }} className="font-semibold">click to browse</span> · .xlsx only</div>
+        <div className="text-[11px] text-brand-textFaint mt-1">.xlsx only</div>
       </div>
+      {/* Explicit Upload button below */}
+      <button
+        type="button"
+        onClick={e => { e.stopPropagation(); inputRef.current?.click(); }}
+        className="flex items-center gap-[7px] px-5 py-[9px] rounded-[12px] text-[12px] font-bold text-white transition-opacity hover:opacity-90"
+        style={{ background: GRADIENT, boxShadow: '0 4px 14px rgba(99,102,241,.35)' }}
+      >
+        <i className="fa fa-upload text-[11px]"/>
+        Upload
+      </button>
       <input ref={inputRef} type="file" accept=".xlsx" className="hidden"
         onChange={e => { const f = e.target.files[0]; if (f) onFile(f); }}/>
     </div>

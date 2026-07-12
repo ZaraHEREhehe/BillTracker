@@ -10,6 +10,7 @@ import FinancialSummary      from './components/FinancialSummary';
 import UpcomingDues          from './components/UpcomingDues';
 import BranchSearchTypeahead from './components/BranchSearchTypeahead';
 import BillDetailDrawer      from '../Bills/components/BillDetailDrawer';
+import BranchDetailDrawer    from '../Branches/components/BranchDetailDrawer';
 import { fmtRs, fmtUnits }  from './utils';
 
 export default function DashboardPage() {
@@ -25,7 +26,8 @@ export default function DashboardPage() {
   const [recentJobs,   setRecentJobs]   = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
-  const [activeBillId, setActiveBillId] = useState(null);
+  const [activeBillId,   setActiveBillId]   = useState(null);
+  const [activeBranchId, setActiveBranchId] = useState(null);
 
   const fetchAll = useCallback(async (areaIds, regionIds) => {
     const aIds = [...(areaIds  ?? [])];
@@ -66,9 +68,9 @@ export default function DashboardPage() {
   const unpaidPct    = totalBills > 0 ? (unpaidCount  / totalBills) * 100 : 0;
 
   return (
-    <div className="flex gap-4 font-sans mx-auto w-full" style={{ padding: '20px 22px 18px', maxWidth: 1600 }}>
+    <div className="flex gap-4 font-sans mx-auto w-full h-full overflow-hidden" style={{ padding: '20px 22px 18px', maxWidth: 1600 }}>
       {/* ── MAIN COLUMN ── */}
-      <main className="flex flex-col gap-4 flex-1 min-w-0">
+      <main className="flex flex-col gap-4 flex-1 min-w-0 min-h-0">
         {/* Error banner */}
         {error && (
           <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px]">
@@ -76,8 +78,12 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ── Filters (page-specific, lives in content, not the global header) ── */}
-        <div className="flex items-center justify-end flex-wrap gap-[10px]">
+        {/* ── Page title + filters (page-specific, lives in content, not the global header) ── */}
+        <div className="flex items-start justify-between flex-wrap gap-[10px]">
+          <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
+            Dashboard Overview
+          </div>
+
           <div className="flex items-center gap-2 flex-wrap">
             {/* Cascading area filters */}
             <AreaFilters
@@ -87,20 +93,21 @@ export default function DashboardPage() {
               onRegionChange={setSelectedRegionIds}
             />
 
-            {/* Branch search typeahead — navigates to /branches/:id */}
-            <BranchSearchTypeahead/>
+            {/* Branch search typeahead — opens the branch drawer in-place on the dashboard */}
+            <BranchSearchTypeahead onSelect={setActiveBranchId}/>
           </div>
         </div>
 
         {/* ── TOP ROW: chart + metric cards ── */}
-        <div className="grid gap-[16px]" style={{ gridTemplateColumns: '1.85fr 1fr', height: 420 }}>
+        <div className="grid gap-[16px] flex-shrink-0" style={{ gridTemplateColumns: '2.1fr 1fr', height: 400 }}>
           <ExpenditureChart
             areaIds={selectedAreaIds}
             regionIds={selectedRegionIds}
             summary={summary} loadingSummary={loading}
           />
 
-          <div className="flex flex-col gap-[28px] justify-center h-full px-4">
+          {/* Cards capped + centered so they read a little narrower and tidier than the column */}
+          <div className="flex flex-col gap-[18px] justify-center items-center h-full px-4">
             <MetricCard
               variant="overdue"
               count={loading ? '—' : overdueCount}
@@ -109,7 +116,7 @@ export default function DashboardPage() {
               pct={overduePct}
               loading={loading}
               onClick={() => navigate(billsUrl('OVERDUE'))}
-              style={{ flex: 'none', height: 165 }}
+              style={{ flex: 'none', height: 190, width: '100%', maxWidth: 300 }}
             />
             <MetricCard
               variant="unpaid"
@@ -119,16 +126,17 @@ export default function DashboardPage() {
               pct={unpaidPct}
               loading={loading}
               onClick={() => navigate(billsUrl('UNPAID'))}
-              style={{ flex: 'none', height: 195 }}
+              style={{ flex: 'none', height: 190, width: '100%', maxWidth: 300 }}
             />
           </div>
         </div>
 
-        {/* ── BOTTOM ROW: top 3 branches by financial exposure ── */}
-        <div className="mt-3">
+        {/* ── BOTTOM ROW: top 3 branches by financial exposure — fills remaining height ── */}
+        <div className="flex-1 min-h-0">
           <BranchExposureCards
             areaIds={selectedAreaIds}
             regionIds={selectedRegionIds}
+            onBranchClick={setActiveBranchId}
           />
         </div>
       </main>
@@ -136,7 +144,7 @@ export default function DashboardPage() {
       {/* ── RIGHT PANEL ── */}
       <aside
         className="border border-[rgba(102,126,234,.07)] bg-brand-card rounded-[20px] flex flex-col gap-[20px] flex-shrink-0 overflow-y-auto"
-        style={{ width: 300, padding: '20px 16px' }}
+        style={{ width: 340, padding: '20px 18px' }}
       >
         <FinancialSummary summary={loading ? null : summary} loading={loading}/>
         <div className="h-px bg-brand-shell"/>
@@ -153,6 +161,16 @@ export default function DashboardPage() {
           billId={activeBillId}
           onClose={() => setActiveBillId(null)}
           onStatusChange={() => {}}
+        />
+      )}
+
+      {/* Branch detail opens as a drawer in-place so closing it returns the
+          user to the dashboard (not the Branches list). */}
+      {activeBranchId && (
+        <BranchDetailDrawer
+          branchId={activeBranchId}
+          onClose={() => setActiveBranchId(null)}
+          onBranchUpdate={() => {}}
         />
       )}
     </div>

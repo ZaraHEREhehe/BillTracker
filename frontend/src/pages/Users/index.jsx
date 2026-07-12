@@ -431,7 +431,7 @@ export default function UsersPage() {
 
         {/* Page header (page-specific — lives in content, not the global header) */}
         <div className="mb-[16px]">
-          <div className="text-[17px] font-extrabold text-brand-text tracking-[-0.4px]">User Management</div>
+          <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">User Management</div>
         </div>
 
         <div className="flex flex-col gap-6">
