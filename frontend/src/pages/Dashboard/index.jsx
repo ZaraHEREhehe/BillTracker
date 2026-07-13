@@ -81,7 +81,7 @@ export default function DashboardPage() {
         {/* ── Page title + filters (page-specific, lives in content, not the global header) ── */}
         <div className="flex items-start justify-between flex-wrap gap-[10px]">
           <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
-            Dashboard Overview
+            Bill Tracking Dashboard
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
