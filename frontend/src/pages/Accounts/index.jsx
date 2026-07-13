@@ -133,17 +133,30 @@ function AccountBillsModal({ account, onClose }) {
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(null);
   const [offset,       setOffset]       = useState(0);
+  const [showAll,      setShowAll]      = useState(false);   // false = last 6 months only
   const [activeBillId, setActiveBillId] = useState(null);
   const limit = 20;
+
+  // Fetch bills for this account. Unless "show all" is on, restrict to bills
+  // due within the last 6 months (rolling window).
+  const load = useCallback((off) => {
+    const params = { account_id: account.account_id, limit, offset: off, sort_by: 'billing_year', sort_dir: 'desc' };
+    if (!showAll) {
+      const d = new Date();
+      d.setMonth(d.getMonth() - 6);
+      params.due_date_from = d.toISOString().slice(0, 10);
+    }
+    return getBills(params);
+  }, [account.account_id, showAll]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError(null);
-    getBills({ account_id: account.account_id, limit, offset, sort_by: 'billing_year', sort_dir: 'desc' })
+    load(offset)
       .then(data => { if (!cancelled) { setBills(data.items); setTotal(data.total); setLoading(false); } })
       .catch(e  => { if (!cancelled) { setError(e.message); setLoading(false); } });
     return () => { cancelled = true; };
-  }, [account.account_id, offset]);
+  }, [load, offset]);
 
   const totalPages  = Math.max(1, Math.ceil(total / limit));
   const currentPage = Math.floor(offset / limit) + 1;
@@ -175,6 +188,19 @@ function AccountBillsModal({ account, onClose }) {
           </button>
         </div>
 
+        {/* Range toggle — last 6 months by default, expandable to full history */}
+        <div className="flex items-center justify-between px-4 py-[7px] border-b border-brand-shell flex-shrink-0 bg-[rgba(102,126,234,.03)]">
+          <span className="text-[9px] font-medium text-brand-textFaint">
+            {showAll ? 'Showing all bills' : 'Showing last 6 months'}
+          </span>
+          <button
+            onClick={() => { setShowAll(s => !s); setOffset(0); }}
+            className="text-[9px] font-bold text-brand-blueDeep hover:underline"
+          >
+            {showAll ? 'Show last 6 months' : 'Show all history'}
+          </button>
+        </div>
+
         {/* Bill list */}
         <div className="flex-1 overflow-y-auto px-4 py-3">
           {error && (
@@ -194,7 +220,14 @@ function AccountBillsModal({ account, onClose }) {
             </div>
           )}
           {!loading && !error && bills.length === 0 && (
-            <div className="text-[11px] text-brand-textFaint text-center py-10">No bills found for this account</div>
+            <div className="text-[11px] text-brand-textFaint text-center py-10">
+              {showAll ? 'No bills found for this account' : 'No bills in the last 6 months'}
+              {!showAll && (
+                <button onClick={() => { setShowAll(true); setOffset(0); }} className="block mx-auto mt-2 text-[10px] font-bold text-brand-blueDeep hover:underline">
+                  Show all history
+                </button>
+              )}
+            </div>
           )}
           {!loading && !error && bills.map(bill => {
             const cfg = BILL_STATUS_CFG[bill.current_status] ?? { label: bill.current_status, color: '#9ca3af', bg: 'rgba(156,163,175,.12)' };
@@ -259,7 +292,7 @@ function AccountBillsModal({ account, onClose }) {
           elevated
           onClose={() => setActiveBillId(null)}
           onStatusChange={() => {
-            getBills({ account_id: account.account_id, limit, offset, sort_by: 'billing_year', sort_dir: 'desc' })
+            load(offset)
               .then(data => { setBills(data.items); setTotal(data.total); })
               .catch(() => {});
           }}

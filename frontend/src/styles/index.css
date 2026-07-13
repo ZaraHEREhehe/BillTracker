@@ -29,6 +29,34 @@
   --color-bad:         #DE4B45;
 }
 
+/* Small custom cursors app-wide — a compact arrow by default and a compact
+   hand for anything clickable. `cursor` inherits, so setting it on the root
+   propagates everywhere except elements that set their own (inputs keep the
+   text caret; clickable elements get the small hand below). Each rule keeps a
+   native keyword fallback in case the data-URI ever fails to load. */
+:root,
+body,
+.cursor-default {
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2715%27%20height%3D%2715%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M2%201.5L2%2012L4.7%209.3L6.6%2013.3L8.5%2012.4L6.7%208.5L10.5%208.5Z%27%20fill%3D%27%231a1a2e%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E") 0 0, default;
+}
+
+a,
+button,
+select,
+summary,
+label[for],
+[role="button"],
+.cursor-pointer {
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2718%27%20height%3D%2718%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M9%202.2c-.8%200-1.5.7-1.5%201.5v7.6L6.1%209.9c-.6-.6-1.6-.6-2.2%200-.6.6-.6%201.6%200%202.2l4%204.6c.7.8%201.7%201.3%202.8%201.3h2.8c2%200%203.6-1.6%203.6-3.6V9c0-.8-.7-1.5-1.5-1.5-.4%200-.7.1-1%20.4%200-.8-.7-1.5-1.5-1.5-.4%200-.8.2-1.1.5-.1-.7-.7-1.3-1.5-1.3-.3%200-.6.1-.9.3V3.7c0-.8-.7-1.5-1.5-1.5z%27%20fill%3D%27%231a1a2e%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E") 5 1, pointer;
+}
+
+/* Disabled controls shouldn't show the clickable hand. */
+button:disabled,
+[role="button"][aria-disabled="true"],
+.cursor-not-allowed {
+  cursor: not-allowed;
+}
+
 /* Scrollbars stay fully functional (scroll via wheel/drag/keyboard) but are
    never visually rendered — app-wide, Firefox + Chromium/WebKit. */
 html, * {
