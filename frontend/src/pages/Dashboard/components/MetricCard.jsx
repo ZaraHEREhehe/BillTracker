@@ -45,25 +45,27 @@ export default function MetricCard({ variant, count, units, amount, pct = 0, loa
       {/* Decorative circle */}
       <div className="absolute -bottom-[28px] -right-[28px] w-[110px] h-[110px] rounded-full bg-white/[0.06] pointer-events-none"/>
 
-      {/* Top row: icon + share-of-total pill */}
-      <div className="flex items-center justify-between">
-        <div className="w-[40px] h-[40px] rounded-[13px] flex items-center justify-center text-[16px] bg-white/[0.18] flex-shrink-0">
+      {/* Top row: icon, card heading, and share-of-total */}
+      <div className="grid grid-cols-[40px_1fr_40px] items-center">
+        <div className="w-[40px] h-[40px] rounded-[13px] flex items-center justify-center text-[16px] bg-white/[0.18]">
           <i className={`fa ${v.icon}`} style={{ color: v.iconColor }}/>
         </div>
+        <div className="text-center text-[17px] font-extrabold text-white tracking-[0.2px] whitespace-nowrap">
+          {v.label}
+        </div>
         {!loading && (
-          <span className="text-[10px] font-extrabold tracking-[0.2px] px-[10px] py-[5px] rounded-[20px] bg-white/[0.18] text-white tabular-nums whitespace-nowrap">
-            {pct.toFixed(0)}% of bills
+          <span className="w-[40px] h-[40px] rounded-[13px] bg-white/[0.18] text-white tabular-nums flex flex-col items-center justify-center leading-none">
+            <span className="text-[15px] font-extrabold">{pct.toFixed(0)}%</span>
           </span>
         )}
       </div>
 
       {/* Centered heading + hero count — flex-1 centers it evenly between the top
           row and the divider (space above and below, never touching the line) */}
-      <div className="flex-1 flex flex-col items-center justify-center text-center py-[2px]">
-        <div className="text-[14px] font-extrabold text-white tracking-[0.2px]">{v.label}</div>
+      <div className="flex-1 flex flex-col items-center justify-center text-center">
         {loading
-          ? <div className="h-8 w-16 bg-white/20 rounded animate-pulse mt-[6px]"/>
-          : <div className="text-[30px] font-extrabold text-white tracking-[-1px] leading-none mt-[6px]">{count}</div>
+          ? <div className="h-10 w-20 bg-white/20 rounded animate-pulse"/>
+          : <div className="text-[40px] font-extrabold text-white tracking-[-1px] leading-none">{count}</div>
         }
       </div>
 
