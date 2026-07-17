@@ -287,7 +287,7 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
                 {bill.branch_name}
               </div>
 
-              {/* DISCO badge + Status pill in the gradient context */}
+              {/* Utility provider badge + Status pill in the gradient context */}
               <div className="flex items-center gap-2 flex-wrap">
                 <span
                   className="text-[9px] font-bold rounded-full px-[9px] py-[3px]"

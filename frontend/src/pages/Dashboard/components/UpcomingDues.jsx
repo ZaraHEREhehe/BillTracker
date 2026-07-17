@@ -1,12 +1,18 @@
 import { fmtRs, daysUntil } from '../utils';
 
+/**
+ * "Bills Due This Week" — unpaid bills falling due within the next 7 days.
+ * Overdue bills are deliberately excluded (the caller filters them out): this
+ * panel answers "what must I pay next", while anything already past due is the
+ * Overdue KPI card's job.
+ */
 export default function UpcomingDues({ dues, loading, onViewAll, onBillClick }) {
   return (
     <div>
       <div className="flex justify-between items-center mb-[11px]">
         <span className="text-[11px] font-bold text-brand-text tracking-[0.2px]">
           <i className="fa fa-calendar-alt mr-[5px]" style={{ color: '#e07b00' }}/>
-          Upcoming Dues
+          Bills Due This Week
         </span>
         <button
           onClick={onViewAll}
@@ -25,7 +31,7 @@ export default function UpcomingDues({ dues, loading, onViewAll, onBillClick }) 
       )}
 
       {!loading && dues.length === 0 && (
-        <p className="text-[10px] text-brand-textFaint py-2">No upcoming dues.</p>
+        <p className="text-[10px] text-brand-textFaint py-2">No bills due in the next 7 days.</p>
       )}
 
       {!loading && dues.map(due => {

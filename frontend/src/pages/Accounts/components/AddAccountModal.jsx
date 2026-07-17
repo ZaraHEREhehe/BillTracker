@@ -24,6 +24,77 @@ const inputCls =
 const selectCls =
   'w-full appearance-none bg-brand-shell border-[1.5px] border-brand-border rounded-[10px] px-3 py-[8px] text-[11px] text-brand-text outline-none transition-[border-color] duration-200 focus:border-brand-blueDeep cursor-pointer';
 
+// ── Inline provider typeahead ────────────────────────────────────────────────
+
+function ProviderTypeahead({ providers, value, onChange }) {
+  const [query, setQuery] = useState(value?.provider_name ?? '');
+  const [open, setOpen] = useState(false);
+  const [highlighted, setHighlighted] = useState(-1);
+
+  const filtered = query.trim()
+    ? providers.filter(p =>
+        p.provider_name.toLowerCase().includes(query.toLowerCase()) ||
+        p.utility_type.toLowerCase().includes(query.toLowerCase())
+      )
+    : providers;
+
+  function handleSelect(provider) {
+    onChange(provider);
+    setQuery(provider.provider_name);
+    setOpen(false);
+  }
+
+  function handleKeyDown(e) {
+    if (!open) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHighlighted(h => Math.min(h + 1, filtered.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlighted(h => Math.max(h - 1, 0)); }
+    else if (e.key === 'Enter' && highlighted >= 0) { e.preventDefault(); handleSelect(filtered[highlighted]); }
+    else if (e.key === 'Escape') setOpen(false);
+  }
+
+  return (
+    <div className="relative">
+      <i className="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
+      <input
+        type="text"
+        value={query}
+        onChange={e => { setQuery(e.target.value); if (value) onChange(null); }}
+        onKeyDown={handleKeyDown}
+        onFocus={() => filtered.length > 0 && setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder="Search provider…"
+        className={`${inputCls} pl-[30px]`}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => { onChange(null); setQuery(''); }}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-textFaint hover:text-brand-text"
+        >
+          <i className="fa fa-times text-[9px]"/>
+        </button>
+      )}
+      {open && filtered.length > 0 && (
+        <div className="absolute top-full left-0 right-0 mt-[4px] bg-brand-card border border-brand-border rounded-[12px] shadow-[0_8px_24px_rgba(0,0,0,.12)] overflow-hidden z-10">
+          {filtered.map((p, i) => (
+            <button
+              key={p.provider_id}
+              type="button"
+              onClick={() => handleSelect(p)}
+              onMouseEnter={() => setHighlighted(i)}
+              className="w-full text-left px-3 py-2 text-[10px] border-b border-brand-shell last:border-b-0 hover:bg-[rgba(102,126,234,.06)] transition-colors"
+              style={{ background: highlighted === i ? 'rgba(102,126,234,.08)' : '' }}
+            >
+              <div className="font-semibold text-brand-text">{p.provider_name}</div>
+              <div className="text-[9px] text-brand-textFaint">{p.utility_type}</div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Inline branch typeahead ───────────────────────────────────────────────────
 
 function BranchTypeahead({ value, onChange }) {
@@ -242,21 +313,11 @@ export default function AddAccountModal({ onClose, onSuccess }) {
 
           {/* Provider */}
           <Field label="Provider" required>
-            <div className="relative">
-              <select
-                value={providerId}
-                onChange={e => setProviderId(e.target.value)}
-                className={selectCls}
-              >
-                <option value="">Select Provider</option>
-                {providers.map(p => (
-                  <option key={p.provider_id} value={p.provider_id}>
-                    {p.provider_name} — {p.utility_type}
-                  </option>
-                ))}
-              </select>
-              <i className="fa fa-chevron-down absolute right-[10px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
-            </div>
+            <ProviderTypeahead
+              providers={providers}
+              value={providers.find(p => p.provider_id === Number(providerId)) || null}
+              onChange={p => setProviderId(p ? String(p.provider_id) : '')}
+            />
           </Field>
 
           {/* Consumer No. + Reference No. */}

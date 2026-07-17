@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { getSummary, getUpcomingDues } from '../../api/dashboard';
-import { fmtRs } from './utils';
+import { fmtRs, daysUntil } from './utils';
 
 import useBillFilters   from '../Bills/useBillFilters';
 import BillsFilterBar   from '../Bills/BillsFilterBar';
@@ -69,6 +69,13 @@ export default function DashboardPage() {
   const collectLabel = wLoading
     ? '—'
     : paidCount > 0 && Math.round(collectPct) === 0 ? '<1%' : `${collectPct.toFixed(0)}%`;
+
+  // "Bills Due This Week" panel: unpaid bills due within the next 7 days only.
+  // Anything already past its due date is excluded — that's the Overdue card's job.
+  const dueThisWeek = useMemo(
+    () => dues.filter(d => { const n = daysUntil(d.due_date); return n >= 0 && n <= 7; }),
+    [dues],
+  );
 
   // ── Which card matches the table's current filter (for the active highlight) ──
   const st = [...f.selectedStatuses];
@@ -145,9 +152,9 @@ export default function DashboardPage() {
         <aside className="border border-[rgba(102,126,234,.12)] rounded-[20px] overflow-y-auto min-h-0"
                style={{ padding: '16px 14px', background: 'linear-gradient(180deg,#fff 0%,#faf9ff 100%)' }}>
           <UpcomingDues
-            dues={dues}
+            dues={dueThisWeek}
             loading={wLoading}
-            onViewAll={() => apply(false, { statuses: ['UNPAID'] })}
+            onViewAll={() => apply(false, { statuses: ['UNPAID'], dueFrom: todayStr, dueTo: weekStr })}
             onBillClick={setActiveBillId}
           />
         </aside>

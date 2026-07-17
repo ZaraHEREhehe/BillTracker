@@ -21,9 +21,13 @@ function downloadBlob(blob, name) {
 }
 
 /**
- * The full bills filter bar — search, status, region, area, DISCO, date range,
- * clear, and a two-option Export (detailed bills / summary by DISCO).
+ * The full bills filter bar — search, status, region, area, utility provider,
+ * due-date range, clear, and a two-option Export (detailed bills / summary).
  * Fully driven by the shared useBillFilters() bundle passed as `f`.
+ *
+ * Opening the Export menu highlights the filters the report actually honours
+ * (region, area, provider, due date) — the report API ignores search + status,
+ * which was confusing when the exported file didn't match the on-screen table.
  */
 export default function BillsFilterBar({ f, onError }) {
   const {
@@ -46,6 +50,11 @@ export default function BillsFilterBar({ f, onError }) {
 
   const regionId = selectedRegionIds.size === 1 ? [...selectedRegionIds][0] : (isRU ? user?.region_id ?? null : null);
   const areaId   = selectedAreaIds.size === 1 ? [...selectedAreaIds][0] : null;
+
+  // Ring the filters the export honours while the Export menu is open.
+  const hi = exportOpen
+    ? 'rounded-[12px] ring-2 ring-[#764ba2] ring-offset-2 ring-offset-brand-card'
+    : '';
 
   async function runExport(kind) {
     setExportOpen(false);
@@ -109,12 +118,12 @@ export default function BillsFilterBar({ f, onError }) {
       </div>
 
       {isRU ? (
-        <div className="flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-1 min-w-0 select-none">
+        <div className={`flex items-center gap-[6px] h-[36px] px-[11px] bg-brand-card border-[1.5px] border-brand-border rounded-[12px] text-[10px] text-brand-textDim flex-1 min-w-0 select-none ${hi}`}>
           <i className="fa fa-map-marker-alt text-[9px] text-brand-textFaint"/>
           <span className="truncate">{lockedRegionDesc ?? `Region ${user?.region_id}`}</span>
         </div>
       ) : (
-        <div className="flex-1 min-w-0">
+        <div className={`flex-1 min-w-0 ${hi}`}>
           <MultiSelect
             options={regions.map(r => ({ value: r.region_id, label: r.region_desc }))}
             selected={selectedRegionIds}
@@ -125,7 +134,7 @@ export default function BillsFilterBar({ f, onError }) {
           />
         </div>
       )}
-      <div className="flex-1 min-w-0">
+      <div className={`flex-1 min-w-0 ${hi}`}>
         <MultiSelect
           options={visibleAreas.map(a => ({ value: a.area_id, label: a.area_name }))}
           selected={selectedAreaIds}
@@ -138,12 +147,12 @@ export default function BillsFilterBar({ f, onError }) {
 
       <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-      <div className="flex-1 min-w-0">
+      <div className={`flex-1 min-w-0 ${hi}`}>
         <MultiSelect
           options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
           selected={selectedProviderIds}
           onChange={setSelectedProviderIds}
-          placeholder="All DISCOs"
+          placeholder="All Utility Providers"
           searchable
           style={{ width: '100%' }}
         />
@@ -151,24 +160,28 @@ export default function BillsFilterBar({ f, onError }) {
 
       <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-      <div className="flex items-center gap-[6px] flex-shrink-0">
-        <span className="text-[9px] text-brand-textFaint">From</span>
+      {/* Due-date range — labelled so it's clear this filters on the bill's DUE DATE */}
+      <div className={`flex items-center gap-[6px] flex-shrink-0 px-[7px] py-[3px] ${hi}`}>
+        <span className="text-[9px] font-semibold text-brand-textDim whitespace-nowrap" title="Filters bills by their due date">
+          Due date
+        </span>
+        <span className="text-[9px] text-brand-textFaint">from</span>
         <input
           type="date"
           value={filters.due_date_from}
           onChange={e => setFilter('due_date_from', e.target.value)}
+          title="Show bills due on or after this date"
           className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
-          style={{ width: 128 }}
+          style={{ width: 124 }}
         />
-      </div>
-      <div className="flex items-center gap-[6px] flex-shrink-0">
-        <span className="text-[9px] text-brand-textFaint">To</span>
+        <span className="text-[9px] text-brand-textFaint">to</span>
         <input
           type="date"
           value={filters.due_date_to}
           onChange={e => setFilter('due_date_to', e.target.value)}
+          title="Show bills due on or before this date"
           className="bg-brand-card border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none focus:border-brand-blueDeep transition-[border-color]"
-          style={{ width: 128 }}
+          style={{ width: 124 }}
         />
       </div>
 
@@ -184,7 +197,7 @@ export default function BillsFilterBar({ f, onError }) {
 
       <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
 
-      {/* Export — detailed bills or summary by DISCO */}
+      {/* Export — detailed bills or summary by utility provider */}
       <div className="relative flex-shrink-0" ref={exportRef}>
         <button
           onClick={() => setExportOpen(o => !o)}
@@ -198,7 +211,19 @@ export default function BillsFilterBar({ f, onError }) {
         </button>
 
         {exportOpen && !exporting && (
-          <div className="absolute right-0 top-[calc(100%+6px)] w-[196px] bg-brand-card rounded-[12px] border border-brand-border shadow-[0_8px_28px_rgba(26,26,46,.16)] z-50 overflow-hidden py-[4px]">
+          <div className="absolute right-0 top-[calc(100%+6px)] w-[260px] bg-brand-card rounded-[12px] border border-brand-border shadow-[0_8px_28px_rgba(26,26,46,.16)] z-50 overflow-hidden py-[4px]">
+            {/* Which filters the report honours — the ringed ones in the bar */}
+            <div className="px-[12px] pt-[6px] pb-[8px] border-b border-brand-shell">
+              <div className="text-[8px] font-bold uppercase tracking-[0.6px] mb-[4px]" style={{ color: '#764ba2' }}>
+                <i className="fa fa-circle-info mr-[4px]"/>Report uses the highlighted filters
+              </div>
+              <div className="text-[8px] text-brand-textFaint leading-[1.5]">
+                Region · Area · Utility Provider · Due date.
+                <br/>
+                <span className="text-brand-bad">Search and Status are ignored</span> — the file won't match the table exactly.
+              </div>
+            </div>
+
             <button
               onClick={() => runExport('detailed')}
               className="w-full flex items-start gap-[9px] px-[12px] py-[8px] hover:bg-brand-shell transition-colors text-left"
@@ -206,7 +231,7 @@ export default function BillsFilterBar({ f, onError }) {
               <i className="fa fa-table text-[11px] text-brand-blueDeep w-[14px] text-center mt-[1px]"/>
               <span>
                 <span className="block text-[10px] font-bold text-brand-text">Detailed Bills</span>
-                <span className="block text-[8px] text-brand-textFaint">Every bill in the current filter</span>
+                <span className="block text-[8px] text-brand-textFaint">One row per bill · uses Region, Area, Utility Provider, Due date</span>
               </span>
             </button>
             <button
@@ -215,8 +240,8 @@ export default function BillsFilterBar({ f, onError }) {
             >
               <i className="fa fa-layer-group text-[11px] text-brand-blueDeep w-[14px] text-center mt-[1px]"/>
               <span>
-                <span className="block text-[10px] font-bold text-brand-text">Summary by DISCO</span>
-                <span className="block text-[8px] text-brand-textFaint">Count + total per provider</span>
+                <span className="block text-[10px] font-bold text-brand-text">Summary by Utility Provider</span>
+                <span className="block text-[8px] text-brand-textFaint">Count + total per provider · uses Region, Area, Due date</span>
               </span>
             </button>
           </div>

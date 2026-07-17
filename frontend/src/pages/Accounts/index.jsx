@@ -1,7 +1,7 @@
 /**
  * Accounts page — all utility accounts across all branches.
  *
- * Visual identity: provider monogram badges (deterministic color per DISCO)
+ * Visual identity: provider monogram badges (deterministic color per utility provider)
  * + scrape health pills with hover tooltips showing the last 3 scrape jobs.
  * Table-first layout mirrors the Bills page so power users can scan and sort
  * by branch, health, or last-bill date without jumping to branch drill-down.
@@ -9,15 +9,20 @@
 import { useState, useEffect, useRef, useCallback, Fragment } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getAccounts } from '../../api/accounts';
+import { retryJob } from '../../api/scraping';
+import Toast from '../../components/Toast';
 import { getBills } from '../../api/bills';
 import MultiSelect from '../../components/MultiSelect';
 import { getProviders } from '../../api/providers';
-import AccountEditModal from '../Branches/components/AccountEditModal';
+import AccountEditModal from './components/AccountEditModal';
 import BillDetailDrawer from '../Bills/components/BillDetailDrawer';
 import ScrapeHealthPill from './components/ScrapeHealthPill';
 import BranchSelector from './components/BranchSelector';
 import AddAccountModal from './components/AddAccountModal';
 import AccountsBulkUploadModal from './components/BulkUploadModal';
+import AddBranchModal from '../Branches/components/AddBranchModal';
+import BulkUploadModal from '../Branches/components/BulkUploadModal';
+import AddDataModal from './components/AddDataModal';
 import DraggableTableHead, { orderColumns } from '../../components/table/DraggableTableHead';
 import useColumnOrder from '../../components/table/useColumnOrder';
 import Pagination from '../../components/table/Pagination';
@@ -25,7 +30,7 @@ import Pagination from '../../components/table/Pagination';
 const GRADIENT = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 
 // ── Provider monogram color palette ──────────────────────────────────────────
-// Colors are assigned by (provider_id - 1) % 8 so each DISCO is visually
+// Colors are assigned by (provider_id - 1) % 8 so each utility provider is visually
 // consistent across the entire app without any server-side configuration.
 
 const PROVIDER_COLORS = [
@@ -119,8 +124,8 @@ const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'
 
 // ── Main table column ids (order persisted via useColumnOrder) ────────────────
 const ACCOUNTS_COLUMN_IDS = [
-  'branch', 'consumer_no', 'area_region', 'billing_cycle',
-  'last_bill', 'bill_count', 'scrape_health', 'actions',
+  'branch', 'consumer_no', 'branch_details', 'utility_type',
+  'bill_count', 'scrape_health', 'actions',
 ];
 
 // ── Inline expanded bills (shown under an account row) ────────────────────────
@@ -187,7 +192,6 @@ export default function AccountsPage({ embedded = false }) {
     is_active:             '',
     billing_cycle:         [],
     scrape_health:         [],
-    has_bills:             [],
     recently_changed_days: '',
     search:                '',
     sort_by:               'branch_name',
@@ -199,13 +203,18 @@ export default function AccountsPage({ embedded = false }) {
   const [selectedProviderIds, setSelectedProviderIds] = useState(new Set());
   const [selectedBillingCycles, setSelectedBillingCycles] = useState(new Set());
   const [selectedScrapeHealths, setSelectedScrapeHealths] = useState(new Set());
-  const [selectedHasBills,      setSelectedHasBills]      = useState(new Set());
   const searchTimer = useRef(null);
 
   // ── Edit modal ─────────────────────────────────────────────────────────────
-  const [editing,          setEditing]          = useState(null);   // AccountSummary | null
-  const [showAddModal,     setShowAddModal]      = useState(false);
-  const [showBulkUpload,   setShowBulkUpload]    = useState(false);
+  const [editing,              setEditing]              = useState(null);   // AccountSummary | null
+  const [showDataModal,        setShowDataModal]        = useState(false);  // merged add account/branch modal
+  const [dataModalTab,         setDataModalTab]         = useState('account'); // 'account' | 'branch'
+  const [showAddAccountModal,  setShowAddAccountModal]  = useState(false);
+  const [showBulkAccountsUpload, setShowBulkAccountsUpload] = useState(false);
+  const [showAddBranchModal,   setShowAddBranchModal]   = useState(false);
+  const [showBulkBranchesUpload, setShowBulkBranchesUpload] = useState(false);
+  const [toast,                setToast]                = useState(null);   // success/error messages
+  const [retryingJobId,        setRetryingJobId]        = useState(null);   // job currently being retried
   // Inline drill-down: expand an account row to reveal its recent bills — no modal,
   // no round-trip to the branch drawer. One open at a time; bills cached per account.
   const [expandedId,    setExpandedId]    = useState(null);
@@ -215,7 +224,7 @@ export default function AccountsPage({ embedded = false }) {
 
   const hasActiveFilters = !!(
     filters.branch_id || selectedProviderIds.size || filters.is_active ||
-    selectedBillingCycles.size || selectedScrapeHealths.size || selectedHasBills.size ||
+    selectedBillingCycles.size || selectedScrapeHealths.size ||
     filters.recently_changed_days || searchInput
   );
 
@@ -269,10 +278,6 @@ export default function AccountsPage({ embedded = false }) {
     setFilters(f => ({ ...f, scrape_health: [...selectedScrapeHealths], offset: 0 }));
   }, [selectedScrapeHealths]);
 
-  useEffect(() => {
-    setFilters(f => ({ ...f, has_bills: [...selectedHasBills], offset: 0 }));
-  }, [selectedHasBills]);
-
   useEffect(() => { fetchAccounts(filters); }, [filters, fetchAccounts]);
 
   // ── Filter helpers ─────────────────────────────────────────────────────────
@@ -295,11 +300,10 @@ export default function AccountsPage({ embedded = false }) {
     setSelectedProviderIds(new Set());
     setSelectedBillingCycles(new Set());
     setSelectedScrapeHealths(new Set());
-    setSelectedHasBills(new Set());
     setFilters(f => ({
       ...f,
       branch_id: '', branch_name: '', provider_id: '', provider_ids: [], is_active: '',
-      billing_cycle: [], scrape_health: [], has_bills: [],
+      billing_cycle: [], scrape_health: [],
       recently_changed_days: '', search: '', offset: 0,
     }));
   }
@@ -352,13 +356,31 @@ export default function AccountsPage({ embedded = false }) {
     if (!expandBills[accountId]) loadExpandBills(accountId);
   }
 
+  // ── Retry scrape job ───────────────────────────────────────────────────────
+  async function handleRetry(acct) {
+    if (!acct.scrape_job_id) {
+      setToast('No scrape job found for this account.');
+      return;
+    }
+    setRetryingJobId(acct.scrape_job_id);
+    try {
+      await retryJob(acct.scrape_job_id);
+      setToast(`Retrying scrape for ${acct.branch_name}…`);
+      setTimeout(() => fetchAccounts(filters), 1000);
+    } catch (e) {
+      setToast(`Retry failed: ${e.message}`);
+    } finally {
+      setRetryingJobId(null);
+    }
+  }
+
   // ── Column definitions (render closures need access to state/handlers above) ─
   const columns = [
     {
-      id: 'branch', label: 'Branch / Provider', sortKey: 'branch_name', sortable: true,
-      width: 240, style: { paddingLeft: 16 },
+      id: 'branch', label: 'Branch & Provider', sortKey: 'branch_name', sortable: true,
+      width: 200, style: { paddingLeft: 16 },
       render: acct => (
-        <div className="flex items-center gap-[10px]">
+        <div className="flex items-center gap-[8px]">
           <ProviderBadge
             provider_id={acct.provider_id}
             provider_name={acct.provider_name}
@@ -367,18 +389,15 @@ export default function AccountsPage({ embedded = false }) {
             <div className="text-[11px] font-semibold text-brand-text group-hover:text-brand-blueDeep transition-colors truncate">
               {acct.branch_name}
             </div>
-            <div className="text-[9px] text-brand-textFaint mt-[1px]">
-              {acct.branch_code} · {acct.provider_name}
-              {!acct.is_active && (
-                <span className="ml-[5px] text-[9px] text-brand-textFaint/60">(inactive)</span>
-              )}
+            <div className="text-[9px] text-brand-textFaint mt-[1px] truncate">
+              {acct.provider_name}{!acct.is_active && ' (inactive)'}
             </div>
           </div>
         </div>
       ),
     },
     {
-      id: 'consumer_no', label: 'Consumer No.', sortable: false, width: 130,
+      id: 'consumer_no', label: 'Consumer No.', sortable: false, width: 120,
       render: acct => (
         <>
           <span className="text-[10px] font-mono text-brand-text">{acct.consumer_no}</span>
@@ -389,37 +408,28 @@ export default function AccountsPage({ embedded = false }) {
       ),
     },
     {
-      id: 'area_region', label: 'Area · Region', sortable: false, width: 115,
+      id: 'branch_details', label: 'Location & Code', sortable: false, width: 140,
       render: acct => (
         <>
-          <div className="text-[10px] text-brand-textDim truncate">{acct.area_name}</div>
-          <div className="text-[9px] text-brand-textFaint mt-[1px] truncate">{acct.region_desc}</div>
+          <div className="text-[10px] text-brand-text font-mono font-semibold">{acct.branch_code}</div>
+          <div className="text-[9px] text-brand-textFaint mt-[1px]">
+            {acct.area_name} · {acct.region_desc}
+          </div>
         </>
       ),
     },
     {
-      id: 'billing_cycle', label: 'Cycle', sortKey: 'billing_cycle', sortable: true, width: 90,
+      id: 'utility_type', label: 'Type', sortable: false, width: 100,
       render: acct => (
-        <span className="text-[10px] text-brand-textDim">
-          {CYCLE_LABEL[acct.billing_cycle] ?? acct.billing_cycle}
+        <span className="inline-flex items-center text-[9px] font-bold px-[8px] py-[3px] rounded-full"
+          style={{ color: PROVIDER_COLORS[(acct.provider_id - 1) % PROVIDER_COLORS.length].color,
+                   background: PROVIDER_COLORS[(acct.provider_id - 1) % PROVIDER_COLORS.length].bg }}>
+          {acct.utility_type}
         </span>
       ),
     },
     {
-      id: 'last_bill', label: 'Last Bill', sortKey: 'last_bill_date', sortable: true, width: 88,
-      render: acct => (
-        acct.last_bill_year
-          ? (
-            <div className="text-[10px] text-brand-textDim tabular-nums">
-              {MONTH_NAMES[acct.last_bill_month - 1]} {acct.last_bill_year}
-            </div>
-          ) : (
-            <span className="text-[10px] text-brand-textFaint">—</span>
-          )
-      ),
-    },
-    {
-      id: 'bill_count', label: 'Bills', sortable: false, align: 'right', width: 68,
+      id: 'bill_count', label: 'Bills', sortable: false, align: 'right', width: 65,
       render: acct => (
         <span className="text-[10px] text-brand-textDim tabular-nums">
           {acct.bill_count.toLocaleString()}
@@ -427,7 +437,7 @@ export default function AccountsPage({ embedded = false }) {
       ),
     },
     {
-      id: 'scrape_health', label: 'Scrape', sortKey: 'scrape_health', sortable: true, width: 110,
+      id: 'scrape_health', label: 'Scrape Health', sortKey: 'scrape_health', sortable: true, width: 130,
       render: acct => (
         <ScrapeHealthPill
           health={acct.scrape_health}
@@ -436,26 +446,41 @@ export default function AccountsPage({ embedded = false }) {
       ),
     },
     {
-      id: 'actions', label: 'Actions', sortable: false, align: 'right', width: 130,
+      id: 'actions', label: 'Actions', sortable: false, align: 'right', width: 145,
       render: acct => (
-        <div className="flex items-center justify-end gap-[6px]">
+        <div className="flex items-center justify-end gap-[5px]">
           <button
             onClick={() => toggleExpand(acct.account_id)}
-            title="Show this account's bills"
-            className={`h-[28px] px-[8px] rounded-[8px] text-[9px] font-semibold border transition-colors flex items-center gap-[5px] ${
+            title="View this account's bills"
+            className={`h-[28px] px-[6px] rounded-[8px] text-[9px] font-semibold border transition-colors flex items-center gap-[4px] whitespace-nowrap ${
               expandedId === acct.account_id
                 ? 'border-brand-blueDeep text-brand-blueDeep bg-[rgba(102,126,234,.06)]'
                 : 'border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep'
             }`}
           >
             <i className={`fa fa-chevron-${expandedId === acct.account_id ? 'up' : 'down'} text-[8px]`}/>
-            Bills
+            <span className="hidden sm:inline">Bills</span>
           </button>
+          {(acct.scrape_health === 'FAILED' || acct.scrape_health === 'RETRYING') && (
+            <button
+              onClick={() => handleRetry(acct)}
+              disabled={retryingJobId === acct.scrape_job_id}
+              title="Retry scraping this account"
+              className={`h-[28px] px-[6px] rounded-[8px] text-[9px] font-semibold border transition-colors flex items-center gap-[4px] whitespace-nowrap ${
+                retryingJobId === acct.scrape_job_id
+                  ? 'border-[#f59e0b] bg-[rgba(245,158,11,.06)] text-[#f59e0b] cursor-wait'
+                  : 'border-brand-border text-brand-textDim hover:border-[#f59e0b] hover:text-[#f59e0b]'
+              }`}
+            >
+              <i className={`fa ${retryingJobId === acct.scrape_job_id ? 'fa-spinner fa-spin' : 'fa-refresh'} text-[8px]`}/>
+              <span className="hidden sm:inline">Retry</span>
+            </button>
+          )}
           {isSuperAdmin() && (
             <button
               onClick={() => setEditing(acct)}
               title="Edit account"
-              className="h-[28px] w-[28px] rounded-[8px] text-[9px] border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center justify-center"
+              className="h-[28px] w-[28px] rounded-[8px] text-[9px] border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center justify-center flex-shrink-0"
             >
               <i className="fa fa-pencil-alt text-[9px]"/>
             </button>
@@ -497,25 +522,17 @@ export default function AccountsPage({ embedded = false }) {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Bulk Upload + Add Account — Super Admin only */}
-              {isSuperAdmin() && (<>
+              {/* Merged Add Account/Branch button — Super Admin only */}
+              {isSuperAdmin() && (
                 <button
-                  onClick={() => setShowBulkUpload(true)}
-                  title="Bulk upload accounts from Excel"
-                  className="flex flex-col items-center justify-center gap-[2px] w-[54px] h-[44px] rounded-[12px] border-[1.5px] border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex-shrink-0"
+                  onClick={() => setShowDataModal(true)}
+                  className="flex items-center gap-[6px] h-[40px] px-[16px] rounded-[12px] text-[11px] font-bold text-white transition-all hover:opacity-90 flex-shrink-0"
+                  style={{ background: GRADIENT, boxShadow: '0 4px 14px rgba(102,126,234,.35)' }}
                 >
-                  <i className="fa fa-upload text-[13px]"/>
-                  <span className="text-[8px] font-bold uppercase tracking-[0.3px] leading-none">Upload</span>
+                  <i className="fa fa-database text-[10px]"/>
+                  Add Data
                 </button>
-                <button
-                  onClick={() => setShowAddModal(true)}
-                  className="flex items-center gap-[6px] h-[36px] px-[14px] rounded-[12px] text-[10px] font-bold text-white transition-opacity hover:opacity-90 flex-shrink-0"
-                  style={{ background: GRADIENT, boxShadow: '0 4px 12px rgba(102,126,234,.3)' }}
-                >
-                  <i className="fa fa-plus text-[9px]"/>
-                  Add Account
-                </button>
-              </>)}
+              )}
             </div>
           </div>
 
@@ -548,7 +565,7 @@ export default function AccountsPage({ embedded = false }) {
                 options={providers.map(p => ({ value: p.provider_id, label: p.provider_name }))}
                 selected={selectedProviderIds}
                 onChange={setSelectedProviderIds}
-                placeholder="All DISCOs"
+                placeholder="All Utility Providers"
                 searchable
                 style={{ width: '100%' }}
               />
@@ -582,19 +599,6 @@ export default function AccountsPage({ embedded = false }) {
                 selected={selectedScrapeHealths}
                 onChange={setSelectedScrapeHealths}
                 placeholder="Scrape Health"
-                style={{ width: '100%' }}
-              />
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <MultiSelect
-                options={[
-                  { value: true,  label: 'Has bills'  },
-                  { value: false, label: 'No bills'   },
-                ]}
-                selected={selectedHasBills}
-                onChange={setSelectedHasBills}
-                placeholder="Bills"
                 style={{ width: '100%' }}
               />
             </div>
@@ -734,17 +738,43 @@ export default function AccountsPage({ embedded = false }) {
         />
       )}
 
-      {showAddModal && (
-        <AddAccountModal
-          onClose={() => setShowAddModal(false)}
-          onSuccess={handleAddSuccess}
+      {showDataModal && (
+        <AddDataModal
+          tab={dataModalTab}
+          onTabChange={setDataModalTab}
+          onClose={() => setShowDataModal(false)}
+          onAddAccount={() => setShowAddAccountModal(true)}
+          onBulkUploadAccounts={() => setShowBulkAccountsUpload(true)}
+          onAddBranch={() => setShowAddBranchModal(true)}
+          onBulkUploadBranches={() => setShowBulkBranchesUpload(true)}
         />
       )}
 
-      {showBulkUpload && (
+      {showAddAccountModal && (
+        <AddAccountModal
+          onClose={() => setShowAddAccountModal(false)}
+          onSuccess={() => { setShowAddAccountModal(false); handleAddSuccess(); }}
+        />
+      )}
+
+      {showBulkAccountsUpload && (
         <AccountsBulkUploadModal
-          onClose={() => setShowBulkUpload(false)}
-          onImportDone={() => fetchAccounts(filters)}
+          onClose={() => setShowBulkAccountsUpload(false)}
+          onImportDone={() => { setShowBulkAccountsUpload(false); handleAddSuccess(); }}
+        />
+      )}
+
+      {showAddBranchModal && (
+        <AddBranchModal
+          onClose={() => setShowAddBranchModal(false)}
+          onSuccess={() => { setShowAddBranchModal(false); fetchAccounts(filters); }}
+        />
+      )}
+
+      {showBulkBranchesUpload && (
+        <BulkUploadModal
+          onClose={() => setShowBulkBranchesUpload(false)}
+          onImportDone={() => { setShowBulkBranchesUpload(false); fetchAccounts(filters); }}
         />
       )}
 
@@ -756,6 +786,9 @@ export default function AccountsPage({ embedded = false }) {
           onStatusChange={() => { if (expandedId) loadExpandBills(expandedId); }}
         />
       )}
+
+      {/* Toast for retry feedback */}
+      {toast && <Toast message={toast} onDone={() => setToast(null)}/>}
     </div>
   );
 }

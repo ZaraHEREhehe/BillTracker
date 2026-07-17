@@ -1,7 +1,7 @@
 import { request } from './client';
 
 /**
- * Generate a DISCO Bill Report and return a Blob for download.
+ * Generate a detailed Bill Report and return a Blob for download.
  * POST /reports/disco-bills → binary file (xlsx or pdf)
  */
 export async function generateDiscoBillsReport(params) {
@@ -24,7 +24,7 @@ export async function generateDiscoBillsReport(params) {
 }
 
 /**
- * Generate a DISCO Summary Report and return a Blob for download.
+ * Generate a Summary-by-Utility-Provider Report and return a Blob for download.
  * POST /reports/disco-summary → binary file (xlsx or pdf)
  */
 export async function generateDiscoSummaryReport(params) {

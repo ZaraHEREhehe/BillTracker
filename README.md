@@ -80,6 +80,41 @@ Region scoping is enforced at the **query level** — a REGIONAL_USER cannot acc
 - Success/failure rates per provider
 - Manual retry trigger for a failed job
 
+#### Job statuses — what each one means
+
+A `scrape_job` is one attempt-cycle to fetch **one bill for one utility account**. The monitor's Status column shows:
+
+| Status | Meaning | Retryable? |
+|---|---|---|
+| **PENDING** | Job row created and queued, but no worker has picked it up yet. | — (already queued) |
+| **RUNNING** | A worker has claimed it and the scraper is talking to the portal right now. | — |
+| **SUCCESS** | The bill was fetched, parsed, and inserted. The bill starts as UNPAID (or PAID if the portal reports it already settled, e.g. PTCL). | — |
+| **SKIPPED** | The scrape worked, but the bill was **already in the database**. Deduplication is by SHA-256 fingerprint of `(account_id, billing_month, billing_year, due_date, amount_payable)`. **This is a success, not an error** — it just means nothing new to store (e.g. the portal still shows last month's bill). | — |
+| **RETRYING** | An attempt failed (timeout, portal down, parse miss) and the job is waiting to be tried again. | ✅ |
+| **FAILED** | All attempts are exhausted (`attempt_count` reached `max_attempts`). The job is hard-stopped and a **MISSING_BILL alert** is raised. | ✅ (manual retry resets it to PENDING) |
+
+#### Attempts — why it reads "x/25"
+
+`max_attempts` is the **hard stop**, set by `SCRAPE_MAX_ATTEMPTS` in config (**default 25**). Because the daily retry task runs once a day, 25 attempts ≈ **25 days** of trying before the job is declared FAILED and an alert is raised. So "3/25" means *three tries used, twenty-five allowed* — it is **not** a count of bills or errors.
+
+> **Fixed (migration `011`):** the `scrape_job.max_attempts` column default was `3`, but the monthly scheduler explicitly passed `25` while the manual-trigger endpoint passed nothing. Manually-triggered jobs therefore showed "x/3" and scheduled ones "x/25" — the same kind of job with two different retry budgets. The API now always passes `SCRAPE_MAX_ATTEMPTS`, and the column default is aligned to 25. Open jobs (PENDING/RUNNING/RETRYING) created with the old default were re-aligned; finished jobs keep their real history.
+
+#### Schedule (Celery Beat) — see `app/workers/beat_schedule.py`
+
+| When | Task | What it does |
+|---|---|---|
+| **1st of each month, 02:00** | `create_monthly_jobs` | Creates one scrape job per **active** utility account. Skips an account that already has a job this calendar month (so re-running is safe). |
+| **Daily, 06:00** | `retry_pending_jobs` | Re-queues **this month's** jobs still in PENDING/RETRYING. Jobs from earlier months are never re-queued — they've either finished or been hard-stopped to FAILED. This is what stops months-old jobs retrying forever. |
+| **Nightly, 01:00** | `mark_overdue_bills` | Flips UNPAID bills past their due date to OVERDUE. |
+| **Nightly, 01:30** | `run_alert_checks` | Raises alerts: missing bills, overdue, scrape failures, abnormal spikes. |
+
+Manual scrapes (`POST /scraping/trigger/{account_id}`) bypass the schedule and queue immediately. A 409 is returned if a PENDING/RUNNING job already exists for that account.
+
+#### Monitor filters
+
+- **Date "Last updated from/to"** filters on `scrape_job.updated_at` — **when the job last changed state** (the Updated column). It is *not* the bill's due date, the billing month, or when the job was scheduled.
+- **The four summary cards are clickable** and toggle the matching status filter (Succeeded Today → SUCCESS, Failed, Retrying, Running); clicking an active card clears it.
+
 ### Scraping Engine
 Automatic bill fetching from live utility provider portals. Bills are inserted into the database and immediately marked as UNPAID.
 
@@ -309,3 +344,253 @@ MySQL database named `billtracker`. Key tables:
 | `audit_log` | Append-only record of every admin action |
 | `report_run` | Record of each report generation |
 | `province`, `region`, `area`, `city` | Geography hierarchy tables |
+
+---
+
+## Deployment
+
+### Prerequisites
+
+- **Docker** and **Docker Compose** installed
+- **MySQL 8.0+** (can be containerized or managed separately)
+- **Node.js 18+** (for building the frontend)
+- **Python 3.10+** (for running the backend)
+- **.env configuration file** (see examples below)
+
+### Quick Start with Docker Compose
+
+The easiest way to deploy is using Docker Compose. This brings up the backend, frontend, MySQL, and Redis containers together.
+
+#### 1. Prepare Environment Files
+
+Create `.env.docker` in the project root:
+
+```bash
+# Database
+DB_HOST=mysql
+DB_PORT=3306
+DB_USER=billtracker
+DB_PASSWORD=changeme123!
+DB_NAME=billtracker
+
+# Backend
+BACKEND_WORKERS=4
+BACKEND_PORT=8000
+JWT_SECRET=your-super-secret-key-min-32-chars-CHANGEME
+REDIS_URL=redis://redis:6379/0
+
+# Frontend
+VITE_API_URL=http://localhost:8000
+
+# Email (for alerts)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=noreply@example.com
+SMTP_PASSWORD=app-specific-password
+
+# Scraping
+SCRAPE_HEADLESS=true
+SCRAPE_TIMEOUT=30
+SCRAPE_MAX_ATTEMPTS=25
+```
+
+#### 2. Build and Run
+
+```bash
+docker-compose up -d
+```
+
+This will:
+- Build the frontend (Node.js → static assets)
+- Build the backend (Python FastAPI)
+- Start MySQL with `billtracker` database
+- Start Redis for rate limiting and caching
+- Expose the frontend on `http://localhost:3000`
+- Expose the API on `http://localhost:8000`
+
+#### 3. Initialize the Database
+
+Run migrations (if any):
+
+```bash
+docker-compose exec backend alembic upgrade head
+```
+
+Seed initial data (optional):
+
+```bash
+docker-compose exec backend python -m app.extras.seed_data
+```
+
+#### 4. Create First Admin User
+
+```bash
+docker-compose exec backend python -c "
+from app.db.session import SessionLocal
+from app.db.models.system import AdminUser
+from app.utils.security import hash_password
+
+db = SessionLocal()
+admin = AdminUser(
+    username='admin',
+    email='admin@example.com',
+    password_hash=hash_password('InitialPassword123!'),
+    role='SUPER_ADMIN',
+    force_password_reset=True
+)
+db.add(admin)
+db.commit()
+print('Admin user created. Will be forced to reset password on first login.')
+"
+```
+
+### Manual Deployment (without Docker)
+
+#### Backend (FastAPI)
+
+1. **Install dependencies:**
+   ```bash
+   cd backend
+   python -m venv venv
+   source venv/bin/activate  # or `venv\Scripts\activate` on Windows
+   pip install -r requirements.txt
+   ```
+
+2. **Configure environment:**
+   ```bash
+   cp .env.example .env  # Edit with your settings
+   ```
+
+3. **Run migrations:**
+   ```bash
+   alembic upgrade head
+   ```
+
+4. **Start server:**
+   ```bash
+   uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+   ```
+
+#### Frontend (React + Vite)
+
+1. **Install dependencies:**
+   ```bash
+   cd frontend
+   npm install
+   ```
+
+2. **Build for production:**
+   ```bash
+   npm run build
+   ```
+
+3. **Serve static assets** (use a reverse proxy like Nginx):
+   ```nginx
+   server {
+       listen 80;
+       server_name _;
+       
+       root /path/to/billtracker/frontend/dist;
+       index index.html;
+       
+       location / {
+           try_files $uri /index.html;
+       }
+       
+       location /api/ {
+           proxy_pass http://localhost:8000/;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+       }
+   }
+   ```
+
+### Production Considerations
+
+- **HTTPS**: Use a reverse proxy (Nginx, Caddy) with SSL certificates (Let's Encrypt)
+- **Database backups**: Schedule daily MySQL dumps
+- **Log rotation**: Use Docker's built-in log drivers or external aggregation (ELK, Datadog)
+- **Resource limits**: Set memory/CPU limits in docker-compose.yml
+- **Secrets management**: Use Docker secrets or a secret manager (HashiCorp Vault) instead of .env files
+
+---
+
+## Scheduler & Bill Processing
+
+### How Accounts and Bills Flow Through the System
+
+#### Monthly Account Creation (Automatic)
+- **When:** First run of each month (configured in `backend/app/scheduler.py`)
+- **What:** The scheduler queries all **active** branches with `is_active=True` and creates a **new ScrapeJob** for each branch's utility accounts
+- **Benefit:** Bills are scraped once per month per account without manual intervention
+
+#### Daily Retry Sweep (Automatic)
+- **When:** Runs daily at 02:00 AM (UTC, configurable)
+- **What:** Finds all ScrapeJobs with status `FAILED` or `RETRYING` that have remaining attempts (< 25 max attempts) and retries them
+- **Benefit:** Transient failures (network timeout, portal down) don't permanently block an account; jobs retry up to 25 times over a ~week period
+
+#### Manual Retry (User-Triggered)
+- **Where:** Accounts page → Scrape Health column → "Retry" button
+- **What:** Immediately re-queues a single failed scrape job
+- **Max attempts:** Job will not retry if it has already failed 25 times (configurable via `SCRAPE_MAX_ATTEMPTS`)
+
+### Bill Status & Transitions
+
+Each bill in the system has a `current_status` field (immutable) and a history table `bill_status_history` that tracks all state changes:
+
+#### Bill Status States
+
+| Status | Meaning |
+|---|---|
+| **PENDING** | Bill exists but status is unknown (e.g., scraped but not yet classified) |
+| **UNPAID** | Bill amount is due; payment date has not passed |
+| **OVERDUE** | Payment deadline has passed; amount remains unpaid |
+| **PAID** | User marked bill as paid (immutable audit entry created) |
+| **SKIPPED** | Bill is a duplicate (same fingerprint as previous scrape — not inserted) |
+
+#### When Bill Status Changes
+
+1. **On scrape success** (UNPAID → OVERDUE or stay UNPAID):
+   - Scraper fetches bill from provider portal
+   - Backend calculates `daysUntilDue = due_date - today()`
+   - If `daysUntilDue < 0` → bill moves to OVERDUE
+   - If `daysUntilDue >= 0` → bill stays UNPAID
+   - A new `bill_status_history` entry is created if status changed
+
+2. **When user marks as PAID**:
+   - Dashboard or Bills table → "Mark as Paid" button
+   - Creates audit log entry (who, when, original amount)
+   - Original bill record is never modified; a new history entry is appended
+   - Future scrapes cannot un-pay a bill (PAID is terminal)
+
+3. **Monthly reconciliation** (future enhancement):
+   - Could auto-transition old UNPAID bills to OVERDUE based on due date
+   - Currently done only at scrape time
+
+### Monitoring Scrape Health
+
+The Accounts table shows a "Scrape Health" column for each account:
+
+| Health Status | Meaning |
+|---|---|
+| **Healthy** (green) | Last scrape succeeded (SUCCESS) |
+| **Failed** (red) | Last scrape failed; showing error message |
+| **Retrying** (amber) | Job is queued or in progress (RUNNING/RETRYING) |
+| **Never run** (gray) | No scrape job has ever run for this account |
+
+Clicking **"Retry"** on a Failed/Retrying account immediately re-queues it for scraping.
+
+### Scrape Job Attempts & Exponential Backoff
+
+- Each scrape job has `max_attempts = 25` (configurable)
+- Failures are tracked in `scrape_attempt` table with error message, duration, and timestamp
+- Retry strategy is exponential backoff (configurable in scheduler)
+- After 25 failures, the job stops retrying; manual retry still possible via UI
+
+### Database Transaction Guarantees
+
+- Every scrape result (success or failure) is written in a single transaction
+- If a scrape partially succeeds (some bills fetched, then network fails), no bills are inserted; the job is retried
+- Bill deduplication (SHA-256 fingerprint) prevents double-counting the same bill across multiple scrapes
+
+---

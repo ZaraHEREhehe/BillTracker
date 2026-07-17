@@ -53,7 +53,11 @@ class Branch(Base):
     branch_code: Mapped[str] = mapped_column(String(20))
     branch_name: Mapped[str] = mapped_column(String(160))
     area_id: Mapped[int] = mapped_column(ForeignKey("area.area_id"))
-    city_id: Mapped[int] = mapped_column(ForeignKey("city.city_id"))
+    # Sub-branches point at their main branch (the file's "Base Branch Code").
+    # NULL = this is a main branch. See migration 012.
+    parent_branch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("branch.branch_id"), nullable=True
+    )
     address: Mapped[str | None] = mapped_column(String(255))
     bank_group: Mapped[str | None] = mapped_column(String(60))
     banking_type: Mapped[BankingType] = mapped_column(
@@ -74,13 +78,14 @@ class Branch(Base):
     __table_args__ = (
         UniqueConstraint("branch_code", name="uq_branch_code"),
         Index("ix_branch_area", "area_id"),
-        Index("ix_branch_city", "city_id"),
     )
 
     area: Mapped[Area] = relationship(back_populates="branches")
-    # cross-file relationships: City, UtilityAccount, Alert are in other modules.
+    # Self-referential: a sub-branch's main branch, and a main branch's sub-branches.
+    parent = relationship("Branch", remote_side=[branch_id], back_populates="sub_branches")
+    sub_branches = relationship("Branch", back_populates="parent")
+    # cross-file relationships: UtilityAccount, Alert are in other modules.
     # Use registry string form (no Mapped[]) so SQLAlchemy resolves via registry,
     # not via typing.get_type_hints() against this module's globals.
-    city = relationship("City", back_populates="branches")
     utility_accounts = relationship("UtilityAccount", back_populates="branch")
     alerts = relationship("Alert", back_populates="branch")

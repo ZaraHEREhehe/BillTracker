@@ -69,5 +69,6 @@ class City(Base):
     __table_args__ = (UniqueConstraint("tehsil_id", "city_name", name="uq_city"),)
 
     tehsil: Mapped[Tehsil] = relationship(back_populates="cities")
-    # cross-file: Branch is in branch.py — use registry string form, no Mapped[]
-    branches = relationship("Branch", back_populates="city")
+    # NOTE: branches no longer link to a city — the branch network is located by
+    # Area + Region only (see migration 012). The city/geography tables remain for
+    # the province→city lookup endpoints.

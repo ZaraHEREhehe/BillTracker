@@ -8,14 +8,15 @@ const EXPANDED_W   = 196;
 const COLLAPSED_W  = 72;
 
 // Each item declares which roles can see it (omit → visible to all)
+// Only the two surfaces a user actually works in day to day.
+// The rest are still routed and reachable, just not as top-level tabs:
+//   Bills      → the dashboard's bills table (and /bills still works)
+//   Reports    → the dashboard's Export menu
+//   Scraping   → profile menu ▸ Admin ▸ Scraping Monitor
+//   Audit Logs → profile menu ▸ Admin ▸ Audit Logs
 const NAV_ITEMS = [
-  { icon: 'fa-tachometer-alt',      title: 'Dashboard',  path: '/'          },
-  { icon: 'fa-file-invoice-dollar', title: 'Bills',      path: '/bills'     },
-  // Branches + Accounts merged into one "Network" hub (a toggle inside switches views).
-  { icon: 'fa-sitemap',            title: 'Network',    path: '/network', match: ['/network', '/branches', '/accounts'] },
-  { icon: 'fa-robot',              title: 'Scraping',   path: '/scraping', roles: ['SUPER_ADMIN', 'ADMIN'] },
-  { icon: 'fa-chart-bar',            title: 'Reports',    path: '/reports'   },
-  { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs', roles: ['SUPER_ADMIN'] },
+  { icon: 'fa-tachometer-alt', title: 'Dashboard', path: '/', match: ['/', '/bills'] },
+  { icon: 'fa-building', title: 'Accounts', path: '/accounts', match: ['/accounts'] },
 ];
 
 export default function Sidebar() {
@@ -110,9 +111,10 @@ export default function Sidebar() {
 
       {/* Nav items */}
       {visibleItems.map(({ icon, title, path, match }) => {
-        const active = path === '/'
-          ? location.pathname === '/'
-          : (match ?? [path]).some(p => location.pathname.startsWith(p));
+        // "/" must match exactly (it prefixes everything); other paths match by prefix.
+        const active = (match ?? [path]).some(p =>
+          p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)
+        );
 
         return (
           <button

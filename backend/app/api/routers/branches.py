@@ -11,13 +11,14 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.api.deps import get_current_admin, get_db, get_region_scope, require_admin_or_above, require_super_admin
 from app.core.audit import write_audit
 from app.db.models.bill import Bill, BillStatus, BillStatusHistory
 from app.db.models.branch import Area, BankingType, Branch, Region
-from app.db.models.geography import City, District, Division, Province, Tehsil
+# NOTE: branches no longer carry a city (migration 012) — a branch is located by
+# Area → Region. The geography tables are still served by the geography router.
 from app.db.models.system import AdminUser
 from app.db.models.utility import UtilityAccount
 
@@ -45,8 +46,6 @@ _COL_MAP: dict[str, str] = {
     "area name":     "area_name",
     "region":        "region_name",
     "region name":   "region_name",
-    "city":          "city_name",
-    "city name":     "city_name",
     "active":        "is_active",
     "status":        "is_active",
 }
@@ -60,7 +59,6 @@ _FIELD_LABELS: dict[str, str] = {
     "bank_group":   "Bank Group",
     "banking_type": "Banking Type",
     "area_name":    "Area",
-    "city_name":    "City",
     "is_active":    "Active",
 }
 
@@ -106,22 +104,16 @@ class BranchDetail(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
-    # area / region
+    # A branch is located by Area → Region only. The old city → tehsil → district
+    # → division → province chain was dropped in migration 012 (the branch network
+    # file carries no City, and Area + Region is the operational hierarchy).
     area_id: int
     area_name: str
     region_id: int
     region_desc: str
-    # city → tehsil → district → division → province
-    city_id: int
-    city_name: str
-    tehsil_id: int
-    tehsil_name: str
-    district_id: int
-    district_name: str
-    division_id: int
-    division_name: str
-    province_id: int
-    province_name: str
+    # Sub-branch link — null for a main branch.
+    parent_branch_id: int | None = None
+    parent_branch_name: str | None = None
 
 
 class BranchUpdate(BaseModel):
@@ -136,7 +128,7 @@ class BranchCreate(BaseModel):
     branch_code:  str
     branch_name:  str
     area_id:      int
-    city_id:      int
+    parent_branch_id: int | None = None   # set to make this a sub-branch
     address:      str | None = None
     bank_group:   str | None = None
     banking_type: BankingType = BankingType.CONVENTIONAL
@@ -155,10 +147,10 @@ class BulkDiffField(BaseModel):
 
 
 class BulkIssue(BaseModel):
-    type:       str   # MISSING_FIELD | AREA_NOT_FOUND | CITY_NOT_FOUND |
+    type:       str   # MISSING_FIELD | AREA_NOT_FOUND |
                       # DUPLICATE_IN_FILE | MISSING_PARENT
     message:    str
-    resolution: str | None = None   # "area_id" | "city_id" | null
+    resolution: str | None = None   # "area_id" | null
 
 
 class BulkPreviewRow(BaseModel):
@@ -170,11 +162,9 @@ class BulkPreviewRow(BaseModel):
     bank_group:   str | None
     banking_type: str | None
     area_name:    str | None
-    city_name:    str | None
     is_active:    bool | None
     # Resolved IDs (null when NEEDS_ATTENTION for that field)
     area_id:      int | None
-    city_id:      int | None
     # Existing DB record info (populated when branch_code already exists in DB)
     db_branch_id: int | None
     db_values:    dict | None   # snapshot of current DB fields for client-side diff
@@ -202,7 +192,6 @@ class BulkCommitRow(BaseModel):
     branch_code:  str
     branch_name:  str
     area_id:      int
-    city_id:      int
     address:      str | None = None
     bank_group:   str | None = None
     banking_type: str = "CONVENTIONAL"
@@ -225,18 +214,16 @@ class BulkCommitReport(BaseModel):
 
 def _get_branch_detail(db: Session, branch_id: int) -> BranchDetail:
     """
-    Fetch a single branch with its full geography chain in one SQL query.
+    Fetch a single branch with its Area → Region in one SQL query, plus the name
+    of its parent branch when it is a sub-branch.
     Raises HTTP 404 if the branch does not exist.
     """
+    Parent = aliased(Branch)
     row = db.execute(
-        select(Branch, Area, Region, City, Tehsil, District, Division, Province)
-        .join(Area,     Branch.area_id    == Area.area_id)
-        .join(Region,   Area.region_id    == Region.region_id)
-        .join(City,     Branch.city_id    == City.city_id)
-        .join(Tehsil,   City.tehsil_id    == Tehsil.tehsil_id)
-        .join(District, Tehsil.district_id == District.district_id)
-        .join(Division, District.division_id == Division.division_id)
-        .join(Province, Division.province_id == Province.province_id)
+        select(Branch, Area, Region, Parent.branch_name)
+        .join(Area,   Branch.area_id == Area.area_id)
+        .join(Region, Area.region_id == Region.region_id)
+        .outerjoin(Parent, Branch.parent_branch_id == Parent.branch_id)
         .where(Branch.branch_id == branch_id)
     ).one_or_none()
 
@@ -244,7 +231,7 @@ def _get_branch_detail(db: Session, branch_id: int) -> BranchDetail:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail=f"Branch {branch_id} not found")
 
-    b, area, region, city, tehsil, district, division, province = row
+    b, area, region, parent_name = row
     return BranchDetail(
         branch_id=b.branch_id,
         branch_code=b.branch_code,
@@ -259,16 +246,8 @@ def _get_branch_detail(db: Session, branch_id: int) -> BranchDetail:
         area_name=area.area_name,
         region_id=region.region_id,
         region_desc=region.region_desc,
-        city_id=city.city_id,
-        city_name=city.city_name,
-        tehsil_id=tehsil.tehsil_id,
-        tehsil_name=tehsil.tehsil_name,
-        district_id=district.district_id,
-        district_name=district.district_name,
-        division_id=division.division_id,
-        division_name=division.division_name,
-        province_id=province.province_id,
-        province_name=province.province_name,
+        parent_branch_id=b.parent_branch_id,
+        parent_branch_name=parent_name,
     )
 
 
@@ -411,8 +390,8 @@ def get_branch(
     _region_scope: int | None = Depends(get_region_scope),
 ) -> BranchDetail:
     """
-    Return full details for one branch, including the complete geography
-    chain: City → Tehsil → District → Division → Province.
+    Return full details for one branch: its Area → Region, and its parent branch
+    when it is a sub-branch.
     Returns 404 if the branch does not exist or is outside the user's region (H-05).
     """
     detail = _get_branch_detail(db, branch_id)
@@ -432,7 +411,7 @@ def create_branch(
     Create a new branch.
 
     Returns 409 if branch_code already exists.
-    Returns 422 if area_id or city_id do not exist in the database.
+    Returns 422 if area_id (or parent_branch_id, when given) does not exist.
     Writes one BRANCH_CREATE audit_log entry.
     """
     code = body.branch_code.strip()
@@ -453,15 +432,15 @@ def create_branch(
     if db.get(Area, body.area_id) is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                             detail=f"Area {body.area_id} not found.")
-    if db.get(City, body.city_id) is None:
+    if body.parent_branch_id is not None and db.get(Branch, body.parent_branch_id) is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                            detail=f"City {body.city_id} not found.")
+                            detail=f"Parent branch {body.parent_branch_id} not found.")
 
     branch = Branch(
         branch_code=code,
         branch_name=body.branch_name.strip(),
         area_id=body.area_id,
-        city_id=body.city_id,
+        parent_branch_id=body.parent_branch_id,
         address=body.address.strip() if body.address else None,
         bank_group=body.bank_group.strip() if body.bank_group else None,
         banking_type=body.banking_type,
@@ -481,7 +460,7 @@ def create_branch(
             "branch_code":  branch.branch_code,
             "branch_name":  branch.branch_name,
             "area_id":      branch.area_id,
-            "city_id":      branch.city_id,
+            "parent_branch_id": branch.parent_branch_id,
             "address":      branch.address,
             "bank_group":   branch.bank_group,
             "banking_type": branch.banking_type.value,
@@ -593,7 +572,7 @@ async def bulk_upload_preview(
       NEW            — branch_code not in DB
       UPDATE         — branch_code exists, ≥1 field differs
       NO_CHANGE      — branch_code exists, all fields match
-      NEEDS_ATTENTION — missing required field, unmatched Area/City name,
+      NEEDS_ATTENTION — missing required field, unmatched Area name,
                         duplicate branch_code within the file, or a sub-branch
                         whose parent doesn't exist
 
@@ -662,9 +641,6 @@ async def bulk_upload_preview(
     area_db_rows = db.execute(select(Area, Region).join(Region)).all()
     area_by_name: dict[str, Area] = {_norm(a.area_name): a for a, _ in area_db_rows}
 
-    city_db_rows = db.execute(select(City)).all()
-    city_by_name: dict[str, City] = {_norm(c.city_name): c for (c,) in city_db_rows}
-
     branch_db_rows = db.execute(select(Branch, Area).join(Area)).all()
     branch_by_code: dict[str, tuple[Branch, Area]] = {
         _norm(b.branch_code): (b, a) for b, a in branch_db_rows
@@ -702,7 +678,6 @@ async def bulk_upload_preview(
         raw_bankgroup = _cell("bank_group")
         raw_btype     = _cell("banking_type")
         raw_area      = _cell("area_name")
-        raw_city      = _cell("city_name")
         raw_active    = _cell("is_active")
 
         branch_code  = _norm(raw_code) if raw_code is not None else None
@@ -711,7 +686,6 @@ async def bulk_upload_preview(
         bank_group   = _str_or_none(raw_bankgroup)
         banking_type = _norm_banking_type(raw_btype) if raw_btype is not None else "CONVENTIONAL"
         area_name    = _str_or_none(raw_area)
-        city_name    = _str_or_none(raw_city)
         is_active    = _parse_is_active(raw_active) if raw_active is not None else True
 
         issues: list[BulkIssue] = []
@@ -765,19 +739,6 @@ async def bulk_upload_preview(
         elif "area_name" in col_index:
             issues.append(BulkIssue(type="MISSING_FIELD", message="Area is required"))
 
-        # City lookup
-        city_id: int | None = None
-        if city_name:
-            matched_city = city_by_name.get(_norm(city_name))
-            if matched_city:
-                city_id = matched_city.city_id
-            else:
-                issues.append(BulkIssue(
-                    type="CITY_NOT_FOUND",
-                    message=f"City '{city_name}' doesn't match any city in the system — select the correct one below",
-                    resolution="city_id",
-                ))
-
         # Existing DB record for this branch_code
         db_entry = branch_by_code.get(branch_code) if branch_code else None
         db_branch: Branch | None = db_entry[0] if db_entry else None
@@ -794,7 +755,6 @@ async def bulk_upload_preview(
                 "banking_type": db_branch.banking_type.value,
                 "area_id":      db_branch.area_id,
                 "area_name":    db_branch_area.area_name if db_branch_area else None,
-                "city_id":      db_branch.city_id,
                 "is_active":    db_branch.is_active,
             }
 
@@ -810,7 +770,6 @@ async def bulk_upload_preview(
                 ("bank_group",   "Bank Group",    bank_group,    db_branch.bank_group),
                 ("banking_type", "Banking Type",  banking_type,  db_branch.banking_type.value),
                 ("area_id",      "Area",          area_id,       db_branch.area_id),
-                ("city_id",      "City",          city_id,       db_branch.city_id),
                 ("is_active",    "Active",        is_active,     db_branch.is_active),
             ]
             diff = [
@@ -829,10 +788,8 @@ async def bulk_upload_preview(
             bank_group=bank_group,
             banking_type=banking_type,
             area_name=area_name,
-            city_name=city_name,
             is_active=is_active,
             area_id=area_id,
-            city_id=city_id,
             db_branch_id=db_branch.branch_id if db_branch else None,
             db_values=db_values,
             diff=diff if diff else None,
@@ -898,7 +855,6 @@ def bulk_upload_commit(
                     branch_code=row.branch_code,
                     branch_name=row.branch_name,
                     area_id=row.area_id,
-                    city_id=row.city_id,
                     address=row.address,
                     bank_group=row.bank_group,
                     banking_type=bt,
@@ -917,7 +873,6 @@ def bulk_upload_commit(
                         "branch_code":  branch.branch_code,
                         "branch_name":  branch.branch_name,
                         "area_id":      branch.area_id,
-                        "city_id":      branch.city_id,
                         "address":      branch.address,
                         "bank_group":   branch.bank_group,
                         "banking_type": branch.banking_type.value,
@@ -949,7 +904,6 @@ def bulk_upload_commit(
                     "bank_group":   branch.bank_group,
                     "banking_type": branch.banking_type.value,
                     "area_id":      branch.area_id,
-                    "city_id":      branch.city_id,
                     "is_active":    branch.is_active,
                 }
                 branch.branch_name  = row.branch_name
@@ -957,7 +911,6 @@ def bulk_upload_commit(
                 branch.bank_group   = row.bank_group
                 branch.banking_type = bt
                 branch.area_id      = row.area_id
-                branch.city_id      = row.city_id
                 branch.is_active    = row.is_active
 
                 write_audit(
@@ -973,7 +926,6 @@ def bulk_upload_commit(
                         "bank_group":   branch.bank_group,
                         "banking_type": branch.banking_type.value,
                         "area_id":      branch.area_id,
-                        "city_id":      branch.city_id,
                         "is_active":    branch.is_active,
                         "_source":      "bulk_import",
                     },

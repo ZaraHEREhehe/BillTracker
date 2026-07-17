@@ -17,6 +17,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_db, require_admin_or_above
+from app.config import settings
 from app.db.models.scraping import ScrapeAttempt, ScrapeJob, ScrapeJobStatus
 from app.db.models.system import AdminUser
 from app.db.models.utility import UtilityAccount, UtilityProvider
@@ -141,11 +142,15 @@ def trigger_scrape(
         )
 
     # Create the job row.  scheduled_for = now because this is an on-demand trigger.
+    # max_attempts must be set explicitly from config — otherwise the row falls back
+    # to the column default and a manually-triggered job would show a different
+    # retry budget (x/3) than a scheduled one (x/25) in the monitor.
     job = ScrapeJob(
         account_id=account_id,
         provider_id=acct.provider_id,
         scheduled_for=datetime.utcnow(),
         status=ScrapeJobStatus.PENDING,
+        max_attempts=settings.SCRAPE_MAX_ATTEMPTS,
     )
     db.add(job)
     db.commit()

@@ -213,12 +213,12 @@ function SampleTable() {
       const cell = v => `<Cell><Data ss:Type="String">${x(v)}</Data></Cell>`;
       const headerRow = `<Row>${cell('Provider Name')}${cell('NTN')}${cell('Utility Type')}</Row>`;
       const dataRows = providers.map(p => `<Row>${cell(p.provider_name)}${cell(p.ntn ?? '')}${cell(p.utility_type)}</Row>`).join('');
-      const sheet = `<Worksheet ss:Name="DISCOs and NTN"><Table>${headerRow}${dataRows}</Table></Worksheet>`;
+      const sheet = `<Worksheet ss:Name="Utility Providers and NTN"><Table>${headerRow}${dataRows}</Table></Worksheet>`;
       const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet}</Workbook>`;
       const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'reference_discos_ntn.xls'; a.click();
+      a.href = url; a.download = 'reference_utility_providers_ntn.xls'; a.click();
       URL.revokeObjectURL(url);
     } catch {}
     setRefBusy(false);
@@ -239,7 +239,7 @@ function SampleTable() {
             type="button"
             onClick={downloadRef}
             disabled={refBusy}
-            title="Download all DISCOs with their NTN numbers from DB"
+            title="Download all utility providers with their NTN numbers from DB"
             className="flex items-center gap-[5px] h-[26px] px-[10px] rounded-[7px] border text-[9px] font-semibold transition-colors disabled:opacity-60"
             style={{ borderColor: '#d0d7de', color: '#57606a', background: '#fff' }}
             onMouseEnter={e => { e.currentTarget.style.background = '#eaeef2'; }}
@@ -249,7 +249,7 @@ function SampleTable() {
               ? <i className="fa fa-spinner fa-spin" style={{ fontSize: 9 }}/>
               : <i className="fa fa-bolt" style={{ fontSize: 9 }}/>
             }
-            DISCOs &amp; NTN
+            Providers &amp; NTN
           </button>
           <button
             type="button"

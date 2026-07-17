@@ -12,6 +12,7 @@ import { useSearchParams } from 'react-router-dom';
 import { getScrapingSummary, getScrapingJobs, retryJob } from '../../api/scraping';
 import { getProviders } from '../../api/providers';
 import MultiSelect from '../../components/MultiSelect';
+import KpiCard from '../Dashboard/components/KpiCard';
 import useColumnOrder from '../../components/table/useColumnOrder';
 import DraggableTableHead, { orderColumns } from '../../components/table/DraggableTableHead';
 import Pagination from '../../components/table/Pagination';
@@ -32,11 +33,13 @@ const STATUS_CFG = {
   SKIPPED:  { label: 'Skipped',  color: '#94a3b8', bg: 'rgba(148,163,184,.12)',  icon: 'fa-minus-circle'   },
 };
 
+// Uses the dashboard's <KpiCard> so both pages' cards are identical.
+// `status` is the filter each card applies when clicked; `tone` picks the gradient.
 const SUMMARY_CARDS = [
-  { key: 'succeeded_today', label: 'Succeeded Today', icon: 'fa-check-circle', color: '#2FA86A' },
-  { key: 'failed',          label: 'Failed',           icon: 'fa-times-circle', color: '#DE4B45' },
-  { key: 'retrying',        label: 'Retrying',         icon: 'fa-redo',         color: '#D69A1F' },
-  { key: 'running',         label: 'Running',          icon: 'fa-circle-notch', color: '#667eea' },
+  { key: 'succeeded_today', label: 'Succeeded Today', icon: 'fa-check-circle', tone: 'success', status: 'SUCCESS',  sub: 'bills fetched today'   },
+  { key: 'failed',          label: 'Failed',           icon: 'fa-times-circle', tone: 'danger',  status: 'FAILED',   sub: 'all retries exhausted' },
+  { key: 'retrying',        label: 'Retrying',         icon: 'fa-redo',         tone: 'warn',    status: 'RETRYING', sub: 'waiting to try again'  },
+  { key: 'running',         label: 'Running',          icon: 'fa-circle-notch', tone: 'info',    status: 'RUNNING',  sub: 'in progress now'       },
 ];
 
 const STATUS_FILTER_OPTIONS = [
@@ -98,29 +101,6 @@ function FilterSelect({ value, onChange, placeholder, options, style }) {
         ))}
       </select>
       <i className="fa fa-chevron-down absolute right-[8px] top-1/2 -translate-y-1/2 text-[9px] text-brand-textFaint pointer-events-none"/>
-    </div>
-  );
-}
-
-function SummaryCard({ label, icon, color, value, loading }) {
-  return (
-    <div
-      className="flex-1 min-w-[130px] rounded-[18px] p-[18px] flex flex-col gap-[10px]"
-      style={{ background: GRADIENT, boxShadow: GRADIENT_SHADOW }}
-    >
-      <div className="flex items-center gap-[8px]">
-        <div className="w-[30px] h-[30px] rounded-[10px] flex items-center justify-center text-[12px] flex-shrink-0 bg-white/[0.18]">
-          <i className={`fa ${icon}`} style={{ color }}/>
-        </div>
-        <span className="text-[10px] text-white/70 font-medium">{label}</span>
-      </div>
-      <div className="text-[27px] font-extrabold tracking-[-0.5px] text-white">
-        {loading ? (
-          <div className="w-[40px] h-[28px] bg-white/20 rounded animate-pulse"/>
-        ) : (
-          value ?? 0
-        )}
-      </div>
     </div>
   );
 }
@@ -498,18 +478,25 @@ export default function ScrapingPage() {
         </div>
       </div>
 
-      {/* ── Summary strip ── */}
-      <div className="flex gap-[12px] flex-wrap mb-4">
-        {SUMMARY_CARDS.map(card => (
-          <SummaryCard
-            key={card.key}
-            label={card.label}
-            icon={card.icon}
-            color={card.color}
-            value={summary?.[card.key]}
-            loading={sumLoading}
-          />
-        ))}
+      {/* ── Summary strip — the dashboard's KpiCard; each toggles its status filter ── */}
+      <div className="grid gap-[14px] mb-4" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))' }}>
+        {SUMMARY_CARDS.map(card => {
+          const active = selectedStatuses.size === 1 && selectedStatuses.has(card.status);
+          return (
+            <KpiCard
+              key={card.key}
+              tone={card.tone}
+              icon={card.icon}
+              label={card.label}
+              value={sumLoading ? '—' : String(summary?.[card.key] ?? 0)}
+              sub={sumLoading ? '' : card.sub}
+              loading={sumLoading}
+              active={active}
+              // Clicking an already-active card clears the filter; otherwise applies it.
+              onClick={() => setSelectedStatuses(active ? new Set() : new Set([card.status]))}
+            />
+          );
+        })}
       </div>
 
       {/* ── Filters (page-specific, directly above the table) ── */}
@@ -541,28 +528,39 @@ export default function ScrapingPage() {
               options={providers.map(p => ({ value: String(p.provider_id), label: p.provider_name }))}
               selected={selectedProviderIds}
               onChange={setSelectedProviderIds}
-              placeholder="All Providers"
+              placeholder="All Utility Providers"
               searchable
               style={{ width: '100%' }}
             />
           </div>
           <div className="w-px h-[26px] bg-brand-border flex-shrink-0"/>
+          {/* Filters on the job's LAST UPDATED time (when it last changed state) —
+              not the bill's date and not when it was scheduled. Labelled because
+              an unlabelled date range here was ambiguous. */}
           <div className="flex items-center gap-[6px] flex-shrink-0">
-            <span className="text-[10px] text-brand-textFaint flex-shrink-0">From</span>
+            <span
+              className="text-[9px] font-semibold text-brand-textDim whitespace-nowrap"
+              title="Filters by when the job last changed state (its Updated column) — not the bill's due date"
+            >
+              Last updated
+            </span>
+            <span className="text-[9px] text-brand-textFaint flex-shrink-0">from</span>
             <input
               type="date"
               value={dateFrom}
               onChange={e => setDateFrom(e.target.value)}
+              title="Show jobs last updated on or after this date"
               className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none"
-              style={{ width: 140 }}
+              style={{ width: 132 }}
             />
-            <span className="text-[10px] text-brand-textFaint flex-shrink-0">To</span>
+            <span className="text-[9px] text-brand-textFaint flex-shrink-0">to</span>
             <input
               type="date"
               value={dateTo}
               onChange={e => setDateTo(e.target.value)}
+              title="Show jobs last updated on or before this date"
               className="bg-brand-shell border-[1.5px] border-brand-border rounded-[12px] px-[10px] py-[7px] text-brand-text text-[10px] outline-none"
-              style={{ width: 140 }}
+              style={{ width: 132 }}
             />
           </div>
           {hasFilters && (

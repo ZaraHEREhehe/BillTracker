@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { fmtAmount, fmtPeriod } from '../../utils/format';
+import { fmtAmount, fmtPeriod, fmtDate } from '../../utils/format';
+import { daysUntil } from '../Dashboard/utils';
 import MarkPaidModal from '../../components/MarkPaidModal';
 import BulkMarkPaidModal from '../../components/BulkMarkPaidModal';
 import Toast from '../../components/Toast';
@@ -29,7 +30,7 @@ function StatusPill({ status }) {
 }
 
 function SkeletonRow() {
-  const widths = [130, 80, 90, 90, 80, 72, 95, 88, 60, 55];
+  const widths = [130, 80, 90, 100, 90, 80, 72, 95, 88, 60, 55];
   return (
     <tr className="border-b border-brand-shell">
       <td className="px-3 py-[12px]"><div className="h-[14px] w-[14px] bg-brand-shell rounded animate-pulse"/></td>
@@ -123,10 +124,30 @@ export default function BillsTableView({ f, title, onOpenBill, onDataChange }) {
         </>
       ),
     },
-    { id: 'provider_name', label: 'DISCO', sortable: false, width: 110,
+    { id: 'provider_name', label: 'Utility Provider', sortable: false, width: 130,
       render: (bill) => <span className="text-[10px] text-brand-textDim whitespace-nowrap">{bill.provider_name}</span> },
     { id: 'consumer_no', label: 'Consumer No.', sortable: false, width: 115,
       render: (bill) => <span className="text-[10px] font-mono text-brand-text">{bill.consumer_no}</span> },
+    {
+      id: 'due_date', label: 'Due Date', sortKey: 'due_date', sortable: true, width: 100,
+      render: (bill) => {
+        const d = daysUntil(bill.due_date);
+        const overdue = bill.current_status !== 'PAID' && d < 0;
+        const soon    = bill.current_status !== 'PAID' && d >= 0 && d <= 7;
+        return (
+          <div className="whitespace-nowrap">
+            <div className={`text-[10px] tabular-nums ${overdue ? 'text-brand-bad font-bold' : 'text-brand-text'}`}>
+              {fmtDate(bill.due_date)}
+            </div>
+            {(overdue || soon) && (
+              <div className={`text-[8px] font-semibold mt-[1px] ${overdue ? 'text-brand-bad' : 'text-[#D98A1F]'}`}>
+                {overdue ? `${Math.abs(d)}d overdue` : d === 0 ? 'due today' : `in ${d}d`}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
     {
       id: 'amount_payable', label: 'Total Bill', sortKey: 'amount_payable', sortable: true, align: 'right', width: 105,
       render: (bill) => <span className="text-[11px] font-bold text-brand-text font-mono tabular-nums">{fmtAmount(bill.amount_payable)}</span>,

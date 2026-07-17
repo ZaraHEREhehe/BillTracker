@@ -1,5 +1,9 @@
 /**
- * Reports page — DISCO Bill Report and DISCO Summary Report.
+ * Reports page — Bill Report and Summary by Utility Provider.
+ *
+ * NOTE: the DISCO_BILLS / DISCO_SUMMARY keys below are the backend's report_type
+ * enum values and must stay as-is; only the labels shown to users were renamed
+ * ("DISCO" is jargon — the UI says "utility provider" everywhere).
  *
  * Layout:
  *   Two report cards side by side (stack on narrow viewports).
@@ -22,8 +26,8 @@ const GRADIENT        = 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
 const GRADIENT_SHADOW = '0 4px 12px rgba(102,126,234,.3)';
 
 const FORMAT_LABELS = { XLSX: 'Excel (.xlsx)', CSV: 'CSV (.csv)' };
-const TYPE_LABELS   = { DISCO_BILLS: 'DISCO Bill Report', DISCO_SUMMARY: 'DISCO Summary Report' };
-const FILENAME_BASE = { DISCO_BILLS: 'disco_bill_report', DISCO_SUMMARY: 'disco_summary_report' };
+const TYPE_LABELS   = { DISCO_BILLS: 'Bill Report', DISCO_SUMMARY: 'Summary by Utility Provider' };
+const FILENAME_BASE = { DISCO_BILLS: 'bill_report', DISCO_SUMMARY: 'utility_provider_summary_report' };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -240,7 +244,7 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
           <i className="fa fa-file-invoice-dollar"/>
         </div>
         <div>
-          <div className="text-[12px] font-extrabold text-brand-text tracking-[-0.2px]">DISCO Bill Report</div>
+          <div className="text-[12px] font-extrabold text-brand-text tracking-[-0.2px]">Bill Report</div>
           <div className="text-[9px] text-brand-textFaint mt-[1px]">Detailed bill listing per branch / consumer</div>
         </div>
       </div>
@@ -263,10 +267,10 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
           </div>
         </div>
 
-        {/* DISCO multi-select dropdown */}
+        {/* Utility provider multi-select dropdown */}
         <div>
           <label className="text-[9px] font-bold text-brand-textDim uppercase tracking-[0.5px] mb-[8px] block">
-            DISCO
+            Utility Provider
             {discoIds.size === 0 && (
               <span className="ml-[5px] font-normal normal-case text-brand-textFaint">all selected by default</span>
             )}
@@ -275,7 +279,7 @@ function DiscoBillsCard({ areas, providers, onGenerated }) {
             options={discoOptions}
             selected={discoIds}
             onChange={setDiscoIds}
-            placeholder="All DISCOs"
+            placeholder="All Utility Providers"
             searchable
             style={{ width: '100%' }}
           />
@@ -362,8 +366,8 @@ function DiscoSummaryCard({ areas, onGenerated }) {
           <i className="fa fa-chart-bar"/>
         </div>
         <div>
-          <div className="text-[12px] font-extrabold text-brand-text tracking-[-0.2px]">DISCO Summary Report</div>
-          <div className="text-[9px] text-brand-textFaint mt-[1px]">Bill count + total amount grouped by DISCO</div>
+          <div className="text-[12px] font-extrabold text-brand-text tracking-[-0.2px]">Summary by Utility Provider</div>
+          <div className="text-[9px] text-brand-textFaint mt-[1px]">Bill count + total amount grouped by utility provider</div>
         </div>
       </div>
 

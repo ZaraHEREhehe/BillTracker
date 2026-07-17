@@ -22,7 +22,7 @@ const WIPED_TABLES = [
 const KEPT_TABLES = [
   { label: 'branch',            desc: 'Branch master data'      },
   { label: 'utility_account',   desc: 'Utility accounts'        },
-  { label: 'utility_provider',  desc: 'DISCO / provider config' },
+  { label: 'utility_provider',  desc: 'Utility provider config' },
   { label: 'admin_user',        desc: 'Admin accounts'          },
   { label: 'audit_log',         desc: 'Audit trail'             },
 ];

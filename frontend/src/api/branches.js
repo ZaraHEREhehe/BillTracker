@@ -64,7 +64,7 @@ export async function updateBranch(id, body) {
 
 /**
  * Create a new branch.
- * POST /branches/ { branch_code, branch_name, area_id, city_id, address?, bank_group?, banking_type, is_active }
+ * POST /branches/ { branch_code, branch_name, area_id, parent_branch_id?, address?, bank_group?, banking_type, is_active }
  * Returns 201 BranchDetail on success, throws with .status on error.
  */
 export async function addBranch(body) {

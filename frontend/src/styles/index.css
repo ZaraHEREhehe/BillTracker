@@ -31,11 +31,15 @@
 
 /* Small custom cursors app-wide — a compact arrow by default and a compact
    hand for anything clickable. `cursor` inherits, so setting it on the root
-   propagates everywhere except elements that set their own (inputs keep the
-   text caret; clickable elements get the small hand below). Each rule keeps a
+   propagates everywhere except elements that set their own. Text inputs are
+   listed explicitly: the browser's native I-beam is much larger than these
+   compact cursors and looked jarring next to them, so inputs keep the same
+   small arrow (typing and text selection are unaffected). Each rule keeps a
    native keyword fallback in case the data-URI ever fails to load. */
 :root,
 body,
+input,
+textarea,
 .cursor-default {
   cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2715%27%20height%3D%2715%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M2%201.5L2%2012L4.7%209.3L6.6%2013.3L8.5%2012.4L6.7%208.5L10.5%208.5Z%27%20fill%3D%27%231a1a2e%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E") 0 0, default;
 }

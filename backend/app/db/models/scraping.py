@@ -45,7 +45,10 @@ class ScrapeJob(Base):
         server_default=ScrapeJobStatus.PENDING.value,
     )
     attempt_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
-    max_attempts: Mapped[int] = mapped_column(Integer, server_default=text("3"))
+    # Retry budget (hard stop). Kept in sync with settings.SCRAPE_MAX_ATTEMPTS — every
+    # job-creating path passes it explicitly; this default is the safety net so a row
+    # can never silently get a different budget than the scheduler uses.
+    max_attempts: Mapped[int] = mapped_column(Integer, server_default=text("25"))
     worker_id: Mapped[str | None] = mapped_column(String(64))
     last_error: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(
