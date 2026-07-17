@@ -212,6 +212,18 @@ _INCOME_TAX_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Combined tax total.
+#
+# New IESCO format prints a single total line:
+#   ----- TAXES = 37080 -----
+# Old bills have no such line — the parser then falls back to GST + income tax.
+# \bTAXES\b avoids matching the word inside other labels; [=:] accepts either
+# the new "TAXES = N" or a "TAXES: N" variant.
+_TAXES_TOTAL_RE = re.compile(
+    r"\bTAXES\b\s*[=:]\s*([\d,]+(?:\.\d{1,2})?)",
+    re.IGNORECASE,
+)
+
 # Arrears.
 #
 # Old format: "ARREAR\t12345" — label and value on the same line.
@@ -313,6 +325,7 @@ def parse_bill_text(text: str) -> dict:
         consumer_name      str      or None
         gst_amount         Decimal  or None
         income_tax_amount  Decimal  or None
+        tax_amount         Decimal  or None   (single "TAXES" total; else GST+income tax)
         arrears            Decimal  or None
         current_expense    Decimal  or None   (amount_payable - gst_amount - income_tax_amount)
         gst_no             str      or None   (the DISCO's own GST registration number)
@@ -328,6 +341,7 @@ def parse_bill_text(text: str) -> dict:
         "consumer_name":     None,
         "gst_amount":        None,
         "income_tax_amount": None,
+        "tax_amount":        None,
         "arrears":           None,
         "current_expense":   None,
         "gst_no":            None,
@@ -419,6 +433,13 @@ def parse_bill_text(text: str) -> dict:
     m = _INCOME_TAX_RE.search(normalised)
     if m:
         result["income_tax_amount"] = _parse_decimal(m.group(1))
+
+    # ---- Combined tax total (new single "TAXES" line; else GST + income tax) ----
+    m = _TAXES_TOTAL_RE.search(normalised)
+    if m:
+        result["tax_amount"] = _parse_decimal(m.group(1))
+    elif result["gst_amount"] is not None or result["income_tax_amount"] is not None:
+        result["tax_amount"] = (result["gst_amount"] or Decimal(0)) + (result["income_tax_amount"] or Decimal(0))
 
     # ---- Arrears ----
     m = _ARREARS_RE.search(normalised)

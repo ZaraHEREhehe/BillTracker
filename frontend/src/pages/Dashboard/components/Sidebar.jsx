@@ -11,8 +11,8 @@ const COLLAPSED_W  = 72;
 const NAV_ITEMS = [
   { icon: 'fa-tachometer-alt',      title: 'Dashboard',  path: '/'          },
   { icon: 'fa-file-invoice-dollar', title: 'Bills',      path: '/bills'     },
-  { icon: 'fa-building',            title: 'Branches',   path: '/branches'  },
-  { icon: 'fa-id-card',            title: 'Accounts',   path: '/accounts'  },
+  // Branches + Accounts merged into one "Network" hub (a toggle inside switches views).
+  { icon: 'fa-sitemap',            title: 'Network',    path: '/network', match: ['/network', '/branches', '/accounts'] },
   { icon: 'fa-robot',              title: 'Scraping',   path: '/scraping', roles: ['SUPER_ADMIN', 'ADMIN'] },
   { icon: 'fa-chart-bar',            title: 'Reports',    path: '/reports'   },
   { icon: 'fa-history',             title: 'Audit Logs', path: '/audit-logs', roles: ['SUPER_ADMIN'] },
@@ -109,10 +109,10 @@ export default function Sidebar() {
       <div className="flex flex-col flex-1 min-h-0 py-[22px] gap-[2px] overflow-hidden">
 
       {/* Nav items */}
-      {visibleItems.map(({ icon, title, path }) => {
+      {visibleItems.map(({ icon, title, path, match }) => {
         const active = path === '/'
           ? location.pathname === '/'
-          : location.pathname.startsWith(path);
+          : (match ?? [path]).some(p => location.pathname.startsWith(p));
 
         return (
           <button

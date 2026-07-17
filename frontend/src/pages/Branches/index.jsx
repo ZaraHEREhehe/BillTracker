@@ -184,7 +184,7 @@ function ActiveToggle({ value, onChange }) {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-export default function BranchesPage() {
+export default function BranchesPage({ embedded = false, onOpenBranch }) {
   const { user, isSuperAdmin, isRegionalUser } = useAuth();
   const navigate   = useNavigate();
   const isRU = isRegionalUser();
@@ -377,7 +377,7 @@ export default function BranchesPage() {
   }
 
   return (
-    <main className="flex flex-col" style={{ padding: '20px 22px 18px' }}>
+    <main className="flex flex-col" style={{ padding: embedded ? '0 0 18px' : '20px 22px 18px' }}>
           {/* Error banner */}
           {error && (
             <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px] mb-3 flex items-center gap-2">
@@ -391,9 +391,11 @@ export default function BranchesPage() {
           <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[16px]">
             <div>
               <div className="flex items-center gap-[10px] flex-wrap">
-                <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
-                  Branch Network
-                </div>
+                {!embedded && (
+                  <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
+                    Branch Network
+                  </div>
+                )}
                 {!loading && (
                   <span
                     className="text-[9px] font-bold text-white px-[9px] py-[3px] rounded-full"
@@ -555,7 +557,7 @@ export default function BranchesPage() {
                       <BranchRow
                         key={branch.branch_id}
                         branch={branch}
-                        onClick={() => navigate(`/branches/${branch.branch_id}`)}
+                        onClick={() => embedded ? onOpenBranch?.(branch.branch_id) : navigate(`/branches/${branch.branch_id}`)}
                       />
                     ))}
                   </div>

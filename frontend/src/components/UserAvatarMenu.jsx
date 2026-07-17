@@ -277,6 +277,8 @@ export default function UserAvatarMenu() {
 
   const role         = user?.role ?? '';
   const displayName  = user?.full_name || user?.username || '';
+  const initials     = (displayName || 'U')
+    .trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 
   useEffect(() => {
     if (!open) return;
@@ -290,10 +292,12 @@ export default function UserAvatarMenu() {
       <div className="relative flex-shrink-0" ref={menuRef}>
         <button
           onClick={() => setOpen(o => !o)}
-          className="w-[36px] h-[36px] rounded-[11px] flex items-center justify-center text-[14px] text-brand-textDim hover:text-brand-blueDeep hover:bg-[rgba(102,126,234,.07)] cursor-pointer flex-shrink-0 transition-[background,color] duration-150"
+          className="w-[36px] h-[36px] rounded-full flex items-center justify-center text-[11px] font-extrabold text-white cursor-pointer flex-shrink-0 transition-[box-shadow,transform] duration-150 hover:shadow-[0_4px_12px_rgba(102,126,234,.4)]"
+          style={{ background: GRADIENT, boxShadow: open ? '0 0 0 2px rgba(102,126,234,.35)' : undefined }}
           title="Account menu"
+          aria-label="Account menu"
         >
-          <i className="fa fa-cog"/>
+          {initials}
         </button>
 
         {open && (
@@ -309,14 +313,42 @@ export default function UserAvatarMenu() {
               </div>
             </div>
 
-            {/* Admin / Super Admin — User Management */}
+            {/* Admin tools — also available as their own tabs in the sidebar */}
+            {isAdminOrAbove() && (
+              <div className="px-[14px] pt-[9px] pb-[4px] text-[8px] font-bold text-brand-textFaint uppercase tracking-[0.7px]">
+                Admin
+              </div>
+            )}
+
             {isAdminOrAbove() && (
               <button
                 onClick={() => { setOpen(false); navigate('/users'); }}
-                className="w-full flex items-center gap-[10px] px-[14px] py-[10px] text-[10px] font-semibold text-brand-textDim hover:bg-brand-shell hover:text-brand-text transition-colors text-left"
+                className="w-full flex items-center gap-[10px] px-[14px] py-[9px] text-[10px] font-semibold text-brand-textDim hover:bg-brand-shell hover:text-brand-text transition-colors text-left"
               >
                 <i className="fa fa-users text-[10px] w-[14px] text-center flex-shrink-0"/>
                 User Management
+              </button>
+            )}
+
+            {/* Scraping Monitor — Super Admin + Admin */}
+            {isAdminOrAbove() && (
+              <button
+                onClick={() => { setOpen(false); navigate('/scraping'); }}
+                className="w-full flex items-center gap-[10px] px-[14px] py-[9px] text-[10px] font-semibold text-brand-textDim hover:bg-brand-shell hover:text-brand-text transition-colors text-left"
+              >
+                <i className="fa fa-robot text-[10px] w-[14px] text-center flex-shrink-0"/>
+                Scraping Monitor
+              </button>
+            )}
+
+            {/* Audit Logs — Super Admin only (matches the sidebar's gating) */}
+            {isSuperAdmin() && (
+              <button
+                onClick={() => { setOpen(false); navigate('/audit-logs'); }}
+                className="w-full flex items-center gap-[10px] px-[14px] py-[9px] text-[10px] font-semibold text-brand-textDim hover:bg-brand-shell hover:text-brand-text transition-colors text-left"
+              >
+                <i className="fa fa-history text-[10px] w-[14px] text-center flex-shrink-0"/>
+                Audit Logs
               </button>
             )}
 

@@ -6,15 +6,13 @@
  * Table-first layout mirrors the Bills page so power users can scan and sort
  * by branch, health, or last-bill date without jumping to branch drill-down.
  */
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useRef, useCallback, Fragment } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getAccounts } from '../../api/accounts';
 import { getBills } from '../../api/bills';
 import MultiSelect from '../../components/MultiSelect';
 import { getProviders } from '../../api/providers';
 import AccountEditModal from '../Branches/components/AccountEditModal';
-import BranchDetailDrawer from '../Branches/components/BranchDetailDrawer';
 import BillDetailDrawer from '../Bills/components/BillDetailDrawer';
 import ScrapeHealthPill from './components/ScrapeHealthPill';
 import BranchSelector from './components/BranchSelector';
@@ -125,187 +123,53 @@ const ACCOUNTS_COLUMN_IDS = [
   'last_bill', 'bill_count', 'scrape_health', 'actions',
 ];
 
-// ── Account bills side-drawer ─────────────────────────────────────────────────
+// ── Inline expanded bills (shown under an account row) ────────────────────────
 
-function AccountBillsModal({ account, onClose }) {
-  const [bills,        setBills]        = useState([]);
-  const [total,        setTotal]        = useState(0);
-  const [loading,      setLoading]      = useState(true);
-  const [error,        setError]        = useState(null);
-  const [offset,       setOffset]       = useState(0);
-  const [showAll,      setShowAll]      = useState(false);   // false = last 6 months only
-  const [activeBillId, setActiveBillId] = useState(null);
-  const limit = 20;
-
-  // Fetch bills for this account. Unless "show all" is on, restrict to bills
-  // due within the last 6 months (rolling window).
-  const load = useCallback((off) => {
-    const params = { account_id: account.account_id, limit, offset: off, sort_by: 'billing_year', sort_dir: 'desc' };
-    if (!showAll) {
-      const d = new Date();
-      d.setMonth(d.getMonth() - 6);
-      params.due_date_from = d.toISOString().slice(0, 10);
-    }
-    return getBills(params);
-  }, [account.account_id, showAll]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true); setError(null);
-    load(offset)
-      .then(data => { if (!cancelled) { setBills(data.items); setTotal(data.total); setLoading(false); } })
-      .catch(e  => { if (!cancelled) { setError(e.message); setLoading(false); } });
-    return () => { cancelled = true; };
-  }, [load, offset]);
-
-  const totalPages  = Math.max(1, Math.ceil(total / limit));
-  const currentPage = Math.floor(offset / limit) + 1;
-
-  return createPortal(
-    <>
-      <div
-        className="fixed inset-0"
-        style={{ zIndex: 60, background: 'rgba(8,8,24,.45)', backdropFilter: 'blur(3px)' }}
-        onClick={onClose}
-      />
-      <div
-        className="fixed top-0 right-0 h-screen bg-brand-card flex flex-col overflow-hidden"
-        style={{ zIndex: 61, width: 480, boxShadow: '-8px 0 40px rgba(0,0,0,.18)', borderLeft: '1px solid rgba(102,126,234,.1)' }}
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between px-5 py-4 flex-shrink-0" style={{ background: GRADIENT }}>
-          <div className="min-w-0">
-            <div className="text-white/60 text-[9px] font-semibold uppercase tracking-[1px]">Account Bills</div>
-            <div className="text-white text-[13px] font-bold mt-[3px] font-mono truncate">{account.consumer_no}</div>
-            <div className="text-white/70 text-[10px] mt-[2px] truncate">{account.branch_name} · {account.provider_name}</div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white hover:bg-white/25 transition-colors flex-shrink-0 ml-3 mt-[2px]"
-          >
-            <i className="fa fa-times text-[11px]"/>
-          </button>
-        </div>
-
-        {/* Range toggle — last 6 months by default, expandable to full history */}
-        <div className="flex items-center justify-between px-4 py-[7px] border-b border-brand-shell flex-shrink-0 bg-[rgba(102,126,234,.03)]">
-          <span className="text-[9px] font-medium text-brand-textFaint">
-            {showAll ? 'Showing all bills' : 'Showing last 6 months'}
-          </span>
-          <button
-            onClick={() => { setShowAll(s => !s); setOffset(0); }}
-            className="text-[9px] font-bold text-brand-blueDeep hover:underline"
-          >
-            {showAll ? 'Show last 6 months' : 'Show all history'}
-          </button>
-        </div>
-
-        {/* Bill list */}
-        <div className="flex-1 overflow-y-auto px-4 py-3">
-          {error && (
-            <div className="text-[10px] text-brand-bad py-4 text-center">{error}</div>
-          )}
-          {loading && !error && (
-            <div className="space-y-2 pt-1">
-              {Array.from({ length: 6 }, (_, i) => (
-                <div key={i} className="flex items-center justify-between px-3 py-[10px] rounded-xl bg-brand-shell animate-pulse">
-                  <div className="h-[10px] w-[60px] bg-brand-border rounded"/>
-                  <div className="flex items-center gap-2">
-                    <div className="h-[10px] w-[80px] bg-brand-border rounded"/>
-                    <div className="h-[18px] w-[50px] bg-brand-border rounded-full"/>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {!loading && !error && bills.length === 0 && (
-            <div className="text-[11px] text-brand-textFaint text-center py-10">
-              {showAll ? 'No bills found for this account' : 'No bills in the last 6 months'}
-              {!showAll && (
-                <button onClick={() => { setShowAll(true); setOffset(0); }} className="block mx-auto mt-2 text-[10px] font-bold text-brand-blueDeep hover:underline">
-                  Show all history
-                </button>
-              )}
-            </div>
-          )}
-          {!loading && !error && bills.map(bill => {
-            const cfg = BILL_STATUS_CFG[bill.current_status] ?? { label: bill.current_status, color: '#9ca3af', bg: 'rgba(156,163,175,.12)' };
-            return (
-              <div
-                key={bill.bill_id}
-                onClick={() => setActiveBillId(bill.bill_id)}
-                className="flex items-center justify-between px-3 py-[10px] rounded-xl mb-1 cursor-pointer hover:bg-[rgba(102,126,234,.05)] border border-transparent hover:border-[rgba(102,126,234,.12)] transition-all group"
-              >
-                <div>
-                  <div className="text-[11px] font-semibold text-brand-text">
-                    {MONTH_NAMES[(bill.billing_month ?? 1) - 1]} {bill.billing_year}
-                  </div>
-                  {bill.due_date && (
-                    <div className="text-[9px] text-brand-textFaint mt-[1px]">Due {bill.due_date}</div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold tabular-nums text-brand-text">
-                    Rs.{Number(bill.amount_payable ?? 0).toLocaleString()}
-                  </span>
-                  <span
-                    className="text-[9px] font-bold px-[8px] py-[3px] rounded-full"
-                    style={{ background: cfg.bg, color: cfg.color }}
-                  >
-                    {cfg.label}
-                  </span>
-                  <i className="fa fa-chevron-right text-[8px] text-brand-textFaint group-hover:text-brand-blueDeep transition-colors"/>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Pagination footer */}
-        {total > limit && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-brand-shell flex-shrink-0">
-            <span className="text-[10px] text-brand-textFaint">{total} total · page {currentPage}/{totalPages}</span>
-            <div className="flex gap-2">
-              <button
-                disabled={offset === 0}
-                onClick={() => setOffset(o => Math.max(0, o - limit))}
-                className="h-[28px] px-3 rounded-[8px] text-[9px] border border-brand-border text-brand-textDim disabled:opacity-40 hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
-              >
-                <i className="fa fa-chevron-left"/>
-              </button>
-              <button
-                disabled={offset + limit >= total}
-                onClick={() => setOffset(o => o + limit)}
-                className="h-[28px] px-3 rounded-[8px] text-[9px] border border-brand-border text-brand-textDim disabled:opacity-40 hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors"
-              >
-                <i className="fa fa-chevron-right"/>
-              </button>
-            </div>
-          </div>
-        )}
+function ExpandedBills({ loading, bills, onBillClick }) {
+  if (loading) {
+    return (
+      <div className="grid gap-[6px]" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+        {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-[40px] rounded-[10px] bg-brand-shell animate-pulse"/>)}
       </div>
-
-      {activeBillId && (
-        <BillDetailDrawer
-          billId={activeBillId}
-          elevated
-          onClose={() => setActiveBillId(null)}
-          onStatusChange={() => {
-            load(offset)
-              .then(data => { setBills(data.items); setTotal(data.total); })
-              .catch(() => {});
-          }}
-        />
-      )}
-    </>,
-    document.body,
+    );
+  }
+  if (!bills.length) {
+    return <div className="text-[10px] text-brand-textFaint py-2 pl-1">No bills recorded for this account.</div>;
+  }
+  return (
+    <div>
+      <div className="text-[9px] font-bold text-brand-textFaint uppercase tracking-[0.6px] mb-[7px] pl-1">
+        Recent bills
+      </div>
+      <div className="grid gap-[6px]" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
+        {bills.map(bill => {
+          const cfg = BILL_STATUS_CFG[bill.current_status] ?? { label: bill.current_status, color: '#9ca3af', bg: 'rgba(156,163,175,.12)' };
+          return (
+            <button
+              key={bill.bill_id}
+              onClick={() => onBillClick(bill.bill_id)}
+              className="flex items-center justify-between gap-2 px-[10px] py-[7px] rounded-[10px] bg-brand-card border border-brand-border hover:border-brand-blueDeep hover:bg-[rgba(102,126,234,.04)] transition-colors text-left group"
+            >
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold text-brand-text">
+                  {MONTH_NAMES[(bill.billing_month ?? 1) - 1]} {bill.billing_year}
+                </div>
+                <div className="text-[9px] text-brand-textFaint tabular-nums">Rs.{Number(bill.amount_payable ?? 0).toLocaleString()}</div>
+              </div>
+              <span className="text-[8px] font-bold px-[7px] py-[2px] rounded-full flex-shrink-0" style={{ background: cfg.bg, color: cfg.color }}>
+                {cfg.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-export default function AccountsPage() {
+export default function AccountsPage({ embedded = false }) {
   const { user, isSuperAdmin }   = useAuth();
   // ── Data ──────────────────────────────────────────────────────────────────
   const [accounts,  setAccounts]  = useState([]);
@@ -342,8 +206,12 @@ export default function AccountsPage() {
   const [editing,          setEditing]          = useState(null);   // AccountSummary | null
   const [showAddModal,     setShowAddModal]      = useState(false);
   const [showBulkUpload,   setShowBulkUpload]    = useState(false);
-  const [viewBranchId,     setViewBranchId]      = useState(null);  // opens BranchDetailDrawer
-  const [viewAccountBills, setViewAccountBills]  = useState(null);  // opens AccountBillsModal
+  // Inline drill-down: expand an account row to reveal its recent bills — no modal,
+  // no round-trip to the branch drawer. One open at a time; bills cached per account.
+  const [expandedId,    setExpandedId]    = useState(null);
+  const [expandBills,   setExpandBills]   = useState({});   // { [accountId]: BillSummary[] }
+  const [expandLoading, setExpandLoading] = useState({});
+  const [activeBillId,  setActiveBillId]  = useState(null); // bill drawer opened from an inline row
 
   const hasActiveFilters = !!(
     filters.branch_id || selectedProviderIds.size || filters.is_active ||
@@ -469,6 +337,21 @@ export default function AccountsPage() {
     fetchAccounts(filters);
   }
 
+  // ── Inline bills drill-down ────────────────────────────────────────────────
+  const loadExpandBills = useCallback((accountId) => {
+    setExpandLoading(p => ({ ...p, [accountId]: true }));
+    return getBills({ account_id: accountId, limit: 12, sort_by: 'billing_year', sort_dir: 'desc' })
+      .then(d => setExpandBills(p => ({ ...p, [accountId]: d.items })))
+      .catch(() => setExpandBills(p => ({ ...p, [accountId]: [] })))
+      .finally(() => setExpandLoading(p => ({ ...p, [accountId]: false })));
+  }, []);
+
+  function toggleExpand(accountId) {
+    if (expandedId === accountId) { setExpandedId(null); return; }
+    setExpandedId(accountId);
+    if (!expandBills[accountId]) loadExpandBills(accountId);
+  }
+
   // ── Column definitions (render closures need access to state/handlers above) ─
   const columns = [
     {
@@ -557,19 +440,15 @@ export default function AccountsPage() {
       render: acct => (
         <div className="flex items-center justify-end gap-[6px]">
           <button
-            onClick={() => setViewBranchId(acct.branch_id)}
-            title="View branch"
-            className="h-[28px] px-[8px] rounded-[8px] text-[9px] font-semibold border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center gap-[5px]"
+            onClick={() => toggleExpand(acct.account_id)}
+            title="Show this account's bills"
+            className={`h-[28px] px-[8px] rounded-[8px] text-[9px] font-semibold border transition-colors flex items-center gap-[5px] ${
+              expandedId === acct.account_id
+                ? 'border-brand-blueDeep text-brand-blueDeep bg-[rgba(102,126,234,.06)]'
+                : 'border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep'
+            }`}
           >
-            <i className="fa fa-building text-[9px]"/>
-            Branch
-          </button>
-          <button
-            onClick={() => setViewAccountBills(acct)}
-            title="View bills for this account"
-            className="h-[28px] px-[8px] rounded-[8px] text-[9px] font-semibold border border-brand-border text-brand-textDim hover:border-brand-blueDeep hover:text-brand-blueDeep transition-colors flex items-center gap-[5px]"
-          >
-            <i className="fa fa-file-invoice text-[9px]"/>
+            <i className={`fa fa-chevron-${expandedId === acct.account_id ? 'up' : 'down'} text-[8px]`}/>
             Bills
           </button>
           {isSuperAdmin() && (
@@ -588,7 +467,7 @@ export default function AccountsPage() {
   const orderedColumns = orderColumns(order, columns);
 
   return (
-    <div className="flex flex-col font-sans" style={{ padding: '26px 22px 18px' }}>
+    <div className="flex flex-col font-sans" style={{ padding: embedded ? '0 0 18px' : '26px 22px 18px' }}>
           {error && (
             <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px] mb-3 flex-shrink-0 flex items-center gap-2">
               <i className="fa fa-exclamation-circle"/>
@@ -601,9 +480,11 @@ export default function AccountsPage() {
           <div className="flex items-start justify-between flex-wrap gap-[10px] mb-[18px] flex-shrink-0">
             <div>
               <div className="flex items-center gap-[10px]">
-                <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
-                  Utility Accounts
-                </div>
+                {!embedded && (
+                  <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
+                    Utility Accounts
+                  </div>
+                )}
                 {!loading && (
                   <span
                     className="text-[9px] font-bold text-white px-[9px] py-[3px] rounded-full"
@@ -802,19 +683,35 @@ export default function AccountsPage() {
                     </tr>
 
                   ) : accounts.map(acct => (
-                    <tr
-                      key={acct.account_id}
-                      className="border-b border-brand-shell hover:bg-[rgba(102,126,234,.02)] transition-colors group"
-                    >
-                      {orderedColumns.map(col => (
-                        <td
-                          key={col.id}
-                          className={col.align === 'right' ? 'px-4 py-[10px] text-right' : 'px-4 py-[10px]'}
-                        >
-                          {col.render(acct)}
-                        </td>
-                      ))}
-                    </tr>
+                    <Fragment key={acct.account_id}>
+                      <tr
+                        onClick={() => toggleExpand(acct.account_id)}
+                        className={`border-b border-brand-shell transition-colors group cursor-pointer ${
+                          expandedId === acct.account_id ? 'bg-[rgba(102,126,234,.04)]' : 'hover:bg-[rgba(102,126,234,.02)]'
+                        }`}
+                      >
+                        {orderedColumns.map(col => (
+                          <td
+                            key={col.id}
+                            className={col.align === 'right' ? 'px-4 py-[10px] text-right' : 'px-4 py-[10px]'}
+                            onClick={col.id === 'actions' ? e => e.stopPropagation() : undefined}
+                          >
+                            {col.render(acct)}
+                          </td>
+                        ))}
+                      </tr>
+                      {expandedId === acct.account_id && (
+                        <tr>
+                          <td colSpan={orderedColumns.length} className="px-5 py-3 bg-[rgba(102,126,234,.025)] border-b border-brand-shell">
+                            <ExpandedBills
+                              loading={expandLoading[acct.account_id]}
+                              bills={expandBills[acct.account_id] ?? []}
+                              onBillClick={setActiveBillId}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -851,18 +748,12 @@ export default function AccountsPage() {
         />
       )}
 
-      {viewBranchId && (
-        <BranchDetailDrawer
-          branchId={viewBranchId}
-          onClose={() => setViewBranchId(null)}
-          onBranchUpdate={() => {}}
-        />
-      )}
-
-      {viewAccountBills && (
-        <AccountBillsModal
-          account={viewAccountBills}
-          onClose={() => setViewAccountBills(null)}
+      {/* Bill detail opened from an inline expanded row */}
+      {activeBillId && (
+        <BillDetailDrawer
+          billId={activeBillId}
+          onClose={() => setActiveBillId(null)}
+          onStatusChange={() => { if (expandedId) loadExpandBills(expandedId); }}
         />
       )}
     </div>

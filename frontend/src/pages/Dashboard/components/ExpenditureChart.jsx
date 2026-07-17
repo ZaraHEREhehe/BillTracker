@@ -56,9 +56,9 @@ export default function ExpenditureChart({ areaIds, regionIds, summary, loadingS
           {
             label: 'Amount Paid (000s)',
             data:  data.map(d => (Number(d.amount_paid) / 1000).toFixed(1)),
-            borderColor: '#4caf50', backgroundColor: 'transparent',
+            borderColor: '#2FA86A', backgroundColor: 'transparent',
             borderWidth: 2, pointRadius: 3,
-            pointBackgroundColor: '#4caf50', pointBorderColor: '#fff', pointBorderWidth: 2,
+            pointBackgroundColor: '#2FA86A', pointBorderColor: '#fff', pointBorderWidth: 2,
             fill: false, tension: 0.42, borderDash: [5, 4],
           },
         ],
@@ -108,9 +108,11 @@ export default function ExpenditureChart({ areaIds, regionIds, summary, loadingS
     canvas.addEventListener('mouseleave', canvas._clearTooltip);
   }
 
-  const totalBills = loadingSummary ? '—' : (summary?.total_bills ?? 0);
-  const currentExp = loadingSummary ? '—' : fmtRs(summary?.total_current_expense ?? 0);
-  const arrears    = loadingSummary ? '—' : fmtRs(summary?.total_arrears ?? 0);
+  const outstanding = loadingSummary
+    ? '—'
+    : fmtRs(Number(summary?.overdue_amount ?? 0) + Number(summary?.unpaid_amount ?? 0));
+  const currentExp  = loadingSummary ? '—' : fmtRs(summary?.total_current_expense ?? 0);
+  const arrears     = loadingSummary ? '—' : fmtRs(summary?.total_arrears ?? 0);
 
   return (
     <div className="bg-brand-card rounded-[28px] border border-[rgba(102,126,234,.07)] shadow-[0_2px_12px_rgba(26,26,46,.06)] p-5 flex flex-col gap-3 relative overflow-hidden">
@@ -141,24 +143,27 @@ export default function ExpenditureChart({ areaIds, regionIds, summary, loadingS
             {error}
           </div>
         )}
-        <canvas ref={canvasRef} style={{ width: '100%', height: '100%' }}/>
+        {/* Absolutely positioned so Chart.js resizes never feed back into and
+            grow the page layout (which broke the dashboard on filter change). */}
+        <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}/>
       </div>
 
-      <div className="grid grid-cols-3 border-t border-brand-shell pt-3">
-        <StatBox label="Total Bills"     value={totalBills} sub="All Accounts"/>
-        <StatBox label="Current Expense" value={currentExp} sub="This Month" center/>
-        <StatBox label="Total Arrears"   value={arrears}    sub="Outstanding" danger/>
+      <div className="flex items-center justify-between border-t border-brand-shell pt-[9px]">
+        <CompactStat label="Outstanding"    value={outstanding}/>
+        <span className="w-px h-[22px] bg-brand-shell"/>
+        <CompactStat label="Current Expense" value={currentExp}/>
+        <span className="w-px h-[22px] bg-brand-shell"/>
+        <CompactStat label="Arrears"        value={arrears} danger/>
       </div>
     </div>
   );
 }
 
-function StatBox({ label, value, sub, center, danger }) {
+function CompactStat({ label, value, danger }) {
   return (
-    <div className={`text-center px-[6px] ${center ? 'border-x border-brand-shell' : ''}`}>
-      <div className="text-[9px] text-brand-textDim uppercase tracking-[1px] mb-[3px]">{label}</div>
-      <div className={`text-[15px] font-extrabold tracking-[-0.4px] ${danger ? 'text-brand-bad' : 'text-brand-text'}`}>{value}</div>
-      <div className="text-[9px] text-brand-textFaint mt-[1px]">{sub}</div>
+    <div className="flex-1 flex flex-col items-center px-[6px]">
+      <div className="text-[8px] text-brand-textFaint uppercase tracking-[0.8px] leading-none mb-[3px]">{label}</div>
+      <div className={`text-[14px] font-extrabold tracking-[-0.4px] leading-none ${danger ? 'text-brand-bad' : 'text-brand-text'}`}>{value}</div>
     </div>
   );
 }

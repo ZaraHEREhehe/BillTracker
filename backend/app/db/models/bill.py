@@ -43,6 +43,10 @@ class Bill(Base):
     consumer_name: Mapped[str | None] = mapped_column(String(255))
     gst_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     income_tax_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    # Single combined tax total. The newer PITC bill format reports one "TAXES"
+    # line instead of separate GST + Income Tax; gst_amount / income_tax_amount
+    # are kept for older bills and detailed breakdowns.
+    tax_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     arrears: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     current_expense: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     retrieved_at: Mapped[datetime] = mapped_column(

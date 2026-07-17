@@ -14,7 +14,7 @@ GET /dashboard/recent-jobs      Most-recent scrape jobs with account/branch info
 
 All endpoints require a valid JWT (Bearer token).
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
 
@@ -79,6 +79,8 @@ class DashboardSummary(BaseModel):
     total_amount:         Decimal   # sum of amount_payable across all bills
     overdue_amount:       Decimal
     unpaid_amount:        Decimal
+    due_week_count:       int       # UNPAID bills falling due within the next 7 days
+    due_week_amount:      Decimal
     overdue_units:        Decimal
     unpaid_units:         Decimal
     total_current_expense: Decimal  # sum of bill.current_expense (may be null in DB)
@@ -158,6 +160,8 @@ def get_summary(
     but are not counted in any status bucket.
     """
     latest_sq = _latest_status_sq()
+    today = date.today()
+    week_end = today + timedelta(days=7)
 
     row = db.execute(
         _area_filter(
@@ -179,6 +183,14 @@ def get_summary(
                 func.coalesce(func.sum(
                     case((BillStatusHistory.status == BillStatus.UNPAID, Bill.amount_payable), else_=0)
                 ), 0).label("unpaid_amount"),
+                func.coalesce(func.sum(
+                    case((and_(BillStatusHistory.status == BillStatus.UNPAID,
+                              Bill.due_date >= today, Bill.due_date <= week_end), 1), else_=0)
+                ), 0).label("due_week_count"),
+                func.coalesce(func.sum(
+                    case((and_(BillStatusHistory.status == BillStatus.UNPAID,
+                              Bill.due_date >= today, Bill.due_date <= week_end), Bill.amount_payable), else_=0)
+                ), 0).label("due_week_amount"),
                 func.coalesce(func.sum(
                     case((BillStatusHistory.status == BillStatus.OVERDUE,
                           func.coalesce(Bill.units_consumed, 0)), else_=0)
@@ -213,6 +225,8 @@ def get_summary(
         total_amount=row.total_amount or Decimal(0),
         overdue_amount=row.overdue_amount or Decimal(0),
         unpaid_amount=row.unpaid_amount or Decimal(0),
+        due_week_count=int(row.due_week_count or 0),
+        due_week_amount=row.due_week_amount or Decimal(0),
         overdue_units=row.overdue_units or Decimal(0),
         unpaid_units=row.unpaid_units or Decimal(0),
         total_current_expense=row.total_current_expense or Decimal(0),

@@ -345,11 +345,11 @@ export default function BillDetailDrawer({ billId, onClose, onStatusChange, elev
             >
               {/* Amounts group */}
               <Section title="Amounts">
-                <InfoRow label="GST"            value={`Rs. ${fmtAmount(bill.gst_amount)}`}        mono/>
-                <InfoRow label="Income Tax"      value={`Rs. ${fmtAmount(bill.income_tax_amount)}`} mono/>
-                {bill.total_tax != null && (
-                  <InfoRow label="Total Tax" value={`Rs. ${fmtAmount(bill.total_tax)}`} mono/>
-                )}
+                {/* Single tax total. The newer bill format reports one "TAXES" value
+                    and there's no basis to split it into GST / Income Tax, so the
+                    detail view shows the combined figure (tax_amount, falling back
+                    to the computed total_tax for older bills). */}
+                <InfoRow label="Tax" value={`Rs. ${fmtAmount(bill.tax_amount ?? bill.total_tax)}`} mono/>
                 {bill.amount_after_due != null && (
                   <InfoRow label="After Due Date" value={`Rs. ${fmtAmount(bill.amount_after_due)}`} mono/>
                 )}

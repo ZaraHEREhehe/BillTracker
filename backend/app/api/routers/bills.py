@@ -49,6 +49,7 @@ class BillSummary(BaseModel):
     units_consumed: Decimal | None
     gst_amount: Decimal | None
     income_tax_amount: Decimal | None
+    tax_amount: Decimal | None
     arrears: Decimal | None
     current_expense: Decimal | None
     current_status: str | None
@@ -82,6 +83,7 @@ class BillDetail(BaseModel):
     units_consumed: Decimal | None
     gst_amount: Decimal | None
     income_tax_amount: Decimal | None
+    tax_amount: Decimal | None
     total_tax: Decimal | None
     arrears: Decimal | None
     current_expense: Decimal | None
@@ -322,6 +324,7 @@ def list_bills(
             units_consumed=b.units_consumed,
             gst_amount=b.gst_amount,
             income_tax_amount=b.income_tax_amount,
+            tax_amount=b.tax_amount,
             arrears=b.arrears,
             current_expense=b.current_expense,
             current_status=h.status.value if h is not None else None,
@@ -444,8 +447,9 @@ def get_bill(
         )
 
     b, acct, br, p, t, h = row
-    total_tax = None
-    if b.gst_amount is not None or b.income_tax_amount is not None:
+    # Prefer the stored single tax total; fall back to GST + income tax for old bills.
+    total_tax = b.tax_amount
+    if total_tax is None and (b.gst_amount is not None or b.income_tax_amount is not None):
         total_tax = (b.gst_amount or Decimal("0")) + (b.income_tax_amount or Decimal("0"))
     return BillDetail(
         bill_id=b.bill_id,
@@ -467,6 +471,7 @@ def get_bill(
         units_consumed=b.units_consumed,
         gst_amount=b.gst_amount,
         income_tax_amount=b.income_tax_amount,
+        tax_amount=b.tax_amount,
         total_tax=total_tax,
         arrears=b.arrears,
         current_expense=b.current_expense,

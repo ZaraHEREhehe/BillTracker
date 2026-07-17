@@ -6,6 +6,7 @@ import DashboardPage     from './pages/Dashboard';
 import BillsPage         from './pages/Bills';
 import BranchesPage      from './pages/Branches';
 import AccountsPage      from './pages/Accounts';
+import NetworkPage       from './pages/Network';
 import AlertsPage        from './pages/Alerts';
 import AuditLogsPage     from './pages/AuditLogs';
 import ChangePasswordPage from './pages/ChangePassword';
@@ -39,6 +40,7 @@ export default function App() {
       </Route>
 
       <Route path="/accounts" element={<ProtectedRoute><AppLayout><AccountsPage /></AppLayout></ProtectedRoute>} />
+      <Route path="/network"  element={<ProtectedRoute><AppLayout><NetworkPage /></AppLayout></ProtectedRoute>} />
       <Route path="/alerts"   element={<ProtectedRoute><AppLayout><AlertsPage /></AppLayout></ProtectedRoute>} />
 
       {/* Scraping Monitor — Super Admin + Admin only */}

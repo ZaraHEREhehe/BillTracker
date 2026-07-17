@@ -10,6 +10,7 @@ the scheduled side of this flow — see backend_architecture.md section 12.
 import hashlib
 import logging
 from datetime import datetime, timezone
+from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 
@@ -290,6 +291,15 @@ def scrape_account(self, scrape_job_id: int):
                 "reason": "Bill already stored (duplicate fingerprint)",
             }
 
+        # New bill format reports a single "TAXES" total; fall back to GST + income
+        # tax for older/other formats so tax_amount is populated whenever tax data
+        # exists, regardless of provider.
+        tax_amount = result.get("tax_amount")
+        if tax_amount is None:
+            gst, itax = result.get("gst_amount"), result.get("income_tax_amount")
+            if gst is not None or itax is not None:
+                tax_amount = (gst or Decimal("0")) + (itax or Decimal("0"))
+
         # ---- 7. Insert the new Bill (immutable — INSERT only, never UPDATE) ----
         bill = Bill(
             account_id=acct.account_id,
@@ -303,6 +313,7 @@ def scrape_account(self, scrape_job_id: int):
             consumer_name=result.get("consumer_name"),
             gst_amount=result.get("gst_amount"),
             income_tax_amount=result.get("income_tax_amount"),
+            tax_amount=tax_amount,
             arrears=result.get("arrears"),
             current_expense=result.get("current_expense"),
             bill_fingerprint=fingerprint,

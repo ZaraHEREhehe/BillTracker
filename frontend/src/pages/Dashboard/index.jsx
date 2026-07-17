@@ -1,178 +1,171 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { getSummary, getUpcomingDues, getRecentJobs } from '../../api/dashboard';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { getSummary, getUpcomingDues } from '../../api/dashboard';
+import { fmtRs } from './utils';
 
-import AreaFilters           from './components/AreaFilters';
-import ExpenditureChart      from './components/ExpenditureChart';
-import MetricCard            from './components/MetricCard';
-import BranchExposureCards   from './components/BranchExposureCards';
-import FinancialSummary      from './components/FinancialSummary';
-import UpcomingDues          from './components/UpcomingDues';
-import BranchSearchTypeahead from './components/BranchSearchTypeahead';
-import BillDetailDrawer      from '../Bills/components/BillDetailDrawer';
-import BranchDetailDrawer    from '../Branches/components/BranchDetailDrawer';
-import { fmtRs, fmtUnits }  from './utils';
+import useBillFilters   from '../Bills/useBillFilters';
+import BillsFilterBar   from '../Bills/BillsFilterBar';
+import BillsTableView   from '../Bills/BillsTableView';
+import KpiCard          from './components/KpiCard';
+import ExpenditureChart from './components/ExpenditureChart';
+import UpcomingDues     from './components/UpcomingDues';
+import TopBranches      from './components/TopBranches';
+import BillDetailDrawer from '../Bills/components/BillDetailDrawer';
+import Toast            from '../../components/Toast';
+
+// Local YYYY-MM-DD (no UTC shift), used for the "Due This Week" table filter.
+function isoLocal(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
 export default function DashboardPage() {
-  const navigate  = useNavigate();
+  const f = useBillFilters();   // one shared filter bar drives cards, chart AND table
 
-  // ── Area / region filter (multi-select Sets) ─────────────────────────────
-  const [selectedAreaIds,   setSelectedAreaIds]   = useState(new Set());
-  const [selectedRegionIds, setSelectedRegionIds] = useState(new Set());
-
-  // ── Data ─────────────────────────────────────────────────────────────────
   const [summary,      setSummary]      = useState(null);
-  const [upcomingDues, setUpcomingDues] = useState([]);
-  const [recentJobs,   setRecentJobs]   = useState([]);
-  const [loading,      setLoading]      = useState(true);
-  const [error,        setError]        = useState(null);
-  const [activeBillId,   setActiveBillId]   = useState(null);
-  const [activeBranchId, setActiveBranchId] = useState(null);
+  const [dues,         setDues]         = useState([]);
+  const [wLoading,     setWLoading]     = useState(true);
+  const [activeBillId, setActiveBillId] = useState(null);
+  const [exportErr,    setExportErr]    = useState(null);
+  const [refreshKey,   setRefreshKey]   = useState(0);
 
-  const fetchAll = useCallback(async (areaIds, regionIds) => {
-    const aIds = [...(areaIds  ?? [])];
-    const rIds = [...(regionIds ?? [])];
-    setLoading(true);
-    setError(null);
+  const tableSectionRef = useRef(null);
+
+  // Region/area scope comes from the shared filter bar.
+  const regionIds = useMemo(() => [...f.selectedRegionIds], [f.selectedRegionIds]);
+  const areaIds   = useMemo(() => [...f.selectedAreaIds],   [f.selectedAreaIds]);
+  const scopeKey  = `${regionIds.join(',')}|${areaIds.join(',')}`;
+
+  // ── Fetch region-scoped summary + dues (limit ≤ 50, the endpoint's cap) ──────
+  const fetchWidgets = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setWLoading(true);
     try {
-      const [sum, dues, jobs] = await Promise.all([
-        getSummary(aIds, rIds),
-        getUpcomingDues(aIds, rIds, 5),
-        getRecentJobs(aIds, rIds),
-      ]);
-      setSummary(sum);
-      setUpcomingDues(dues);
-      setRecentJobs(jobs);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      const [s, d] = await Promise.all([getSummary(areaIds, regionIds), getUpcomingDues(areaIds, regionIds, 50)]);
+      setSummary(s);
+      setDues(d);
+    } catch { /* keep last-known values on a transient error */ }
+    finally { if (!silent) setWLoading(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey]);
 
-  useEffect(() => { fetchAll(selectedAreaIds, selectedRegionIds); }, [selectedAreaIds, selectedRegionIds, fetchAll]);
+  useEffect(() => { fetchWidgets(); }, [fetchWidgets]);
+  const refreshAfterPaid = useCallback(() => {
+    fetchWidgets({ silent: true });
+    setRefreshKey(k => k + 1);   // also refresh Top Branches exposure
+  }, [fetchWidgets]);
 
-  // ── Build Bills URL carrying current region/area filter context ─────────
-  function billsUrl(status) {
-    const p = new URLSearchParams({ status });
-    if (selectedRegionIds.size === 1) p.set('region_id', String([...selectedRegionIds][0]));
-    if (selectedAreaIds.size   === 1) p.set('area_id',   String([...selectedAreaIds][0]));
-    return `/bills?${p.toString()}`;
-  }
+  // Clicking a top branch filters the bills table to it (search matches branch name).
+  const handleBranchClick = (name) => {
+    f.handleSearchChange(name);
+    tableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
-  // ── Metric percentages ───────────────────────────────────────────────────
-  const totalBills   = summary?.total_bills   ?? 0;
-  const overdueCount = summary?.overdue_count ?? 0;
-  const unpaidCount  = summary?.unpaid_count  ?? 0;
-  const overduePct   = totalBills > 0 ? (overdueCount / totalBills) * 100 : 0;
-  const unpaidPct    = totalBills > 0 ? (unpaidCount  / totalBills) * 100 : 0;
+  // ── Derived card values (straight off the summary — exact) ───────────────────
+  const todayStr = useMemo(() => isoLocal(new Date()), []);
+  const weekStr  = useMemo(() => { const d = new Date(); d.setDate(d.getDate() + 7); return isoLocal(d); }, []);
+
+  const totalBills = summary?.total_bills ?? 0;
+  const paidCount  = summary?.paid_count  ?? 0;
+  const collectPct = totalBills > 0 ? (paidCount / totalBills) * 100 : 0;
+  const collectLabel = wLoading
+    ? '—'
+    : paidCount > 0 && Math.round(collectPct) === 0 ? '<1%' : `${collectPct.toFixed(0)}%`;
+
+  // ── Which card matches the table's current filter (for the active highlight) ──
+  const st = [...f.selectedStatuses];
+  const only = (s) => st.length === 1 && st[0] === s;
+  const dueActive     = only('UNPAID') && f.filters.due_date_from === todayStr && f.filters.due_date_to === weekStr;
+  const overdueActive = only('OVERDUE');
+  const unpaidActive  = only('UNPAID') && !f.filters.due_date_from && !f.filters.due_date_to;
+  const paidActive    = only('PAID');
+
+  const apply = (active, quick) => {
+    f.applyQuickFilter(active ? {} : quick);
+    if (!active) tableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <div className="flex gap-4 font-sans mx-auto w-full h-full overflow-hidden" style={{ padding: '20px 22px 18px', maxWidth: 1600 }}>
-      {/* ── MAIN COLUMN ── */}
-      <main className="flex flex-col gap-4 flex-1 min-w-0 min-h-0">
-        {/* Error banner */}
-        {error && (
-          <div className="bg-brand-bad/10 border border-brand-bad/25 text-brand-bad rounded-xl px-4 py-2 text-[10px]">
-            {error} — <button className="underline" onClick={() => fetchAll(selectedAreaIds, selectedRegionIds)}>Retry</button>
-          </div>
-        )}
+    <div className="flex flex-col gap-4 font-sans mx-auto w-full" style={{ padding: '18px 22px 24px', maxWidth: 1600 }}>
+      {/* ── Global filter bar (drives cards, chart & table) ── */}
+      <BillsFilterBar f={f} onError={setExportErr}/>
 
-        {/* ── Page title + filters (page-specific, lives in content, not the global header) ── */}
-        <div className="flex items-start justify-between flex-wrap gap-[10px]">
-          <div className="text-[20px] font-extrabold text-brand-text tracking-[-0.4px]">
-            Bill Tracking Dashboard
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Cascading area filters */}
-            <AreaFilters
-              selectedAreaIds={selectedAreaIds}
-              selectedRegionIds={selectedRegionIds}
-              onAreaChange={setSelectedAreaIds}
-              onRegionChange={setSelectedRegionIds}
-            />
-
-            {/* Branch search typeahead — opens the branch drawer in-place on the dashboard */}
-            <BranchSearchTypeahead onSelect={setActiveBranchId}/>
-          </div>
-        </div>
-
-        {/* ── TOP ROW: chart + metric cards ── */}
-        <div className="grid gap-[16px] flex-shrink-0" style={{ gridTemplateColumns: '2.1fr 1fr', height: 400 }}>
-          <ExpenditureChart
-            areaIds={selectedAreaIds}
-            regionIds={selectedRegionIds}
-            summary={summary} loadingSummary={loading}
-          />
-
-          {/* Cards capped + centered so they read a little narrower and tidier than the column */}
-          <div className="flex flex-col gap-[18px] justify-center items-center h-full px-4">
-            <MetricCard
-              variant="overdue"
-              count={loading ? '—' : overdueCount}
-              units={loading ? '—' : fmtUnits(summary?.overdue_units ?? 0)}
-              amount={loading ? '—' : fmtRs(summary?.overdue_amount ?? 0)}
-              pct={overduePct}
-              loading={loading}
-              onClick={() => navigate(billsUrl('OVERDUE'))}
-              style={{ flex: 'none', height: 190, width: '100%', maxWidth: 300 }}
-            />
-            <MetricCard
-              variant="unpaid"
-              count={loading ? '—' : unpaidCount}
-              units={loading ? '—' : fmtUnits(summary?.unpaid_units ?? 0)}
-              amount={loading ? '—' : fmtRs(summary?.unpaid_amount ?? 0)}
-              pct={unpaidPct}
-              loading={loading}
-              onClick={() => navigate(billsUrl('UNPAID'))}
-              style={{ flex: 'none', height: 190, width: '100%', maxWidth: 300 }}
-            />
-          </div>
-        </div>
-
-        {/* ── BOTTOM ROW: top 3 branches by financial exposure — fills remaining height ── */}
-        <div className="flex-1 min-h-0">
-          <BranchExposureCards
-            areaIds={selectedAreaIds}
-            regionIds={selectedRegionIds}
-            onBranchClick={setActiveBranchId}
-          />
-        </div>
-      </main>
-
-      {/* ── RIGHT PANEL ── */}
-      <aside
-        className="border border-[rgba(102,126,234,.07)] bg-brand-card rounded-[20px] flex flex-col gap-[20px] flex-shrink-0 overflow-y-auto"
-        style={{ width: 340, padding: '20px 18px' }}
-      >
-        <FinancialSummary summary={loading ? null : summary} loading={loading}/>
-        <div className="h-px bg-brand-shell"/>
-        <UpcomingDues
-          dues={upcomingDues}
-          loading={loading}
-          onViewAll={() => navigate(billsUrl('OVERDUE'))}
-          onBillClick={setActiveBillId}
+      {/* ── KPI cards — each click filters the bills table below ── */}
+      <div className="grid gap-[14px]" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))' }}>
+        <KpiCard
+          tone="danger" icon="fa-exclamation-triangle" label="Overdue"
+          value={wLoading ? '—' : fmtRs(summary?.overdue_amount ?? 0)}
+          sub={wLoading ? '' : `${summary?.overdue_count ?? 0} bill${(summary?.overdue_count ?? 0) !== 1 ? 's' : ''} · pay now`}
+          active={overdueActive} loading={wLoading}
+          onClick={() => apply(overdueActive, { statuses: ['OVERDUE'] })}
         />
-      </aside>
+        <KpiCard
+          tone="warn" icon="fa-clock" label="Due This Week"
+          value={wLoading ? '—' : fmtRs(summary?.due_week_amount ?? 0)}
+          sub={wLoading ? '' : `${summary?.due_week_count ?? 0} bill${(summary?.due_week_count ?? 0) !== 1 ? 's' : ''} · next 7 days`}
+          active={dueActive} loading={wLoading}
+          onClick={() => apply(dueActive, { statuses: ['UNPAID'], dueFrom: todayStr, dueTo: weekStr })}
+        />
+        <KpiCard
+          tone="info" icon="fa-file-invoice-dollar" label="Unpaid"
+          value={wLoading ? '—' : fmtRs(summary?.unpaid_amount ?? 0)}
+          sub={wLoading ? '' : `${summary?.unpaid_count ?? 0} outstanding`}
+          active={unpaidActive} loading={wLoading}
+          onClick={() => apply(unpaidActive, { statuses: ['UNPAID'] })}
+        />
+        <KpiCard
+          tone="success" icon="fa-check-circle" label="Collection Rate"
+          value={collectLabel}
+          sub={wLoading ? '' : `${paidCount.toLocaleString()} of ${totalBills.toLocaleString()} paid`}
+          pct={collectPct}
+          active={paidActive} loading={wLoading}
+          onClick={() => apply(paidActive, { statuses: ['PAID'] })}
+        />
+      </div>
+
+      {/* ── Middle row: Top Branches (where the risk is) + chart + next-to-pay dues ── */}
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.35fr) minmax(0,0.92fr)', height: 320 }}>
+        <div className="border border-[rgba(102,126,234,.12)] bg-brand-card rounded-[20px] min-h-0 overflow-hidden"
+             style={{ padding: '15px 14px' }}>
+          <TopBranches
+            areaIds={f.selectedAreaIds}
+            regionIds={f.selectedRegionIds}
+            refreshKey={refreshKey}
+            onBranchClick={handleBranchClick}
+          />
+        </div>
+
+        <div className="grid min-w-0">
+          <ExpenditureChart
+            areaIds={f.selectedAreaIds}
+            regionIds={f.selectedRegionIds}
+            summary={summary}
+            loadingSummary={wLoading}
+          />
+        </div>
+
+        <aside className="border border-[rgba(102,126,234,.12)] rounded-[20px] overflow-y-auto min-h-0"
+               style={{ padding: '16px 14px', background: 'linear-gradient(180deg,#fff 0%,#faf9ff 100%)' }}>
+          <UpcomingDues
+            dues={dues}
+            loading={wLoading}
+            onViewAll={() => apply(false, { statuses: ['UNPAID'] })}
+            onBillClick={setActiveBillId}
+          />
+        </aside>
+      </div>
+
+      {/* ── The bills table ── */}
+      <div ref={tableSectionRef} style={{ scrollMarginTop: 12 }}>
+        <BillsTableView f={f} title="Bills" onOpenBill={setActiveBillId} onDataChange={refreshAfterPaid}/>
+      </div>
 
       {activeBillId && (
         <BillDetailDrawer
           billId={activeBillId}
           onClose={() => setActiveBillId(null)}
-          onStatusChange={() => {}}
+          onStatusChange={billId => { f.markPaidLocal(billId); refreshAfterPaid(); }}
         />
       )}
-
-      {/* Branch detail opens as a drawer in-place so closing it returns the
-          user to the dashboard (not the Branches list). */}
-      {activeBranchId && (
-        <BranchDetailDrawer
-          branchId={activeBranchId}
-          onClose={() => setActiveBranchId(null)}
-          onBranchUpdate={() => {}}
-        />
-      )}
+      {exportErr && <Toast message={exportErr} onDone={() => setExportErr(null)}/>}
     </div>
   );
 }
